@@ -7,21 +7,30 @@ public import Mathlib.Algebra.Order.BigOperators.Expect
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Algebra.PresentedMonoid.Basic
 public import Mathlib.Analysis.Convex.Cone.Extension
+public import Mathlib.Analysis.InnerProductSpace.Adjoint
 public import Mathlib.Analysis.InnerProductSpace.Basic
+public import Mathlib.Analysis.Normed.Module.FiniteDimension
+public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Inverse
 public import Mathlib.Combinatorics.Hindman
 public import Mathlib.Data.Finset.Card
 public import Mathlib.Data.List.Sublists
+public import Mathlib.Data.Set.FiniteExhaustion
+public import Mathlib.Data.ZMod.Basic
 public import Mathlib.Dynamics.Ergodic.MeasurePreserving
 public import Mathlib.GroupTheory.FreeGroup.Basic
 public import Mathlib.GroupTheory.FreeGroup.CyclicallyReduced
 public import Mathlib.MeasureTheory.Function.ConditionalExpectation.CondexpL2
 public import Mathlib.MeasureTheory.Function.ConditionalExpectation.PullOut
 public import Mathlib.MeasureTheory.Function.ConditionalExpectation.Real
+public import Mathlib.MeasureTheory.Function.FactorsThrough
+public import Mathlib.MeasureTheory.Integral.Average
 public import Mathlib.MeasureTheory.Integral.Bochner.Set
 public import Mathlib.MeasureTheory.Integral.DominatedConvergence
 public import Mathlib.MeasureTheory.Integral.Prod
 public import Mathlib.MeasureTheory.Integral.RieszMarkovKakutani.Real
 public import Mathlib.MeasureTheory.MeasurableSpace.CountablyGenerated
+public import Mathlib.MeasureTheory.Measure.Haar.OfBasis
+public import Mathlib.MeasureTheory.Measure.Lebesgue.EqHaar
 public import Mathlib.MeasureTheory.Measure.Portmanteau
 public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 public import Mathlib.MeasureTheory.Measure.Prod
@@ -45,6 +54,7 @@ public import Mathlib.Topology.Algebra.Semigroup
 public import Mathlib.Topology.Compactification.StoneCech
 public import Mathlib.Topology.ContinuousMap.Bounded.Normed
 public import Mathlib.Topology.ContinuousMap.StoneWeierstrass
+public import Mathlib.Topology.Instances.AddCircle.DenseSubgroup
 public import Mathlib.Topology.MetricSpace.Pseudo.Lemmas
 
 /-! Independent comparator statements only. This file is outside the proof build. -/
@@ -285,6 +295,17 @@ instance : Countable H := (PresentedMonoid.surjective_mk (rels := rel)).countabl
 end QuotientExample
 
 namespace Submission
+
+/-- Section 2.7, the two-order null-density example. -/
+theorem null_ip_example :
+    ∃ B : Set (FreeGroup (Fin 2)), IPstar 13 B ∧
+      (∀ l : List (FreeGroup (Fin 2)), l.length = 13 →
+        ∃ t : List (FreeGroup (Fin 2)), t.Sublist l ∧ t ≠ [] ∧ t.length ≤ 2 ∧
+          t.prod ∈ B ∧ t.reverse.prod ∈ B) ∧
+      dmp B = 0 ∧
+      ∀ (w : FreeGroup (Fin 2)) (N : Subgroup (FreeGroup (Fin 2))) [N.Normal],
+        N ≠ ⊥ → ∃ z ∈ N, w*z ∉ B := by
+  sorry
 
 /-- Theorem 2.4. -/
 theorem correspondence {S : Type u} [Monoid S] [Countable S] (B : Set S) :

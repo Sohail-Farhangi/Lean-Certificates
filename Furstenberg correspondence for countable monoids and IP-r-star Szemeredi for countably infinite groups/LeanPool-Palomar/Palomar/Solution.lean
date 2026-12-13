@@ -11,6 +11,17 @@ universe u v
 
 namespace Submission
 
+/-- Section 2.7, the two-order null-density example. -/
+theorem null_ip_example :
+    ∃ B : Set (FreeGroup (Fin 2)), IPstar 13 B ∧
+      (∀ l : List (FreeGroup (Fin 2)), l.length = 13 →
+        ∃ t : List (FreeGroup (Fin 2)), t.Sublist l ∧ t ≠ [] ∧ t.length ≤ 2 ∧
+          t.prod ∈ B ∧ t.reverse.prod ∈ B) ∧
+      dmp B = 0 ∧
+      ∀ (w : FreeGroup (Fin 2)) (N : Subgroup (FreeGroup (Fin 2))) [N.Normal],
+        N ≠ ⊥ → ∃ z ∈ N, w*z ∉ B :=
+  ⟨NullIP.B,NullIP.null_example⟩
+
 /-- Theorem 2.4. -/
 theorem correspondence {S : Type u} [Monoid S] [Countable S] (B : Set S) :
     CompactSpace (hull B) ∧ MetrizableSpace (hull B) ∧ BorelSpace (hull B) ∧
