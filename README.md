@@ -43,10 +43,10 @@ The certificate covers all numbered theorems, lemmas, and propositions, plus Cor
 
 ## Furstenberg correspondence for countable monoids and IPᵣ*-Szemerédi for countably infinite groups
 
-**Partial formalization.** The monoid correspondence theorem is proved. The mixed recurrence theorem is proved for one action and for a high-density interval in every length. The unrestricted statement is reduced to symbolic idempotent recurrence.
+**Lean proofs for every length.** The project proves the correspondence theorem for countable monoids and the mixed density and finite-products theorem for cross-commuting actions of countable groups. It includes both product orders, the common-translate conclusion, and the simplex removal bound.
 
 - [Lean Pool / Palomar project and coverage guide](Furstenberg%20correspondence%20for%20countable%20monoids%20and%20IP-r-star%20Szemeredi%20for%20countably%20infinite%20groups/LeanPool-Palomar/README.md)
 - [Standalone source and reader guide](Furstenberg%20correspondence%20for%20countable%20monoids%20and%20IP-r-star%20Szemeredi%20for%20countably%20infinite%20groups/Standalone/)
-- [Palomar modular snapshot](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/aff4c722ba838cf8f49ca742edcec8e0dc157e6d) · `aff4c722ba838cf8f49ca742edcec8e0dc157e6d`
+- [Palomar modular snapshot](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/10b8d94b021cbaaa49c9914985c713904e5dea36) · `10b8d94b021cbaaa49c9914985c713904e5dea36`
 
 The Lean certificate files are available under [Apache-2.0](LICENSE).

@@ -3,9 +3,9 @@ version: v0.4
 project:
   name: "Furstenberg correspondence for countable monoids and IPᵣ*-Szemerédi for countably infinite groups"
   description: >-
-    Partial formalization of measure-preserving density and correspondence
-    on countable monoids. Includes one-action and high-density mixed
-    recurrence, with reductions for arbitrary lengths.
+    Generalized correspondence on countable monoids and mixed density
+    and finite-products recurrence for every number of cross-commuting
+    actions, with combinatorial applications and a simplex removal bound.
   authors: [Sohail Farhangi]
   responsible_maintainers: [Sohail Farhangi]
   license: Apache-2.0
@@ -15,7 +15,7 @@ sources:
     authors: [Sohail Farhangi]
     type: paper
     id: "urn:sha256:7cc82c0f9d7a67e70a84867832009d64da000738482360158729998d59803fa9"
-    location: "Selected statements in Sections 2, 3, 4 and Appendix A"
+    location: "Sections 1 through 4 and Appendix A"
     relationship: formalizes
 
 classification:
@@ -30,9 +30,9 @@ automation:
 
 status:
   scope: >-
-    Partial. Theorem 2.4 is proved. Theorem 3.3 is proved for k = 1
-    and on a high-density interval for every k. Its unrestricted form
-    is reduced to the symbolic instance of Proposition 3.1.
+    Unconditional proofs of the correspondence and mixed recurrence
+    theorems, both product orders, all block orders at a common threshold,
+    cumulative patterns, the examples and the quantitative appendix.
     Counts refer to proofs and exclude the independent challenge stubs.
   sorry_count: 0
   sorry_in_definitions: 0
@@ -40,10 +40,10 @@ status:
 
 fidelity:
   divergences: >-
-    The seed representation remains open for general k. The correspondence
-    construction uses a concrete hereditary hull. The nonparadoxical
-    density uses the ordinary orbit closure. Example 3.4 uses the
-    integer triples. See README.md for statement-level scope.
+    The development uses direct-product actions internally and also
+    provides the tuple statement. It uses binary codes for standard Borel
+    observations and proves equivalent formulations of several results.
+    See README.md for coverage and proof differences.
 
 review:
   status: agent-reviewed
@@ -52,6 +52,62 @@ review:
 alignment:
   namespace: Szemeredi.Submission
   statements:
+    - source: "Section 3.4, common translates for every finite subset above the higher threshold"
+      lean: Szemeredi.Submission.arbitrary_common_translates
+      module: Palomar.Solution
+      status: proved
+    - source: "Section 2.7.3, definition by local minima and exact frequencies"
+      lean: Szemeredi.Submission.ball_and_sphere
+      module: Palomar.Solution
+      status: proved
+    - source: "Section 2.7.4, full densities on both sides and no nontrivial coset"
+      lean: Szemeredi.Submission.annular_example
+      module: Palomar.Solution
+      status: proved
+    - source: "Proposition 2.2, both translations and equality for units"
+      lean: Szemeredi.Submission.translations
+      module: Palomar.Solution
+      status: proved
+    - source: "Proposition 2.8, arbitrary surjective homomorphisms"
+      lean: Szemeredi.Submission.pullback_lower_bound
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 1.1, signed shifts and natural upper density"
+      lean: Szemeredi.Submission.classical
+      module: Palomar.Solution
+      status: proved
+    - source: "Proposition A.1, complete quantitative comparison"
+      lean: Szemeredi.Submission.simplex_recurrence
+      module: Palomar.Solution
+      status: proved
+    - source: "Proposition A.1, strict threshold corollary"
+      lean: Szemeredi.Submission.simplex_rank
+      module: Palomar.Solution
+      status: proved
+    - source: "Example 3.4, direct sums of binary vector spaces"
+      lean: Szemeredi.Submission.binary_strictness
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorems 1.3 and 3.3 and Corollaries 2.5 and 3.8, same constants in both orders"
+      lean: Szemeredi.Submission.mixed_both_orders
+      module: Palomar.Solution
+      status: proved
+    - source: "Proposition 3.1, all cross-commuting tuples"
+      lean: Szemeredi.Submission.idempotent_all_lengths
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 3.3, unrestricted mixed recurrence with one common threshold"
+      lean: Szemeredi.Submission.mixed_all_lengths
+      module: Palomar.Solution
+      status: proved
+    - source: "Corollary 3.8, mixed corners for every length"
+      lean: Szemeredi.Submission.corners_all_lengths
+      module: Palomar.Solution
+      status: proved
+    - source: "Proposition 3.1, universal symbolic recurrence"
+      lean: Szemeredi.Submission.symbolic_idempotent
+      module: Palomar.Solution
+      status: proved
     - source: "Section 2.7.2, spherical caps and normal cosets"
       lean: Szemeredi.Submission.spherical_caps
       module: Palomar.Solution

@@ -6,14 +6,19 @@ public import Mathlib.Algebra.FreeMonoid.Basic
 public import Mathlib.Algebra.Order.BigOperators.Expect
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Algebra.PresentedMonoid.Basic
+public import Mathlib.Analysis.Convex.Combination
 public import Mathlib.Analysis.Convex.Cone.Extension
 public import Mathlib.Analysis.InnerProductSpace.Adjoint
 public import Mathlib.Analysis.InnerProductSpace.Basic
+public import Mathlib.Analysis.LocallyConvex.WeakDual
 public import Mathlib.Analysis.Normed.Module.FiniteDimension
+public import Mathlib.Analysis.Real.OfDigits
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Inverse
 public import Mathlib.Combinatorics.Hindman
 public import Mathlib.Data.Finset.Card
 public import Mathlib.Data.Finset.Sort
+public import Mathlib.Data.Finsupp.Basic
+public import Mathlib.Data.Finsupp.Fintype
 public import Mathlib.Data.Fintype.Pi
 public import Mathlib.Data.Fintype.Sum
 public import Mathlib.Data.List.Sublists
@@ -26,6 +31,7 @@ public import Mathlib.MeasureTheory.Function.ConditionalExpectation.CondexpL2
 public import Mathlib.MeasureTheory.Function.ConditionalExpectation.PullOut
 public import Mathlib.MeasureTheory.Function.ConditionalExpectation.Real
 public import Mathlib.MeasureTheory.Function.FactorsThrough
+public import Mathlib.MeasureTheory.Function.Floor
 public import Mathlib.MeasureTheory.Integral.Average
 public import Mathlib.MeasureTheory.Integral.Bochner.Set
 public import Mathlib.MeasureTheory.Integral.DominatedConvergence
@@ -33,6 +39,7 @@ public import Mathlib.MeasureTheory.Integral.Prod
 public import Mathlib.MeasureTheory.Integral.RieszMarkovKakutani.Real
 public import Mathlib.MeasureTheory.MeasurableSpace.CountablyGenerated
 public import Mathlib.MeasureTheory.Measure.Haar.OfBasis
+public import Mathlib.MeasureTheory.Measure.Lebesgue.Basic
 public import Mathlib.MeasureTheory.Measure.Lebesgue.EqHaar
 public import Mathlib.MeasureTheory.Measure.Portmanteau
 public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
@@ -48,18 +55,21 @@ public import Mathlib.Order.Filter.Ultrafilter.Basic
 public import Mathlib.Order.Minimal
 public import Mathlib.Order.Preorder.Finite
 public import Mathlib.Order.Zorn
+public import Mathlib.Probability.ConditionalExpectation
 public import Mathlib.Probability.ConditionalProbability
 public import Mathlib.Probability.Independence.Basic
 public import Mathlib.Probability.Independence.InfinitePi
 public import Mathlib.Probability.Kernel.CondDistrib
 public import Mathlib.Probability.Kernel.Representation
 public import Mathlib.Probability.Martingale.Convergence
+public import Mathlib.Probability.UniformOn
 public import Mathlib.Tactic.FieldSimp
 public import Mathlib.Tactic.Linarith
 public import Mathlib.Tactic.NormNum
 public import Mathlib.Tactic.Positivity
 public import Mathlib.Tactic.Ring
 public import Mathlib.Topology.Algebra.Semigroup
+public import Mathlib.Topology.Baire.CompleteMetrizable
 public import Mathlib.Topology.Compactification.StoneCech
 public import Mathlib.Topology.ContinuousMap.Bounded.Normed
 public import Mathlib.Topology.ContinuousMap.StoneWeierstrass
@@ -68,8 +78,8 @@ public import Mathlib.Topology.MetricSpace.Pseudo.Lemmas
 
 /-! # Furstenberg correspondence and mixed recurrence
 
-Partial formalization. The correspondence theorem and one-action mixed theorem are unconditional.
-The all-length theorem is reduced to IdempotentRecurrence k. See the reader guide for scope. -/
+Theorems 2.4 and 3.3, their applications to corners, and the quantitative comparison
+are proved below. See the Main section and the reader guide for the theorem index. -/
 
 @[expose] public section
 
@@ -2986,7 +2996,7 @@ theorem idempotent_of_mixed (h : ∀ δ : ℝ, 0 < δ → δ ≤ 1 → UniformMi
   rw [he] at hc
   exact ⟨c,hε.trans_le hle,hc⟩
 
-/-- The only unproved input in the arbitrary-length reduction is also necessary.
+/-- The symbolic input in the arbitrary-length reduction is also necessary.
 The statement uses ordinary small types in the reverse implication. -/
 theorem mixed_iff_idempotent (k : ℕ) :
     (∀ δ : ℝ, 0 < δ → δ ≤ 1 → UniformMixed.{0,0} k δ) ↔ IdempotentRecurrence k :=
@@ -16679,14 +16689,21 @@ structure Experiment (I Z : Type) [mz : MeasurableSpace Z] [TopologicalSpace Z]
   read : R → Z → X
   available : ∀ r A, MeasurableSet A →
     Test (law false) {z | read r (z (D.face r)) ∈ A}
-  actual : ∀ s r, ∀ᵐ y ∂(D.marg (D.face r) : Measure Y),
-    read r (marks s (D.face r) y) = V.move r (time s) (D.row r y)
+  actual : ∀ r A, MeasurableSet A →
+    Tendsto (fun s => (D.marg (D.face r) : Measure Y).real
+      {y | ¬ (read r (marks s (D.face r) y) ∈ A ↔ V.move r (time s) (D.row r y) ∈ A)}) L (𝓝 0)
   physical : ∀ r, ∀ᵐ z ∂(result false : Measure (Cell J Z)),
     read r (z (D.face r)) = D.row r (sample (D.face r) (z (D.face r)))
 
 namespace Experiment
 
 variable {D V p} (E : D.Experiment V p I Z)
+
+/-- Readability on the full cell implies readability on a single mark by the diagonal. -/
+theorem read_meas (r : R) : Measurable (E.read r) := by
+  intro A hA
+  have hd : Measurable (fun z : Z => fun _ : J => z) := Measurable.of_eval fun _ => measurable_id
+  exact hd (E.available r A hA).measurable
 
 def mix : Measure (Cell J Z) := (E.result false : Measure _) + (E.result true : Measure _)
 
@@ -16896,23 +16913,31 @@ theorem test (i : F) (n : ℕ) :
     (E.available i.val.1 _ i.val.2.property)
 
 theorem error_now (i : F) (n : ℕ) (s : I) :
-    C.error V (E.time s) (H.predict (n,s)) i =
-    (E.law false s : Measure (Cell J Z)).real
-      (conflict (C := C) (E := E) (collect (H.f n)) i) := by
-  have hm : MeasurableSet (C.wrong V (E.time s) (H.predict (n,s)) i) := by
+    dist (C.error V (E.time s) (H.predict (n,s)) i)
+      ((E.law false s : Measure (Cell J Z)).real
+        (conflict (C := C) (E := E) (collect (H.f n)) i)) ≤
+    (D.marg (D.face i.val.1) : Measure Y).real
+      {y | ¬ (E.read i.val.1 (E.marks s (D.face i.val.1) y) ∈ i.val.2.val ↔
+        V.move i.val.1 (E.time s) (D.row i.val.1 y) ∈ i.val.2.val)} := by
+  let W := {y | ¬ (H.predict (n,s) (D.face i.val.1) y ∈ C.observe i ↔
+    E.read i.val.1 (E.marks s (D.face i.val.1) y) ∈ i.val.2.val)}
+  have hm : MeasurableSet W := by
     have hA := (Set.toFinite (C.observe i)).measurableSet.preimage
       (H.prediction_meas (n,s) (D.face i.val.1))
     have hB := i.val.2.property.preimage
-      ((V.measurable i.val.1 (E.time s)).comp (D.meas i.val.1))
+      ((E.read_meas i.val.1).comp (E.meas s (D.face i.val.1)))
     exact (MeasurableSet.iff hA hB).compl
-  unfold Recording.error
-  rw [← (E.realized false s).measureReal_preimage (H.test i n).measurable.nullMeasurableSet,
-      ← (D.href (D.face i.val.1)).measureReal_preimage hm.nullMeasurableSet]
-  apply measureReal_congr
-  filter_upwards [(D.href (D.face i.val.1)).quasiMeasurePreserving.ae (E.actual s i.val.1)] with z hz
-  change E.read i.val.1 (E.marks s (D.face i.val.1) (z (D.face i.val.1))) = _ at hz
-  simp only [Set.mem_preimage,Set.mem_ofPred_eq,Recording.wrong,conflict,hz,
-    collect,predict,Function.comp_apply]
+  have he : (E.law false s : Measure (Cell J Z)).real
+      (conflict (C := C) (E := E) (collect (H.f n)) i) =
+      (D.marg (D.face i.val.1) : Measure Y).real W := by
+    rw [← (E.realized false s).measureReal_preimage (H.test i n).measurable.nullMeasurableSet,
+        ← (D.href (D.face i.val.1)).measureReal_preimage hm.nullMeasurableSet]
+    rfl
+  rw [he,Recording.error]
+  apply bound_off
+  intro y hy
+  have hx := not_not.mp hy
+  simp only [W,Recording.wrong,mem_ofPred_eq,hx]
 
 theorem physics (i : F) :
     Tendsto (fun a => C.error V (E.time a.2) (H.predict a) i)
@@ -16920,8 +16945,14 @@ theorem physics (i : F) :
   apply tendsto_iterated (g := fun n => (E.result false : Measure (Cell J Z)).real
     (conflict (C := C) (E := E) (collect (H.f n)) i))
   · intro n
-    refine ((H.test i n).tendsto (E.tend_law false)).congr' (Eventually.of_forall fun s => ?_)
-    exact (H.error_now i n s).symm
+    have ht := (H.test i n).tendsto (E.tend_law false)
+    have he := E.actual i.val.1 _ i.val.2.property
+    apply Metric.tendsto_nhds.mpr
+    intro ε hε
+    have hp := half_pos hε
+    filter_upwards [he.eventually (gt_mem_nhds hp), Metric.tendsto_nhds.mp ht _ hp] with s hs h'
+    exact (dist_triangle _ _ _).trans_lt
+      ((add_lt_add ((H.error_now i n s).trans_lt hs) h').trans_eq (add_halves ε))
   · rw [← no_conflict (E := E) (C := C) i]
     refine tends_measure_of_avoid (E.mix_ge false) H.error ?_
     intro n z hz
@@ -27050,5 +27081,18650 @@ theorem active_step [StandardBorelSpace X]
   exact ha
 
 end Szemeredi.Moments.Grid
+end
+end
+
+/-! ## Bebutov -/
+
+/-! # The Bebutov algebra as the continuous functions on the ordinary orbit closure -/
+section
+noncomputable section
+open Set MeasureTheory Filter Szemeredi.Envelope
+open scoped BoundedContinuousFunction
+namespace Szemeredi.Bebutov
+
+variable {G : Type*} [Group G] (D : Set G)
+
+instance exactCompact : CompactSpace (exactOrbit D) :=
+  isCompact_iff_compactSpace.mp (exactOrbit_closed D).isCompact
+
+def name (g : G) : exactOrbit D :=
+  ⟨fun a => D.boolIndicator (a*g),fun _ => ⟨g,fun _ _ => rfl⟩⟩
+
+theorem dense_name : DenseRange (name D) := by
+  intro x
+  apply closure_subtype.mpr
+  rw [← range_comp]
+  exact (show x.val ∈ closure (range fun g a => D.boolIndicator (a*g)) by
+    rw [← exactOrbit_eq]; exact x.prop)
+
+def move (s : G) (x : exactOrbit D) : exactOrbit D := by
+  classical
+  refine ⟨fun a => x.val (a*s),fun F => ?_⟩
+  obtain ⟨g,hg⟩ := x.prop (F.image (· * s))
+  exact ⟨s*g,fun a ha => by dsimp only; rw [hg _ (Finset.mem_image_of_mem _ ha),mul_assoc]⟩
+
+theorem move_name (s g : G) : move D s (name D g) = name D (s*g) :=
+  Subtype.ext (funext fun a => congrArg D.boolIndicator (mul_assoc a s g))
+
+theorem move_continuous (s : G) : Continuous (move D s) := by
+  have h : Continuous (fun x : exactOrbit D => fun a => x.val (a*s)) :=
+    continuous_pi fun a => (continuous_apply (a*s)).comp continuous_subtype_val
+  exact h.subtype_mk (fun x => (move D s x).prop)
+
+def incl (x : exactOrbit D) : hull D := ⟨x.val,exactOrbit_subset _ x.prop⟩
+
+theorem incl_continuous : Continuous (incl D) := continuous_subtype_val.subtype_mk _
+
+theorem incl_move (s : G) (x) : incl D (move D s x) = shift D s (incl D x) := rfl
+
+variable (𝕜 : Type*) [RCLike 𝕜] [TopologicalSpace G] [DiscreteTopology G]
+
+def coord (a : G) : C(exactOrbit D, 𝕜) :=
+  ⟨fun x => if x.val a = true then 1 else 0,
+    (show Continuous (fun b : Bool => if b = true then (1 : 𝕜) else 0) from
+      continuous_of_discreteTopology).comp ((continuous_apply a).comp continuous_subtype_val)⟩
+
+/-- The evaluation homomorphism at the translates of the original set. -/
+def evaluate : C(exactOrbit D, 𝕜) →⋆ₐ[𝕜] (G →ᵇ 𝕜) where
+  toFun f := (BoundedContinuousFunction.mkOfCompact f).compContinuous
+    ⟨name D,continuous_of_discreteTopology⟩
+  map_one' := by ext; rfl
+  map_mul' _ _ := by ext; rfl
+  map_zero' := by ext; rfl
+  map_add' _ _ := by ext; rfl
+  commutes' r := by ext; rfl
+  map_star' f := by ext; rfl
+
+theorem evaluate_apply (f : C(exactOrbit D, 𝕜)) (g : G) :
+    evaluate D 𝕜 f g = f (name D g) := rfl
+
+theorem evaluate_isometry : Isometry (evaluate D 𝕜) := by
+  apply AddMonoidHomClass.isometry_of_norm
+  intro f
+  refine le_antisymm ((BoundedContinuousFunction.norm_le (norm_nonneg f)).mpr
+    fun g => f.norm_coe_le_norm (name D g)) ((f.norm_le (norm_nonneg _)).mpr ?_)
+  intro x
+  exact (dense_name D).induction_on x (p := fun y => ‖f y‖ ≤ ‖evaluate D 𝕜 f‖)
+    (isClosed_le f.continuous.norm continuous_const) (fun g => (evaluate D 𝕜 f).norm_coe_le_norm g)
+
+def gen (a : G) : G →ᵇ 𝕜 := evaluate D 𝕜 (coord D 𝕜 a)
+
+theorem gen_apply (a g : G) : gen D 𝕜 a g = D.indicator (1 : G → 𝕜) (a*g) := by
+  change (if D.boolIndicator (a*g) = true then (1:𝕜) else 0) = _
+  by_cases h : a*g ∈ D
+  · rw [ite_eq_left ((D.mem_iff_boolIndicator _).mp h),indicator_of_mem h]; rfl
+  rw [ite_eq_right (mt (D.mem_iff_boolIndicator _).mpr h),indicator_of_notMem h]
+
+/-- Uniformly closed unital star algebra generated by the translated indicators. -/
+def algebra : StarSubalgebra 𝕜 (G →ᵇ 𝕜) :=
+  (StarAlgebra.adjoin 𝕜 (range (gen D 𝕜))).topologicalClosure
+
+theorem algebra_closed : IsClosed (algebra D 𝕜 : Set (G →ᵇ 𝕜)) :=
+  StarSubalgebra.isClosed_topologicalClosure _
+
+theorem gen_mem (a : G) : gen D 𝕜 a ∈ algebra D 𝕜 :=
+  StarSubalgebra.le_topologicalClosure _ (StarAlgebra.subset_adjoin 𝕜 _ (mem_range_self a))
+
+omit [TopologicalSpace G] [DiscreteTopology G] in
+theorem separates : (StarAlgebra.adjoin 𝕜 (range (coord D 𝕜))).SeparatesPoints := by
+  intro x y hne
+  obtain ⟨a,ha⟩ : ∃ a, x.val a ≠ y.val a := by
+    by_contra! h
+    exact hne (Subtype.ext (funext h))
+  refine ⟨_,⟨coord D 𝕜 a,StarAlgebra.subset_adjoin 𝕜 _ (mem_range_self a),rfl⟩,?_⟩
+  change (if x.val a = true then (1:𝕜) else 0) ≠ (if y.val a = true then 1 else 0)
+  cases hx : x.val a <;> cases hy : y.val a <;> simp_all
+
+theorem evaluate_onto : (evaluate D 𝕜).range = algebra D 𝕜 := by
+  have he := evaluate_isometry D 𝕜
+  refine le_antisymm ?_ (StarSubalgebra.topologicalClosure_minimal
+    (StarAlgebra.adjoin_le ?_) he.isClosedEmbedding.isClosed_range)
+  · rintro _ ⟨f,rfl⟩
+    let A := (algebra D 𝕜).comap (evaluate D 𝕜)
+    have h : IsClosed (A : Set C(exactOrbit D, 𝕜)) :=
+      (algebra_closed D 𝕜).preimage he.continuous
+    have hle : StarAlgebra.adjoin 𝕜 (range (coord D 𝕜)) ≤ A := by
+      apply StarAlgebra.adjoin_le
+      rintro _ ⟨a,rfl⟩
+      exact gen_mem D 𝕜 a
+    have ht := StarSubalgebra.topologicalClosure_minimal hle h
+    rw [ContinuousMap.starSubalgebra_topologicalClosure_eq_top_of_separatesPoints _
+      (separates D 𝕜)] at ht
+    exact ht (show f ∈ (⊤ : StarSubalgebra 𝕜 C(exactOrbit D, 𝕜)) from trivial)
+  rintro _ ⟨a,rfl⟩
+  exact ⟨coord D 𝕜 a,rfl⟩
+
+def translate (s : G) (f : G →ᵇ 𝕜) : G →ᵇ 𝕜 :=
+  f.compContinuous ⟨fun g => s*g,continuous_of_discreteTopology⟩
+
+theorem intertwine (s : G) (f : C(exactOrbit D, 𝕜)) :
+    translate 𝕜 s (evaluate D 𝕜 f) = evaluate D 𝕜 (f.comp ⟨move D s,move_continuous D s⟩) := by
+  ext g
+  exact congrArg f (move_name D s g).symm
+
+end Szemeredi.Bebutov
+end
+end
+
+/-! ## WalkWeights -/
+
+/-! # Full-support random walks and stationary means on all bounded functions -/
+section
+noncomputable section
+open Set Szemeredi.Amenable
+open scoped BoundedContinuousFunction
+namespace Szemeredi.Walk
+
+structure Weight (G : Type*) where
+  w : G → ℝ
+  pos : ∀ h, 0 < w h
+  sum : HasSum w 1
+
+theorem weight_exists (G : Type*) [Nonempty G] [Countable G] : Nonempty (Weight G) := by
+  let _ := Encodable.ofCountable G
+  let f := fun g : G => (1/2 : ℝ)^Encodable.encode g
+  have hf (g) : 0 < f g := by unfold f; positivity
+  have hs : Summable f :=
+    (summable_geometric_of_lt_one (r := 1/2) (by norm_num) (by norm_num)).comp_injective
+      Encodable.encode_injective
+  have hp := hs.tsum_pos (fun g => (hf g).le) (Classical.arbitrary G) (hf _)
+  refine ⟨fun g => f g / ∑' h, f h,fun g => div_pos (hf g) hp,?_⟩
+  have h := (hs.div_const (∑' h, f h)).hasSum
+  rwa [tsum_div_const,div_self hp.ne'] at h
+
+variable {G : Type*} [Group G] [TopologicalSpace G] [DiscreteTopology G] (p : Weight G)
+
+/-- Equation (3.1), with the series required to converge to the specified mean. -/
+def StationaryFor (m : Mean G) : Prop :=
+  ∀ f, HasSum (fun h => p.w h * m.M (left h f)) (m.M f)
+
+theorem weighted_summable (f : G →ᵇ ℝ) :
+    Summable (fun h => p.w h • left h f) := by
+  apply Summable.of_norm_bounded (p.sum.summable.mul_right ‖f‖)
+  intro h
+  rw [norm_smul,Real.norm_of_nonneg (p.pos h).le]
+  exact mul_le_mul_of_nonneg_left (f.norm_compContinuous_le _) (p.pos h).le
+
+def average : (G →ᵇ ℝ) →ₗ[ℝ] (G →ᵇ ℝ) where
+  toFun f := ∑' h, p.w h • left h f
+  map_add' f g := by
+    simp only [map_add,smul_add]
+    exact (weighted_summable p f).tsum_add (weighted_summable p g)
+  map_smul' r f := by
+    simp only [map_smul,RingHom.id_apply,smul_comm (p.w _) r]
+    exact (weighted_summable p f).tsum_const_smul r
+
+theorem average_apply (f : G →ᵇ ℝ) (g : G) :
+    HasSum (fun h => p.w h * f (h*g)) (average p f g) :=
+  (weighted_summable p f).hasSum.mapL (BoundedContinuousFunction.evalCLM ℝ g)
+
+theorem average_le (f : G →ᵇ ℝ) (g : G) {M : ℝ} (hb : ∀ x, f x ≤ M) :
+    average p f g ≤ M := by
+  have hs := average_apply p f g
+  have hm := p.sum.mul_right M
+  simpa only [hs.tsum_eq,hm.tsum_eq,one_mul] using hs.summable.tsum_le_tsum
+    (fun h => mul_le_mul_of_nonneg_left (hb _) (p.pos h).le) hm.summable
+
+def positiveCone : PointedCone ℝ (G →ᵇ ℝ) where
+  carrier := {v | ∃ f, ∀ x, f x - average p f x ≤ v x}
+  zero_mem' := ⟨0, by simp⟩
+  add_mem' := by
+    rintro u v ⟨f,hf⟩ ⟨g,hg⟩
+    refine ⟨f+g,fun x => ?_⟩
+    rw [map_add,add_apply,add_apply,add_apply]
+    linarith [hf x,hg x]
+  smul_mem' := by
+    rintro ⟨r,hr⟩ u ⟨f,hf⟩
+    refine ⟨r • f,fun x => ?_⟩
+    simp only [map_smul,smul_apply,smul_eq_mul,← mul_sub]
+    exact mul_le_mul_of_nonneg_left (hf x) hr
+
+def constants (G : Type*) [Group G] [TopologicalSpace G] : Submodule ℝ (G →ᵇ ℝ) where
+  carrier := {f | ∀ x, f x = f 1}
+  zero_mem' := by simp
+  add_mem' := by intro x y hx hy g; exact congrArg₂ (· + ·) (hx g) (hy g)
+  smul_mem' := by intro c x hx g; exact congrArg (fun t : ℝ => c*t) (hx g)
+
+/-- Every full-support probability weight admits a stationary mean. We separate
+the constants from the negative cone modulo the coboundaries of the walk. -/
+theorem stationaryFor_exists : ∃ m : Mean G, StationaryFor p m := by
+  let e := (BoundedContinuousFunction.evalCLM ℝ (1:G) (β := ℝ)).toLinearMap.toPMap (constants G)
+  have hpos : ∀ v : e.domain, (v : G →ᵇ ℝ) ∈ positiveCone p → 0 ≤ e v := by
+    rintro v ⟨f,hf⟩
+    have hv : ∀ x, v.val x = v.val 1 := v.prop
+    change 0 ≤ v.val 1
+    let b := sSup (range f)
+    have hbd : BddAbove (range f) := by
+      refine ⟨‖f‖,?_⟩
+      rintro _ ⟨x,rfl⟩
+      exact (le_abs_self _).trans (by simpa only [Real.norm_eq_abs] using f.norm_coe_le_norm x)
+    have hb : b ≤ b + v.val 1 := by
+      apply csSup_le (range_nonempty _)
+      rintro _ ⟨x,rfl⟩
+      have h := average_le p f x (M := b) (fun y => le_csSup hbd (mem_range_self y))
+      linarith [hf x,hv x]
+    linarith
+  have hd : ∀ y : G →ᵇ ℝ, ∃ v : e.domain, (v : G →ᵇ ℝ) + y ∈ positiveCone p := by
+    intro y
+    refine ⟨⟨BoundedContinuousFunction.const G ‖y‖,fun _ => rfl⟩,0,fun x => ?_⟩
+    rw [map_zero]
+    change (0:ℝ) - 0 ≤ ‖y‖ + y x
+    have h : |y x| ≤ ‖y‖ := by simpa only [Real.norm_eq_abs] using y.norm_coe_le_norm x
+    linarith [(abs_le.mp h).1]
+  obtain ⟨M,he,hM⟩ := riesz_extension (positiveCone p) e hpos hd
+  have hmono : ∀ f g : G →ᵇ ℝ, (∀ x, f x ≤ g x) → M f ≤ M g := by
+    intro f g h
+    have hh : g-f ∈ positiveCone p := by
+      refine ⟨0,fun x => ?_⟩
+      rw [map_zero]
+      change (0:ℝ) - 0 ≤ g x - f x
+      rw [sub_zero]
+      exact sub_nonneg.mpr (h x)
+    exact sub_nonneg.mp ((map_sub M g f) ▸ hM _ hh)
+  let m : Mean G := ⟨M,he ⟨1,fun _ => rfl⟩,hmono⟩
+  let L := M.mkContinuous 1 (fun f => by rw [one_mul,Real.norm_eq_abs]; exact m.bound f)
+  refine ⟨m,fun f => ?_⟩
+  have heq : M (average p f) = M f := by
+    have h₁ := hM (f - average p f) ⟨f,fun _ => le_rfl⟩
+    have h₂ := hM (-f - average p (-f)) ⟨-f,fun _ => le_rfl⟩
+    simp only [map_sub,map_neg] at h₁ h₂
+    exact le_antisymm (by linarith) (by linarith)
+  have hs := (weighted_summable p f).hasSum.mapL L
+  simp only [map_smul,smul_eq_mul] at hs
+  change HasSum (fun h => p.w h * M (left h f)) (M f)
+  rw [← heq]
+  exact hs
+
+end Szemeredi.Walk
+end
+end
+
+/-! ## StateExtension -/
+
+/-! # Positive extension of a state from a dense orbit -/
+section
+noncomputable section
+open Set MeasureTheory Szemeredi.Amenable
+open scoped BoundedContinuousFunction
+namespace Szemeredi.Bebutov
+
+variable {G Y : Type*} [Group G] [TopologicalSpace G]
+    [TopologicalSpace Y] [CompactSpace Y]
+
+structure State (Y : Type*) [TopologicalSpace Y] where
+  L : C(Y,ℝ) →ₗ[ℝ] ℝ
+  normed : L 1 = 1
+  mono : ∀ f g, (∀ x, f x ≤ g x) → L f ≤ L g
+
+omit [CompactSpace Y] in
+theorem State.constant (s : State Y) (c : ℝ) : s.L (c • (1 : C(Y,ℝ))) = c := by
+  rw [map_smul,smul_eq_mul,s.normed,mul_one]
+
+def State.cone (s : State Y) (i : G → Y) : PointedCone ℝ (G →ᵇ ℝ) where
+  carrier := {v | ∃ f : C(Y,ℝ), s.L f = 0 ∧ ∀ x, f (i x) ≤ v x}
+  zero_mem' := ⟨0,map_zero _,fun _ => le_rfl⟩
+  add_mem' := by
+    rintro u v ⟨f,hf,hu⟩ ⟨g,hg,hv⟩
+    exact ⟨f+g,by rw [map_add,hf,hg,add_zero],fun x => add_le_add (hu x) (hv x)⟩
+  smul_mem' := by
+    rintro ⟨r,hr⟩ u ⟨f,hf,hu⟩
+    exact ⟨r • f,by rw [map_smul,hf,smul_zero],fun x => mul_le_mul_of_nonneg_left (hu x) hr⟩
+
+omit [CompactSpace Y] in
+theorem State.extension (s : State Y) (i : G → Y) (hi : DenseRange i) :
+    ∃ m : Mean G, ∀ (f : C(Y,ℝ)) (v : G →ᵇ ℝ), (∀ g, v g = f (i g)) → m.M v = s.L f := by
+  let e := (BoundedContinuousFunction.evalCLM ℝ (1:G) (β := ℝ)).toLinearMap.toPMap
+    (Walk.constants G)
+  have hpos : ∀ v : e.domain, (v : G →ᵇ ℝ) ∈ s.cone i → 0 ≤ e v := by
+    rintro v ⟨f,hf,hv⟩
+    have hc : ∀ x, v.val x = v.val 1 := v.prop
+    have h (y : Y) : f y ≤ v.val 1 :=
+      hi.induction_on y (p := fun z => f z ≤ v.val 1)
+        (isClosed_le f.continuous continuous_const) fun g => (hv g).trans_eq (hc g)
+    have hle := s.mono f (v.val 1 • 1) (fun y => by simpa using h y)
+    rw [hf,s.constant] at hle
+    exact hle
+  have hd : ∀ y : G →ᵇ ℝ, ∃ v : e.domain, (v : G →ᵇ ℝ) + y ∈ s.cone i := by
+    intro y
+    refine ⟨⟨BoundedContinuousFunction.const G ‖y‖,fun _ => rfl⟩,0,map_zero _,fun x => ?_⟩
+    change 0 ≤ ‖y‖ + y x
+    have h : |y x| ≤ ‖y‖ := by simpa only [Real.norm_eq_abs] using y.norm_coe_le_norm x
+    linarith [(abs_le.mp h).1]
+  obtain ⟨M,he,hM⟩ := riesz_extension (s.cone i) e hpos hd
+  have hm : M 1 = 1 := he ⟨1,fun _ => rfl⟩
+  have hmono : ∀ f g : G →ᵇ ℝ, (∀ x, f x ≤ g x) → M f ≤ M g := by
+    intro f g h
+    have hh : g-f ∈ s.cone i := ⟨0,map_zero _,fun x => sub_nonneg.mpr (h x)⟩
+    exact sub_nonneg.mp ((map_sub M g f) ▸ hM _ hh)
+  refine ⟨⟨M,hm,hmono⟩,fun f v hv => ?_⟩
+  let V := v - s.L f • (1 : G →ᵇ ℝ)
+  have hh : ∀ a : ℝ, a • V ∈ s.cone i := by
+    intro a
+    refine ⟨a • (f - s.L f • 1),by rw [map_smul,map_sub,s.constant,sub_self,smul_zero],fun x => ?_⟩
+    change a * (f (i x) - s.L f * 1) ≤ a * (v x - s.L f * 1)
+    rw [hv]
+  have hn := hM _ (hh (-1))
+  have hp := hM _ (hh 1)
+  rw [map_smul,smul_eq_mul,neg_one_mul] at hn
+  rw [one_smul] at hp
+  have hz : M V = 0 := le_antisymm (neg_nonneg.mp hn) hp
+  simpa only [V,map_sub,map_smul,smul_eq_mul,hm,mul_one,sub_eq_zero] using hz
+
+def State.integrate [MeasurableSpace Y] [BorelSpace Y] (μ : ProbabilityMeasure Y) : State Y where
+  L := {
+    toFun f := ∫ x, f x ∂(μ : Measure Y)
+    map_add' f g := integral_add (f.continuous.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _))
+      (g.continuous.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _))
+    map_smul' c f := integral_const_mul c _ }
+  normed := by simp
+  mono f g h := integral_mono
+    (f.continuous.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _))
+    (g.continuous.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)) h
+
+end Szemeredi.Bebutov
+end
+end
+
+/-! ## BebutovMeans -/
+
+/-! # Nonparadoxical values and means on the ambient bounded functions -/
+section
+noncomputable section
+open Set MeasureTheory Filter Szemeredi.Envelope Szemeredi.Amenable
+open scoped BoundedContinuousFunction
+namespace Szemeredi.Bebutov
+
+variable {G : Type*} [Group G] (D : Set G)
+
+def retract (x : hull D) : exactOrbit D := by
+  classical
+  exact if h : x.val ∈ exactOrbit D then ⟨x.val,h⟩ else name D 1
+
+theorem retract_incl (x : exactOrbit D) : retract D (incl D x) = x := by
+  simp [retract,incl,x.prop]
+
+theorem incl_retract {x : hull D} (hx : x.val ∈ exactOrbit D) : incl D (retract D x) = x := by
+  rw [retract,dite_eq_left hx]
+  rfl
+
+variable [Countable G]
+
+theorem measurable_retract : Measurable (retract D) := by
+  classical
+  have hm : Measurable (fun x : hull D => (retract D x).val) := by
+    have he : (fun x : hull D => (retract D x).val) = fun x =>
+        if x.val ∈ exactOrbit D then x.val else (name D 1).val := by
+      funext x
+      by_cases h : x.val ∈ exactOrbit D <;> simp [retract,h]
+    rw [he]
+    exact Measurable.ite (measurable_subtype_coe (exactOrbit_closed D).measurableSet)
+      measurable_subtype_coe measurable_const
+  exact hm.subtype_mk
+
+/-- Every law on the hereditary hull supported by the ordinary orbit closure
+is the image of an invariant law there. -/
+theorem law_of_supported (μ : ProbabilityMeasure (hull D)) (hi : Invariant μ)
+    (hs : ∀ᵐ x ∂(μ : Measure (hull D)), x.val ∈ exactOrbit D) :
+    ∃ ν : ProbabilityMeasure (exactOrbit D), (ν : Measure _).map (incl D) = (μ : Measure _) ∧
+      ∀ s, MeasurePreserving (move D s) (ν : Measure _) ν := by
+  let ν := μ.map (retract D)
+  have hm := measurable_retract D
+  have he : (ν : Measure (exactOrbit D)).map (incl D) = (μ : Measure (hull D)) := by
+    rw [show (ν : Measure (exactOrbit D)) = (μ : Measure _).map (retract D) from rfl,
+      Measure.map_map (incl_continuous D).measurable hm]
+    exact (Measure.map_congr (hs.mono fun _ hx => incl_retract D hx)).trans Measure.map_id
+  refine ⟨ν,he,fun s => ⟨(move_continuous D s).measurable,?_⟩⟩
+  calc
+    _ = (ν : Measure (exactOrbit D)).map (retract D ∘ shift D s ∘ incl D) := by
+      congr 1
+      funext x
+      exact (retract_incl D (move D s x)).symm
+    _ = _ := by
+      rw [← Measure.map_map hm ((continuous_shift D s).measurable.comp (incl_continuous D).measurable),
+        ← Measure.map_map (continuous_shift D s).measurable (incl_continuous D).measurable,he,
+        (hi s).map_eq]
+      rfl
+
+theorem integral_generator (ν : ProbabilityMeasure (exactOrbit D)) :
+    (∫ x, coord D ℝ 1 x ∂(ν : Measure _)) = ((ν : Measure _).map (incl D)).real (hit D) := by
+  have hm := (incl_continuous D).measurable
+  have he : (coord D ℝ 1 : exactOrbit D → ℝ) = (incl D ⁻¹' hit D).indicator 1 := by
+    funext x
+    change (if x.val 1 = true then (1:ℝ) else 0) = _
+    by_cases h : x.val 1 = true <;> simp [h,hit,incl]
+  rw [measureReal_def,Measure.map_apply hm (hit_clopen D).isClosed.measurableSet]
+  rw [he]
+  exact integral_indicator_one (hm (hit_clopen D).isClosed.measurableSet)
+
+variable [TopologicalSpace G] [DiscreteTopology G]
+
+def Admissible (m : Mean G) : Prop :=
+  ∀ s, ∀ f ∈ algebra D ℝ, m.M (tr s f) = m.M f
+
+omit [Countable G] in
+theorem indicator_eq : ind D = gen D ℝ 1 := by
+  ext g
+  rw [gen_apply,one_mul,ind_apply]
+
+theorem value_of_mean (m : Mean G) (hm : Admissible D m) : m.M (ind D) ∈ npValues D := by
+  obtain ⟨ν,hν⟩ := realize m (name D)
+  have hi (s : G) : MeasurePreserving (move D s) (ν : Measure _) ν := by
+    refine ⟨(move_continuous D s).measurable,?_⟩
+    apply ext_of_forall_integral_eq_of_IsFiniteMeasure
+    intro f
+    rw [integral_map (move_continuous D s).measurable.aemeasurable
+      f.continuous.aestronglyMeasurable]
+    let w := f.toContinuousMap.comp ⟨move D s,move_continuous D s⟩
+    change (∫ x, w x ∂(ν : Measure _)) = _
+    rw [hν _ w.continuous,hν _ f.continuous]
+    have hv : evaluate D ℝ f.toContinuousMap ∈ algebra D ℝ := by
+      rw [← evaluate_onto]
+      exact ⟨_,rfl⟩
+    have ht := hm s _ hv
+    rw [show tr s _ = _ from intertwine D ℝ s f.toContinuousMap] at ht
+    exact ht
+  refine ⟨ν.map (incl D),fun s => ⟨(continuous_shift D s).measurable,?_⟩,?_,?_⟩
+  · rw [ProbabilityMeasure.toMeasure_map,Measure.map_map (continuous_shift D s).measurable
+      (incl_continuous D).measurable]
+    change (ν : Measure _).map (incl D ∘ move D s) = _
+    rw [← Measure.map_map (incl_continuous D).measurable (move_continuous D s).measurable,(hi s).map_eq]
+  · rw [ProbabilityMeasure.toMeasure_map]
+    rw [ae_map_iff (incl_continuous D).measurable.aemeasurable
+      (measurable_subtype_coe (exactOrbit_closed D).measurableSet)]
+    exact Eventually.of_forall fun x => x.prop
+  rw [ProbabilityMeasure.toMeasure_map,← integral_generator,hν _ (coord D ℝ 1).continuous,indicator_eq]
+  rfl
+
+theorem mean_of_value {r : ℝ} (hr : r ∈ npValues D) :
+    ∃ m : Mean G, Admissible D m ∧ m.M (ind D) = r := by
+  obtain ⟨μ,hi,hx,rfl⟩ := hr
+  obtain ⟨ν,he,hν⟩ := law_of_supported D μ hi hx
+  obtain ⟨m,hm⟩ := (State.integrate ν).extension (name D) (dense_name D)
+  have hu (f : C(exactOrbit D,ℝ)) : m.M (evaluate D ℝ f) = ∫ x, f x ∂(ν : Measure _) :=
+    hm f _ (fun _ => rfl)
+  refine ⟨m,fun s f hf => ?_,?_⟩
+  · rw [← evaluate_onto] at hf
+    obtain ⟨u,rfl⟩ := hf
+    change m.M (translate ℝ s (evaluate D ℝ u)) = m.M (evaluate D ℝ u)
+    rw [intertwine,hu,hu]
+    change (∫ x, u (move D s x) ∂(ν : Measure _)) = _
+    rw [← integral_map (hν s).measurable.aemeasurable u.continuous.aestronglyMeasurable,
+      (hν s).map_eq]
+  rw [indicator_eq,gen,hu,integral_generator,he]
+
+end Szemeredi.Bebutov
+end
+end
+
+/-! ## BebutovComplex -/
+
+/-! # Complex means and left invariance on the Bebutov C*-algebra -/
+section
+noncomputable section
+open Set MeasureTheory Filter Szemeredi.Envelope Szemeredi.Amenable
+open scoped BoundedContinuousFunction
+namespace Szemeredi.Bebutov
+
+variable {G : Type*} [TopologicalSpace G]
+
+abbrev embed := ContinuousLinearMap.compLeftContinuousBounded G Complex.ofRealCLM
+abbrev realPart := ContinuousLinearMap.compLeftContinuousBounded G Complex.reCLM
+abbrev imagPart := ContinuousLinearMap.compLeftContinuousBounded G Complex.imCLM
+
+/-- Positivity is tested on embedded nonnegative real functions. -/
+structure ComplexMean (G : Type*) [TopologicalSpace G] where
+  M : (G →ᵇ ℂ) →ₗ[ℂ] ℂ
+  normed : M 1 = 1
+  positive : ∀ f : G →ᵇ ℝ, (∀ g, 0 ≤ f g) → ∃ r : ℝ, 0 ≤ r ∧ M (embed f) = r
+
+def restrictReal (m : ComplexMean G) : Mean G where
+  M := Complex.reCLM.toLinearMap.comp
+    ((m.M.restrictScalars ℝ).comp (embed (G := G)).toLinearMap)
+  normed := by
+    have he : embed (1 : G →ᵇ ℝ) = 1 := by ext x; simp [embed]
+    change (m.M (embed 1)).re = 1
+    rw [he,m.normed,Complex.one_re]
+  mono f g h := by
+    obtain ⟨r,hr,he⟩ := m.positive (g-f) (fun x => sub_nonneg.mpr (h x))
+    rw [map_sub,map_sub] at he
+    change (m.M (embed f)).re ≤ (m.M (embed g)).re
+    rw [← sub_nonneg,← Complex.sub_re,he,Complex.ofReal_re]
+    exact hr
+
+theorem real_smul (z : ℂ) (f : G →ᵇ ℂ) :
+    realPart (z • f) = z.re • realPart f - z.im • imagPart f := by
+  ext x
+  exact Complex.mul_re _ _
+
+theorem imag_smul (z : ℂ) (f : G →ᵇ ℂ) :
+    imagPart (z • f) = z.re • imagPart f + z.im • realPart f := by
+  ext x
+  exact Complex.mul_im _ _
+
+def complexify (m : Mean G) : ComplexMean G where
+  M := {
+    toFun f := ⟨m.M (realPart f),m.M (imagPart f)⟩
+    map_add' f g := by
+      simp only [map_add]
+      rfl
+    map_smul' z f := by
+      simp only [RingHom.id_apply,smul_eq_mul,real_smul,imag_smul,map_sub,map_add,map_smul]
+      apply Complex.ext <;> simp [Complex.mul_re,Complex.mul_im] }
+  normed := by
+    have he : realPart (1 : G →ᵇ ℂ) = 1 := by ext; rfl
+    have hi : imagPart (1 : G →ᵇ ℂ) = 0 := by ext; rfl
+    change Complex.mk (m.M (realPart 1)) (m.M (imagPart 1)) = 1
+    rw [he,hi,m.normed,map_zero]
+    rfl
+  positive f hf := by
+    have he : realPart (embed f) = f := by ext; rfl
+    have hi : imagPart (embed f) = 0 := by ext; rfl
+    refine ⟨m.M f,(map_zero m.M).ge.trans (m.mono 0 f hf),?_⟩
+    change Complex.mk (m.M (realPart (embed f))) (m.M (imagPart (embed f))) = _
+    rw [he,hi,map_zero]
+    rfl
+
+variable [Group G] [DiscreteTopology G] (D : Set G)
+
+theorem embed_mem {f : G →ᵇ ℝ} (hf : f ∈ algebra D ℝ) : embed f ∈ algebra D ℂ := by
+  rw [← evaluate_onto] at hf ⊢
+  obtain ⟨u,rfl⟩ := hf
+  exact ⟨⟨fun x => u x,Complex.continuous_ofReal.comp u.continuous⟩,rfl⟩
+
+theorem parts_mem {f : G →ᵇ ℂ} (hf : f ∈ algebra D ℂ) :
+    realPart f ∈ algebra D ℝ ∧ imagPart f ∈ algebra D ℝ := by
+  rw [← evaluate_onto] at hf
+  rw [← evaluate_onto]
+  obtain ⟨u,rfl⟩ := hf
+  exact ⟨⟨⟨fun x => (u x).re,Complex.continuous_re.comp u.continuous⟩,rfl⟩,
+    ⟨⟨fun x => (u x).im,Complex.continuous_im.comp u.continuous⟩,rfl⟩⟩
+
+def InvariantOnAlgebra (m : ComplexMean G) : Prop :=
+  ∀ s, ∀ f ∈ algebra D ℂ, m.M (translate ℂ s f) = m.M f
+
+theorem real_admissible {m : ComplexMean G} (h : InvariantOnAlgebra D m) :
+    Admissible D (restrictReal m) := by
+  intro s f hf
+  exact congrArg Complex.re (h s _ (embed_mem D hf))
+
+theorem complex_admissible {m : Mean G} (h : Admissible D m) :
+    InvariantOnAlgebra D (complexify m) := by
+  intro s f hf
+  obtain ⟨hr,hi⟩ := parts_mem D hf
+  exact Complex.ext (h s _ hr) (h s _ hi)
+
+/-- Exactly the mean values from the original nonparadoxical-density definition. -/
+def meanValues : Set ℝ :=
+  {r | ∃ m : ComplexMean G, InvariantOnAlgebra D m ∧ m.M (embed (ind D)) = r}
+
+def nonparadoxical : ℝ := sSup (insert 0 (meanValues D))
+
+variable [Countable G]
+
+theorem meanValues_eq : meanValues D = npValues D := by
+  ext r
+  constructor
+  · rintro ⟨m,hm,he⟩
+    have hr := value_of_mean D _ (real_admissible D hm)
+    change (m.M (embed (ind D))).re ∈ npValues D at hr
+    rwa [he,Complex.ofReal_re] at hr
+  intro h
+  obtain ⟨m,hm,rfl⟩ := mean_of_value D h
+  refine ⟨complexify m,complex_admissible D hm,?_⟩
+  have he : realPart (embed (ind D)) = ind D := by ext; rfl
+  have hi : imagPart (embed (ind D)) = 0 := by ext; rfl
+  change Complex.mk (m.M (realPart (embed (ind D)))) (m.M (imagPart (embed (ind D)))) = _
+  rw [he,hi,map_zero]
+  rfl
+
+theorem nonparadoxical_eq : nonparadoxical D = dnp D := by
+  rw [nonparadoxical,meanValues_eq,dnp]
+
+end Szemeredi.Bebutov
+end
+end
+
+/-! ## BebutovEnvelope -/
+
+/-! # The Björklund–Fish definition and Theorem 2.11 -/
+section
+noncomputable section
+open Set MeasureTheory Filter Szemeredi.Envelope Szemeredi.Amenable
+open scoped BoundedContinuousFunction
+namespace Szemeredi.Bebutov
+
+variable {G : Type*} [Group G] [Countable G] [TopologicalSpace G] [DiscreteTopology G]
+    (D : Set G)
+
+def exactValues : Set ℝ :=
+  {r | ∃ ν : ProbabilityMeasure (exactOrbit D),
+    (∀ s, MeasurePreserving (move D s) (ν : Measure _) ν) ∧
+    (ν : Measure _).real (incl D ⁻¹' hit D) = r}
+
+omit [TopologicalSpace G] [DiscreteTopology G] in
+theorem exactValues_eq : exactValues D = npValues D := by
+  ext r
+  have hm := (incl_continuous D).measurable
+  constructor
+  · rintro ⟨ν,hν,rfl⟩
+    refine ⟨ν.map (incl D),fun s => ⟨(continuous_shift D s).measurable,?_⟩,?_,?_⟩
+    · rw [ProbabilityMeasure.toMeasure_map,Measure.map_map (continuous_shift D s).measurable hm]
+      change (ν : Measure _).map (incl D ∘ move D s) = _
+      rw [← Measure.map_map hm (move_continuous D s).measurable,(hν s).map_eq]
+    · rw [ProbabilityMeasure.toMeasure_map,ae_map_iff hm.aemeasurable
+        (measurable_subtype_coe (exactOrbit_closed D).measurableSet)]
+      exact Eventually.of_forall fun x => x.prop
+    rw [measureReal_def,ProbabilityMeasure.toMeasure_map,
+      Measure.map_apply hm (hit_clopen D).isOpen.measurableSet]
+    rfl
+  rintro ⟨μ,hi,hs,rfl⟩
+  obtain ⟨ν,he,hν⟩ := law_of_supported D μ hi hs
+  refine ⟨ν,hν,?_⟩
+  rw [← he,measureReal_def,measureReal_def,Measure.map_apply hm (hit_clopen D).isOpen.measurableSet]
+
+theorem maximum (h : (meanValues D).Nonempty) :
+    IsGreatest (meanValues D) (nonparadoxical D) ∧
+    IsGreatest (exactValues D) (nonparadoxical D) := by
+  have he : meanValues D = exactValues D := (meanValues_eq D).trans (exactValues_eq D).symm
+  rw [he] at h
+  obtain ⟨_,ν,hν,_⟩ := h
+  obtain ⟨μ,hμ,hmax,_⟩ := exists_ergodic_maximizer (move D) (move_continuous D)
+    (incl D ⁻¹' hit D) ((hit_clopen D).preimage (incl_continuous D)) ⟨ν,hν⟩
+  let r := (μ : Measure _).real (incl D ⁻¹' hit D)
+  have hr : IsGreatest (exactValues D) r := by
+    refine ⟨⟨μ,hμ,rfl⟩,?_⟩
+    rintro _ ⟨ω,hω,rfl⟩
+    exact hmax ω hω
+  have h' : IsGreatest (insert 0 (meanValues D)) r := by
+    rw [he]
+    refine ⟨mem_insert_of_mem _ hr.1,?_⟩
+    rintro a (rfl | ha)
+    · exact measureReal_nonneg
+    exact hr.2 ha
+  rw [nonparadoxical,h'.csSup_eq,he]
+  exact ⟨hr,hr⟩
+
+omit [Countable G] in
+theorem no_means (h : meanValues D = ∅) : nonparadoxical D = 0 := by
+  simp [nonparadoxical,h]
+
+theorem maximum_subset (B : Set G) :
+    IsGreatest {r | ∃ D ⊆ B, nonparadoxical D = r} (dmp B) := by
+  simp only [nonparadoxical_eq]
+  exact envelope_max B
+
+theorem supremum_subset (B : Set G) :
+    dmp B = sSup {r | ∃ D ⊆ B, nonparadoxical D = r} :=
+  (maximum_subset B).csSup_eq.symm
+
+theorem least_majorant (f : Set G → ℝ) (hm : Monotone f)
+    (hf : ∀ D, nonparadoxical D ≤ f D) (B : Set G) : dmp B ≤ f B :=
+  least_monotone_majorant f hm (fun D => (nonparadoxical_eq D).ge.trans (hf D)) B
+
+theorem strong_iff (B : Set G) :
+    0 < dmp B ↔ ∃ D ⊆ B, ∃ r ∈ meanValues D, 0 < r := by
+  simp only [meanValues_eq]
+  exact positive_iff B
+
+theorem attained_by_mean (B : Set G) :
+    ∃ D ⊆ B, ∃ m : ComplexMean G, InvariantOnAlgebra D m ∧
+      m.M (embed (ind D)) = dmp B ∧ nonparadoxical D = dmp B := by
+  obtain ⟨D,hD,hv,he⟩ := envelope_attained B
+  rw [← meanValues_eq] at hv
+  obtain ⟨m,hm,h⟩ := hv
+  exact ⟨D,hD,m,hm,h,(nonparadoxical_eq D).trans he⟩
+
+end Szemeredi.Bebutov
+end
+end
+
+/-! ## BebutovState -/
+
+/-! # Extension of every state of the Bebutov algebra to an ambient mean -/
+section
+noncomputable section
+open Set MeasureTheory Filter Szemeredi.Envelope Szemeredi.Amenable
+open scoped BoundedContinuousFunction
+namespace Szemeredi.Bebutov
+
+variable {G : Type*} [Group G] [TopologicalSpace G] [DiscreteTopology G] (D : Set G)
+
+def onto : C(exactOrbit D,ℂ) →ₗ[ℂ] algebra D ℂ where
+  toFun f := ⟨evaluate D ℂ f,by rw [← evaluate_onto]; exact ⟨f,rfl⟩⟩
+  map_add' f g := Subtype.ext (map_add _ _ _)
+  map_smul' c f := Subtype.ext (map_smul _ _ _)
+
+theorem onto_surj : Function.Surjective (onto D) := by
+  rintro ⟨v,h⟩
+  rw [← evaluate_onto] at h
+  obtain ⟨f,rfl⟩ := h
+  exact ⟨f,rfl⟩
+
+structure AlgebraState where
+  L : ↥(algebra D ℂ) →ₗ[ℂ] ℂ
+  normed : L 1 = 1
+  positive : ∀ f : algebra D ℂ, (∀ g, 0 ≤ (f.val g).re ∧ (f.val g).im = 0) →
+    ∃ r : ℝ, 0 ≤ r ∧ L f = r
+
+abbrev embC {Y : Type*} [TopologicalSpace Y] :=
+  ContinuousLinearMap.compLeftContinuous ℝ Y Complex.ofRealCLM
+
+variable {D} (s : AlgebraState D)
+
+def AlgebraState.real : State (exactOrbit D) where
+  L := Complex.reCLM.toLinearMap.comp
+    (((s.L.comp (onto D)).restrictScalars ℝ).comp embC.toLinearMap)
+  normed := by
+    have he : onto D (embC 1) = 1 := by
+      apply Subtype.ext
+      ext g
+      simp [onto,embC]
+    change (s.L (onto D (embC 1))).re = 1
+    rw [he,s.normed,Complex.one_re]
+  mono f g h := by
+    have hh (x) : 0 ≤ ((onto D (embC (g-f))).val x).re ∧
+        ((onto D (embC (g-f))).val x).im = 0 :=
+      ⟨sub_nonneg.mpr (h (name D x)),rfl⟩
+    obtain ⟨r,hr,he⟩ := s.positive _ hh
+    rw [map_sub,map_sub,map_sub] at he
+    change (s.L (onto D (embC f))).re ≤ (s.L (onto D (embC g))).re
+    rw [← sub_nonneg,← Complex.sub_re,he,Complex.ofReal_re]
+    exact hr
+
+theorem AlgebraState.imag_zero (f : C(exactOrbit D,ℝ)) :
+    (s.L (onto D (embC f))).im = 0 := by
+  let c : C(exactOrbit D,ℝ) := ‖f‖ • 1
+  have hc (x) : c x = ‖f‖ := by simp [c]
+  have hp (u : C(exactOrbit D,ℝ)) (hu : ∀ x, 0 ≤ u x) :
+      (s.L (onto D (embC u))).im = 0 := by
+    obtain ⟨r,_,he⟩ := s.positive (onto D (embC u)) (fun g => ⟨hu (name D g),rfl⟩)
+    rw [he,Complex.ofReal_im]
+  have h₁ := hp c (fun x => by rw [hc]; exact norm_nonneg _)
+  have h₂ := hp (f+c) (fun x => by
+    rw [ContinuousMap.add_apply,hc]
+    have h : |f x| ≤ ‖f‖ := by simpa only [Real.norm_eq_abs] using f.norm_coe_le_norm x
+    linarith [(abs_le.mp h).1])
+  rwa [map_add,map_add,map_add,Complex.add_im,h₁,add_zero] at h₂
+
+theorem AlgebraState.extension :
+    ∃ m : ComplexMean G, ∀ f : algebra D ℂ, m.M f.val = s.L f := by
+  obtain ⟨m,hm⟩ := s.real.extension (name D) (dense_name D)
+  let μ := complexify m
+  have h (f : C(exactOrbit D,ℝ)) :
+      μ.M (onto D (embC f)).val = s.L (onto D (embC f)) := by
+    have he : realPart (onto D (embC f)).val = evaluate D ℝ f := by ext; rfl
+    have hi : imagPart (onto D (embC f)).val = 0 := by ext; rfl
+    apply Complex.ext
+    · change m.M (realPart (onto D (embC f)).val) = _
+      rw [he]
+      exact hm f _ (fun _ => rfl)
+    change m.M (imagPart (onto D (embC f)).val) = _
+    rw [hi,map_zero,s.imag_zero]
+  refine ⟨μ,fun f => ?_⟩
+  obtain ⟨u,rfl⟩ := onto_surj D f
+  let r : C(exactOrbit D,ℝ) := ⟨fun x => (u x).re,Complex.continuous_re.comp u.continuous⟩
+  let i : C(exactOrbit D,ℝ) := ⟨fun x => (u x).im,Complex.continuous_im.comp u.continuous⟩
+  have he : u = embC r + Complex.I • embC i := by
+    ext x
+    change u x = (↑(u x).re : ℂ) + Complex.I * ↑(u x).im
+    rw [mul_comm,Complex.re_add_im]
+  rw [he,map_add,map_smul,map_add,map_smul]
+  change μ.M ((onto D (embC r)).val + Complex.I • (onto D (embC i)).val) = _
+  rw [map_add,map_smul,h,h]
+
+end Szemeredi.Bebutov
+end
+end
+
+/-! ## GraphBoundedRows -/
+
+section
+noncomputable section
+open MeasureTheory Filter Set TopologicalSpace
+open scoped Topology Classical
+
+namespace Szemeredi.Graph
+
+/-! # Extending the physical law from rectangles to bounded tests
+
+Only fixed one-coordinate marginals are used. Bounded measurable
+functions may be inserted at the coordinates before taking an arbitrary
+continuous function on their values. The proof works for real or
+complex tests, including products and squared distances. -/
+
+namespace CoordinateTests
+
+variable {S Ω Λ J X : Type*} [MeasurableSpace Ω] [MeasurableSpace Λ] [MeasurableSpace X]
+    [Fintype J] {μ : ProbabilityMeasure Ω} {ν : ProbabilityMeasure Λ}
+    {φ : S → Ω → Cell J X} {ψ : Λ → Cell J X} {p : Ultrafilter S}
+
+def Rectangles (μ : ProbabilityMeasure Ω) (ν : ProbabilityMeasure Λ)
+    (φ : S → Ω → Cell J X) (ψ : Λ → Cell J X) (p : Ultrafilter S) : Prop :=
+  ∀ A : J → Set X, (∀ i, MeasurableSet (A i)) →
+    Tendsto (fun s => (μ : Measure Ω).real (φ s ⁻¹' box A)) (p : Filter S)
+      (𝓝 ((ν : Measure Λ).real (ψ ⁻¹' box A)))
+
+theorem weak [TopologicalSpace X] [BorelSpace X] [MetrizableSpace X]
+    [CompactSpace X] [SecondCountableTopology X] {ρ : J → ProbabilityMeasure X}
+    (hm : ∀ s i, MeasurePreserving (fun z => φ s z i) (μ : Measure Ω) (ρ i : Measure X))
+    (hn : Measurable ψ) (h : Rectangles μ ν φ ψ p) :
+    Tendsto (fun s => μ.map (φ s)) (p : Filter S) (𝓝 (ν.map ψ)) := by
+  let laws (s) := μ.map (φ s)
+  have hp (s) : MeasurePreserving (φ s) (μ : Measure Ω) (laws s : Measure (Cell J X)) :=
+    ⟨Measurable.of_eval fun i => (hm s i).measurable,rfl⟩
+  have hi (i : J) (s) : MeasurePreserving (fun z => z i)
+      (laws s : Measure (Cell J X)) (ρ i : Measure X) := by
+    refine ⟨measurable_pi_apply _,?_⟩
+    rw [← (hp s).map_eq,Measure.map_map (measurable_pi_apply _) (hp s).measurable]
+    exact (hm s i).map_eq
+  have he : limit p laws = ν.map ψ := by
+    apply ProbabilityMeasure.toMeasure_injective
+    refine ext_of_generate_finite (boxes J X) boxes_gen.generate boxes_gen.pi ?_ (by simp)
+    rintro _ ⟨A,hA,rfl⟩
+    have ht : Test laws (box A) := by
+      rw [show box A = ⋂ i ∈ (Finset.univ : Finset J),
+        (fun z : Cell J X => z i) ⁻¹' A i by ext; simp [box]]
+      exact Test.biInter _ fun i _ => Test.marginal (continuous_apply i) (hi i) (hA i)
+    have hs := ht.tendsto (limit_tendsto p laws)
+    simp_rw [← (hp _).measureReal_preimage ht.measurable.nullMeasurableSet] at hs
+    rw [ProbabilityMeasure.map_apply' ν hn.aemeasurable ht.measurable]
+    exact (ENNReal.toReal_eq_toReal_iff' (measure_ne_top _ _) (measure_ne_top _ _)).mp
+      (tendsto_nhds_unique hs (h A hA))
+  exact he ▸ limit_tendsto p laws
+
+variable {𝕜 𝕜' : Type*} [RCLike 𝕜] [MeasurableSpace 𝕜] [BorelSpace 𝕜]
+    [RCLike 𝕜'] {ρ : J → ProbabilityMeasure X}
+
+theorem bounded
+    (hm : ∀ s i, MeasurePreserving (fun z => φ s z i) (μ : Measure Ω) (ρ i : Measure X))
+    (hn : Measurable ψ) (h : Rectangles μ ν φ ψ p)
+    {f : J → X → 𝕜} (hf : ∀ i, Measurable (f i))
+    {B : ℝ} (hb : ∀ i x, ‖f i x‖ ≤ B)
+    {F : Cell J 𝕜 → 𝕜'} (hF : Continuous F) :
+    Tendsto (fun s => ∫ z, F (fun i => f i (φ s z i)) ∂(μ : Measure Ω)) (p : Filter S)
+      (𝓝 (∫ z, F (fun i => f i (ψ z i)) ∂(ν : Measure Λ))) := by
+  let K := Metric.closedBall (0 : 𝕜) B
+  let _ : CompactSpace K := isCompact_iff_compactSpace.mp (isCompact_closedBall _ _)
+  let w (i : J) (x : X) : K := ⟨f i x,by simpa [K,Metric.mem_closedBall] using hb i x⟩
+  have hw (i) : Measurable (w i) := (hf i).subtype_mk
+  let c (x : Cell J X) (i : J) := w i (x i)
+  have hc : Measurable c := Measurable.of_eval fun i => (hw i).comp (measurable_pi_apply i)
+  have hp (s i) : MeasurePreserving (fun z => c (φ s z) i)
+      (μ : Measure Ω) ((ρ i).map (w i) : Measure K) :=
+    (show MeasurePreserving (w i) (ρ i : Measure X) ((ρ i).map (w i) : Measure K)
+      from ⟨hw i,rfl⟩).comp (hm s i)
+  have ht : Rectangles μ ν (fun s => c ∘ φ s) (c ∘ ψ) p :=
+    fun A ha => h (fun i => w i ⁻¹' A i) (fun i => (ha i).preimage (hw i))
+  have H := weak (φ := fun s => c ∘ φ s) hp (hc.comp hn) ht
+  let U : BoundedContinuousFunction (Cell J K) 𝕜' :=
+    BoundedContinuousFunction.mkOfCompact ⟨fun x => F (fun i => x i),
+      hF.comp (continuous_pi fun i => continuous_subtype_val.comp (continuous_apply _))⟩
+  have hr := (ProbabilityMeasure.tendsto_iff_forall_integral_rclike_tendsto 𝕜').mp H U
+  have hs (s) : Measurable (c ∘ φ s) := Measurable.of_eval fun i => (hp s i).measurable
+  change Tendsto (fun s => ∫ x, U x ∂(μ : Measure Ω).map (c ∘ φ s)) (p : Filter S)
+    (𝓝 (∫ x, U x ∂(ν : Measure Λ).map (c ∘ ψ))) at hr
+  simp_rw [integral_map (hs _).aemeasurable U.continuous.aestronglyMeasurable,
+    integral_map (hc.comp hn).aemeasurable U.continuous.aestronglyMeasurable] at hr
+  exact hr
+
+theorem product
+    (hm : ∀ s i, MeasurePreserving (fun z => φ s z i) (μ : Measure Ω) (ρ i : Measure X))
+    (hn : Measurable ψ) (h : Rectangles μ ν φ ψ p)
+    {f : J → X → 𝕜} (hf : ∀ i, Measurable (f i)) {B : ℝ} (hb : ∀ i x, ‖f i x‖ ≤ B) :
+    Tendsto (fun s => ∫ z, ∏ i, f i (φ s z i) ∂(μ : Measure Ω)) (p : Filter S)
+      (𝓝 (∫ z, ∏ i, f i (ψ z i) ∂(ν : Measure Λ))) :=
+  bounded hm hn h hf hb (F := fun x => ∏ i, x i)
+    (continuous_finsetProd _ fun i _ => continuous_apply i)
+
+end CoordinateTests
+
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphBoundedVariance -/
+
+section
+noncomputable section
+open MeasureTheory Filter Set TopologicalSpace
+open scoped Topology Classical
+
+namespace Szemeredi.Graph
+
+/-! # From discrepancies of individual names to squared discrepancies of tests -/
+namespace CoordinateTests
+variable {S Ω X : Type*} [MeasurableSpace Ω] [MeasurableSpace X]
+    {μ : ProbabilityMeasure Ω} {ν : ProbabilityMeasure X}
+    {u v : S → Ω → X} {q : Ultrafilter S}
+
+def compareAt (u v : S → Ω → X) (s : S) (z : Ω) (i : Bool) : X :=
+  if i then v s z else u s z
+
+theorem compare_rectangles
+    (hu : ∀ s, MeasurePreserving (u s) (μ : Measure Ω) (ν : Measure X))
+    (he : ∀ A : Set X, MeasurableSet A →
+      Tendsto (fun s => (μ : Measure Ω).real {x | ¬(u s x ∈ A ↔ v s x ∈ A)})
+        (q : Filter S) (𝓝 0)) :
+    Rectangles μ ν (compareAt u v) (fun z _ => z) q := by
+  intro A hA
+  let B := (fun z _ => z) ⁻¹' box A
+  have hB : MeasurableSet B := (show MeasurableSet (box A) from
+    boxes_gen.meas ⟨A,hA,rfl⟩).preimage (Measurable.of_eval fun _ => measurable_id)
+  have hb := he _ (hA true)
+  apply Metric.tendsto_nhds.mpr
+  intro ε hε
+  filter_upwards [hb.eventually (gt_mem_nhds hε)] with s hs
+  let C := compareAt u v s ⁻¹' box A
+  let W := {z | ¬(u s z ∈ A true ↔ v s z ∈ A true)}
+  have hm (z) (hz : z ∉ W) : z ∈ C ↔ z ∈ u s ⁻¹' B := by
+    apply forall_congr'
+    intro i
+    cases i
+    · rfl
+    · exact (not_not.mp hz).symm
+  have h₁ : C ⊆ u s ⁻¹' B ∪ W := by
+    intro z hz
+    by_cases hw : z ∈ W
+    · exact Or.inr hw
+    · exact Or.inl ((hm z hw).mp hz)
+  have h₂ : u s ⁻¹' B ⊆ C ∪ W := by
+    intro z hz
+    by_cases hw : z ∈ W
+    · exact Or.inr hw
+    · exact Or.inl ((hm z hw).mpr hz)
+  have ht := (measureReal_mono (μ := (μ : Measure Ω)) h₁).trans (measureReal_union_le _ _)
+  have hl := (measureReal_mono (μ := (μ : Measure Ω)) h₂).trans (measureReal_union_le _ _)
+  rw [(hu s).measureReal_preimage hB.nullMeasurableSet] at ht hl
+  change (μ : Measure Ω).real W < ε at hs
+  change dist ((μ : Measure Ω).real C) ((ν : Measure X).real B) < ε
+  rw [Real.dist_eq]
+  exact abs_lt.mpr ⟨by linarith,by linarith⟩
+
+variable {𝕜 : Type*} [RCLike 𝕜] [MeasurableSpace 𝕜] [BorelSpace 𝕜]
+
+theorem compare_squared
+    (hu : ∀ s, MeasurePreserving (u s) (μ : Measure Ω) (ν : Measure X))
+    (hv : ∀ s, MeasurePreserving (v s) (μ : Measure Ω) (ν : Measure X))
+    (he : ∀ A : Set X, MeasurableSet A →
+      Tendsto (fun s => (μ : Measure Ω).real {x | ¬(u s x ∈ A ↔ v s x ∈ A)})
+        (q : Filter S) (𝓝 0))
+    {f : X → 𝕜} (hf : Measurable f) {B : ℝ} (hb : ∀ x, ‖f x‖ ≤ B) :
+    Tendsto (fun s => ∫ z, ‖f (u s z) - f (v s z)‖ ^ 2 ∂(μ : Measure Ω))
+      (q : Filter S) (𝓝 0) := by
+  have hm (s : S) (i : Bool) :
+      MeasurePreserving (fun z => compareAt u v s z i) (μ : Measure Ω) (ν : Measure X) := by
+    cases i
+    · exact hu s
+    · exact hv s
+  have ht := bounded (ρ := fun _ => ν) hm (Measurable.of_eval fun _ => measurable_id)
+    (compare_rectangles hu he) (f := fun _ => f) (fun _ => hf) (fun _ => hb)
+    (F := fun x => ‖x false - x true‖ ^ 2) (by fun_prop)
+  simpa [compareAt] using ht
+
+end CoordinateTests
+
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphBoundedPhysical -/
+
+section
+noncomputable section
+open MeasureTheory Filter Set TopologicalSpace
+open scoped Topology Classical
+
+namespace Szemeredi.Graph
+
+/-! # Bounded measurable forms of all scalar admissibility tests
+
+In particular, output consistency of restrictions follows from the
+joint law condition alone. No continuity of the restriction map and
+no compatibility at individual times are assumed. -/
+
+variable {M G X J Y R : Type*} [Semigroup M] [Semigroup G] [MeasurableSpace X]
+    [MeasurableSpace Y] [Fintype J]
+    {𝕜 : Type*} [RCLike 𝕜] [MeasurableSpace 𝕜] [BorelSpace 𝕜]
+    {q : Ultrafilter M} {p : Ultrafilter G}
+
+namespace FaceAction
+variable {D : FaceAction M J Y} {ρ ν : ProbabilityMeasure (Cell J Y)}
+
+theorem output_products (hw : D.consistent ν) (h : D.motion.Sends ν ρ q)
+    {f : J → Y → 𝕜} (hf : ∀ i, Measurable (f i)) {B : ℝ} (hb : ∀ i x, ‖f i x‖ ≤ B) :
+    Tendsto (fun s => ∫ z, ∏ i, f i (D.act s i (z i)) ∂(ν : Measure (Cell J Y))) (q : Filter M)
+      (𝓝 (∫ z, ∏ i, f i (z i) ∂(ρ : Measure (Cell J Y)))) :=
+  CoordinateTests.product (φ := D.motion.act) (ρ := D.marg)
+    (fun s i => (D.mp s i).comp (hw i)) measurable_id
+    (fun A ha => h _ ⟨A,ha,rfl⟩) hf hb
+
+theorem restriction_squared (hr : D.consistent ρ) (h : D.motion.Sends ρ ρ q)
+    {i j : J} (hij : i ≠ j) {r : Y → Y} (hrm : Measurable r)
+    (hrec : ∀ᵐ z ∂(ρ : Measure (Cell J Y)), z i = r (z j))
+    {f : Y → 𝕜} (hf : Measurable f) {B : ℝ} (hb : ∀ y, ‖f y‖ ≤ B) :
+    Tendsto (fun s => ∫ y, ‖f (r (D.act s j y)) - f (D.act s i (r y))‖ ^ 2
+        ∂(D.marg j : Measure Y)) (q : Filter M) (𝓝 0) := by
+  let U (a : J) : Y → 𝕜 := if a = j then f ∘ r else f
+  have hu (a : J) : Measurable (U a) := by
+    by_cases he : a = j
+    · simpa only [U,ite_eq_left he] using hf.comp hrm
+    · simpa only [U,ite_eq_right he] using hf
+  have hB (a : J) (y : Y) : ‖U a y‖ ≤ B := by
+    by_cases he : a = j
+    · simpa only [U,ite_eq_left he,Function.comp_apply] using hb (r y)
+    · simpa only [U,ite_eq_right he] using hb y
+  have ht := CoordinateTests.bounded (φ := D.motion.act) (ρ := D.marg)
+    (μ := ρ) (ν := ρ) (p := q) (fun s i => (D.mp s i).comp (hr i)) measurable_id
+    (fun A ha => h _ ⟨A,ha,rfl⟩) hu hB
+    (F := fun x => ‖x j - x i‖ ^ 2) (by fun_prop)
+  have hz : (∫ z, ‖U j (z j) - U i (z i)‖ ^ 2 ∂(ρ : Measure (Cell J Y))) = 0 := by
+    refine (integral_congr_ae (g := fun _ => (0 : ℝ)) ?_).trans (by simp)
+    filter_upwards [hrec] with z he
+    simp [U,hij,he]
+  rw [← hz]
+  refine ht.congr' (Eventually.of_forall fun s => ?_)
+  have hm : Measurable (fun y => ‖f (r (D.act s j y)) - f (D.act s i (r y))‖ ^ 2) :=
+    ((hf.comp (hrm.comp (D.mp s j).measurable)).sub
+      (hf.comp ((D.mp s i).measurable.comp hrm))).norm.pow_const _
+  dsimp only
+  rw [← (hr j).map_eq,integral_map_of_stronglyMeasurable (hr j).measurable hm.stronglyMeasurable]
+  refine integral_congr_ae ?_
+  filter_upwards [hrec] with z he
+  change ‖U j (D.act s j (z j)) - U i (D.act s i (z i))‖ ^ 2 = _
+  simp [U,hij,he]
+
+end FaceAction
+
+namespace Presentation
+variable {P : Presentation M G X J Y R}
+
+theorem bounded_output (hq : q ∈ P.admissible p) (l : Bool)
+    {f : J → Y → 𝕜} (hf : ∀ i, Measurable (f i)) {B : ℝ} (hb : ∀ i x, ‖f i x‖ ≤ B) :
+    Tendsto (fun s => ∫ z, ∏ i, f i (P.maps.act s i (z i))
+        ∂(P.law l : Measure (Cell J Y))) (q : Filter M)
+      (𝓝 (∫ z, ∏ i, f i (z i) ∂(P.ref : Measure (Cell J Y)))) := by
+  obtain ⟨_,_,hr,hw⟩ := admissible_iff.mp hq
+  cases l
+  · exact FaceAction.output_products P.href hr hf hb
+  · exact FaceAction.output_products P.hwit hw hf hb
+
+theorem bounded_row (hq : q ∈ P.admissible p) (i : R)
+    {μ : ProbabilityMeasure X}
+    (hx : MeasurePreserving (P.row i) (P.maps.marg (P.face i) : Measure Y) (μ : Measure X))
+    (hm : ∀ g, MeasurePreserving (P.move i g) (μ : Measure X) (μ : Measure X))
+    {f : X → 𝕜} (hf : Measurable f) {B : ℝ} (hb : ∀ x, ‖f x‖ ≤ B) :
+    Tendsto (fun s => ∫ z, ‖f (P.row i (P.maps.act s (P.face i) z)) -
+        f (P.move i (P.time s) (P.row i z))‖ ^ 2 ∂(P.maps.marg (P.face i) : Measure Y))
+      (q : Filter M) (𝓝 0) :=
+  CoordinateTests.compare_squared (u := fun s => P.row i ∘ P.maps.act s (P.face i))
+    (v := fun s => P.move i (P.time s) ∘ P.row i)
+    (fun s => hx.comp (P.maps.mp s _)) (fun s => (hm (P.time s)).comp hx)
+    ((admissible_iff.mp hq).2.1 i) hf hb
+
+/-- The physical identity for every product of bounded real or complex row tests. -/
+theorem physical_products [Fintype R] {μ : ProbabilityMeasure X} {x : Cell J Y → X}
+    (hx : MeasurePreserving x (P.wit : Measure (Cell J Y)) (μ : Measure X))
+    (hd : ∀ᵐ z ∂(P.wit : Measure (Cell J Y)), ∀ i, P.read i z = x z)
+    (hm : ∀ i g, MeasurePreserving (P.move i g) (μ : Measure X) (μ : Measure X))
+    (hq : q ∈ P.admissible p)
+    {f : R → X → 𝕜} (hf : ∀ i, Measurable (f i)) {B : ℝ} (hb : ∀ i x, ‖f i x‖ ≤ B) :
+    Tendsto (fun g => ∫ z, ∏ i, f i (P.move i g z) ∂(μ : Measure X)) (p : Filter G)
+      (𝓝 (∫ z, ∏ i, f i (P.read i z) ∂(P.ref : Measure (Cell J Y)))) :=
+  CoordinateTests.product (φ := fun g z i => P.move i g z) (ψ := fun z i => P.read i z)
+    (ρ := fun _ => μ) (fun g i => hm i g)
+    (Measurable.of_eval fun i => (P.meas i).comp (measurable_pi_apply _))
+    (fun _ ha => physical hx hd hq ha) hf hb
+
+end Presentation
+
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphAgree -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+/-! # Uniqueness of the law over two conditionally independent fields -/
+
+open Seeds MeasurableSpace
+variable {Ω : Type} {a b p : MeasurableSpace Ω} [m : MeasurableSpace Ω]
+  {μ ν : Measure Ω}
+
+def Agree (μ ν : Measure Ω) (a : MeasurableSpace Ω) : Prop :=
+  ∀ A, MeasurableSet[a] A → μ A = ν A
+
+namespace Agree
+
+theorem mono (h : Agree μ ν a) (hb : b ≤ a) : Agree μ ν b := fun A hA => h _ (hb A hA)
+
+theorem trim (h : Agree μ ν a) (ha : a ≤ m) : μ.trim ha = ν.trim ha := by
+  apply @Measure.ext Ω a
+  intro A hA
+  rw [trim_measurableSet_eq ha hA,trim_measurableSet_eq ha hA,h _ hA]
+
+theorem integrate (h : Agree μ ν a) (ha : a ≤ m)
+    {f : Ω → ℝ} (hf : StronglyMeasurable[a] f) {B} (hb : MeasurableSet[a] B) :
+    (∫ x in B, f x ∂μ) = ∫ x in B, f x ∂ν := by
+  rw [setIntegral_trim ha hf hb,h.trim ha,← setIntegral_trim ha hf hb]
+
+theorem integrable (h : Agree μ ν a) (ha : a ≤ m)
+    {f : Ω → ℝ} (hf : StronglyMeasurable[a] f) (hi : Integrable f μ) :
+    Integrable f ν := by
+  apply integrable_of_integrable_trim ha
+  rw [← h.trim ha]
+  exact hi.trim ha hf
+
+theorem bit_integral {A B : Set Ω} (ha : MeasurableSet A) :
+    (∫ x in B, bit A x ∂μ) = μ.real (A ∩ B) := by
+  rw [bit,integral_indicator_one ha,Measure.real,Measure.real,Measure.restrict_apply ha]
+
+variable [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+
+theorem projection (ha : a ≤ m) (hb : b ≤ m) (hp : p ≤ b)
+    (h : Agree μ ν (a ⊔ p)) (hg : Agree μ ν b)
+    {A : Set Ω} (hA : MeasurableSet[a] A) :
+    μ[bit A | p] =ᵐ[ν] ν[bit A | p] := by
+  have hm : StronglyMeasurable[p] μ[bit A | p] := stronglyMeasurable_condExp
+  have hi := hg.integrable hb (hm.mono hp) integrable_condExp
+  refine ae_eq_condExp_of_forall_setIntegral_eq (hp.trans hb) (integrable_bit (ha _ hA))
+    (fun _ _ _ => hi.integrableOn) ?_ hm.aestronglyMeasurable
+  intro B hB _
+  have hs : MeasurableSet[a ⊔ p] (A ∩ B) :=
+    ((show a ≤ a ⊔ p from le_sup_left) _ hA).inter ((show p ≤ a ⊔ p from le_sup_right) _ hB)
+  rw [← hg.integrate hb (hm.mono hp) (hp _ hB), setIntegral_condExp
+    (hp.trans hb) (integrable_bit (ha _ hA)) hB,bit_integral (ha _ hA),
+    bit_integral (ha _ hA),Measure.real,Measure.real,h _ hs]
+
+theorem gen (ha : a ≤ m) {C : Set (Set Ω)} (he : a = generateFrom C) (hc : IsPiSystem C)
+    (h : ∀ A ∈ C, μ A = ν A) : Agree μ ν a := by
+  have heq : μ.trim ha = ν.trim ha := by
+    refine ext_of_generate_finite C he hc ?_ ?_
+    · intro D hD
+      have hd : MeasurableSet[a] D := he ▸ measurableSet_generateFrom hD
+      rw [trim_measurableSet_eq ha hd,trim_measurableSet_eq ha hd,h _ hD]
+    · rw [trim_measurableSet_eq ha MeasurableSet.univ,trim_measurableSet_eq ha MeasurableSet.univ]
+      simp
+  intro D hD
+  rw [← trim_measurableSet_eq ha hD,heq,trim_measurableSet_eq ha hD]
+
+theorem join (ha : a ≤ m) (hb : b ≤ m) (hp : p ≤ b)
+    (h : Agree μ ν (a ⊔ p)) (hg : Agree μ ν b)
+    (hu : RelativeTo μ a b p) (hv : RelativeTo ν a b p) : Agree μ ν (a ⊔ b) := by
+  let C := {D : Set Ω | ∃ A B, MeasurableSet[a] A ∧ MeasurableSet[b] B ∧ D = A ∩ B}
+  have hc : IsPiSystem C := by
+    rintro _ ⟨A,B,hA,hB,rfl⟩ _ ⟨E,F,hE,hF,rfl⟩ _
+    exact ⟨A ∩ E,B ∩ F,hA.inter hE,hB.inter hF,by ext; simp; tauto⟩
+  have he : a ⊔ b = generateFrom C := by
+    refine le_antisymm (sup_le ?_ ?_) (generateFrom_le ?_)
+    · intro E hE
+      exact measurableSet_generateFrom ⟨E,univ,hE,.univ,(inter_univ E).symm⟩
+    · intro E hE
+      exact measurableSet_generateFrom ⟨univ,E,.univ,hE,(univ_inter E).symm⟩
+    · rintro _ ⟨A,B,hA,hB,rfl⟩
+      exact ((show a ≤ a ⊔ b from le_sup_left) _ hA).inter
+        ((show b ≤ a ⊔ b from le_sup_right) _ hB)
+  refine gen (sup_le ha hb) he hc ?_
+  rintro _ ⟨A,B,hA,hB,rfl⟩
+  apply (ENNReal.toReal_eq_toReal_iff' (measure_ne_top _ _) (measure_ne_top _ _)).mp
+  change μ.real _ = ν.real _
+  have hi := integrable_bit (μ := μ) (ha _ hA)
+  have hi' := integrable_bit (μ := ν) (ha _ hA)
+  have ht := ((projection ha hb hp h hg hA).trans (hv _ hA).symm)
+  have hm : StronglyMeasurable[b] μ[bit A | p] := stronglyMeasurable_condExp.mono hp
+  rw [← bit_integral (ha _ hA),← bit_integral (ha _ hA),← setIntegral_condExp hb hi hB,
+    ← setIntegral_condExp hb hi' hB]
+  exact (integral_congr_ae (ae_restrict_of_ae (hu _ hA))).trans
+    ((hg.integrate hb hm hB).trans (integral_congr_ae (ae_restrict_of_ae ht)))
+
+end Agree
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphUnique -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+/-! # Uniqueness on downward closed regions of a countable hierarchy -/
+open Seeds MeasurableSpace
+
+namespace Agree
+variable {J Ω : Type} {M : J → MeasurableSpace Ω}
+
+theorem region_mono {S T : Set J} (h : S ⊆ T) :
+    localField M S ≤ localField M T :=
+  iSup_le fun _ => iSup_le fun hi => le_localField M (h hi)
+
+theorem region_insert (M : J → MeasurableSpace Ω) (S : Set J) (i : J) :
+    localField M (insert i S) = M i ⊔ localField M S := by
+  refine le_antisymm (iSup_le fun j => iSup_le fun hj => ?_)
+    (sup_le (le_localField M (mem_insert _ _)) (region_mono (subset_insert _ _)))
+  rcases hj with rfl|hj
+  · exact le_sup_left
+  · exact (le_localField M hj).trans le_sup_right
+
+variable [m : MeasurableSpace Ω] {μ ν : Measure Ω}
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+
+theorem all_finite (hm : ∀ i, M i ≤ m) {S : Set J}
+    (h : ∀ t : Finset J, (t : Set J) ⊆ S → Agree μ ν (localField M (t : Set J))) :
+    Agree μ ν (localField M S) := by
+  classical
+  let C := {A : Set Ω | ∃ t : Finset J, (t : Set J) ⊆ S ∧ MeasurableSet[localField M (t : Set J)] A}
+  have he : localField M S = generateFrom C := by
+    refine le_antisymm (iSup_le fun i => iSup_le fun hi => ?_) (generateFrom_le ?_)
+    · intro A hA
+      exact measurableSet_generateFrom ⟨{i},by simpa using hi,
+        le_localField M (show i ∈ (↑({i} : Finset J) : Set J) by simp) A hA⟩
+    · rintro A ⟨t,ht,hA⟩
+      exact region_mono ht _ hA
+  have hc : IsPiSystem C := by
+    rintro _ ⟨s,hs,hA⟩ _ ⟨t,ht,hB⟩ _
+    refine ⟨s ∪ t,by rw [Finset.coe_union]; exact union_subset hs ht,?_⟩
+    rw [Finset.coe_union]
+    exact (region_mono (M := M) subset_union_left _ hA).inter
+      (region_mono (M := M) subset_union_right _ hB)
+  refine gen (localField_le _ hm _) he hc ?_
+  rintro A ⟨t,ht,hA⟩
+  exact h t ht _ hA
+
+variable [PartialOrder J] {S U : Set J}
+
+def Down (S : Set J) : Prop := ∀ ⦃i j⦄, i ≤ j → j ∈ S → i ∈ S
+
+structure Compatible (μ ν : Measure Ω) (M : J → MeasurableSpace Ω) (U S : Set J) : Prop where
+  le : ∀ i, M i ≤ m
+  base : Agree μ ν (localField M U)
+  down : Down U
+  first : ∀ i ∈ S, i ∉ U → RelativeTo μ (M i) (previous M i) (lower M i)
+  second : ∀ i ∈ S, i ∉ U → RelativeTo ν (M i) (previous M i) (lower M i)
+  small : ∀ i ∈ S, i ∉ U → Agree μ ν (M i ⊔ lower M i)
+
+theorem Compatible.finite (H : Compatible μ ν M U S) (t : Finset J)
+    (ht : (t : Set J) ⊆ S) (hd : Down (t : Set J)) :
+    Agree μ ν (localField M (U ∪ (t : Set J))) := by
+  classical
+  induction t using Finset.eraseInduction with
+  | _ t ih =>
+    rcases t.eq_empty_or_nonempty with rfl|hne
+    · simpa using H.base
+    obtain ⟨i,hi,hmax⟩ := t.exists_maximal hne
+    have hk : (↑(t.erase i) : Set J) ⊆ S := fun _ hx => ht (Finset.mem_of_mem_erase hx)
+    have hd' : Down (↑(t.erase i) : Set J) := by
+      intro j k hjk h
+      obtain ⟨hki,hkt⟩ := Finset.mem_erase.mp h
+      refine Finset.mem_erase.mpr ⟨?_,hd hjk hkt⟩
+      rintro rfl
+      exact hki (le_antisymm (hmax hkt hjk) hjk)
+    have hrest := ih i hi hk hd'
+    let T := U ∪ (↑(t.erase i) : Set J)
+    have he : U ∪ (t : Set J) = insert i T := by
+      ext j
+      by_cases hj : j = i <;> simp [T,hj,hi]
+    rw [he]
+    by_cases hiu : i ∈ U
+    · rw [insert_eq_of_mem (show i ∈ T from Or.inl hiu)]
+      exact hrest
+    rw [region_insert]
+    have hsub : T ⊆ away i := by
+      rintro j (hj|hj) hij
+      · exact hiu (H.down hij hj)
+      · obtain ⟨hji,hjt⟩ := Finset.mem_erase.mp hj
+        exact hji (le_antisymm (hmax hjt hij) hij)
+    have hp : Iio i ⊆ T := fun j hj =>
+      Or.inr (Finset.mem_erase.mpr ⟨(show j < i from hj).ne,hd (le_of_lt hj) hi⟩)
+    exact join (H.le i) (localField_le _ H.le T) (region_mono hp)
+      (H.small _ (ht hi) hiu) hrest
+      ((H.first _ (ht hi) hiu).shrink (H.le i) (localField_le _ H.le _) (region_mono hsub)
+        (region_mono hp))
+      ((H.second _ (ht hi) hiu).shrink (H.le i) (localField_le _ H.le _) (region_mono hsub)
+        (region_mono hp))
+
+theorem Compatible.agree (H : Compatible μ ν M U S)
+    (hfin : ∀ i : J, (Iic i).Finite) (hd : Down S) :
+    Agree μ ν (localField M S) := by
+  apply all_finite H.le
+  intro t ht
+  have hf : (⋃ i ∈ (t : Set J), Iic i).Finite :=
+    (Finset.finite_toSet t).biUnion fun i _ => hfin i
+  apply (H.finite hf.toFinset ?_ ?_).mono
+  · apply region_mono
+    intro i hi
+    exact Or.inr (hf.mem_toFinset.mpr (mem_iUnion₂.mpr ⟨i,hi,le_rfl⟩))
+  · rw [hf.coe_toFinset]
+    exact iUnion₂_subset fun _ hi _ hj => hd hj (ht hi)
+  · rw [hf.coe_toFinset]
+    intro j k hjk hk
+    obtain ⟨i,hi,hki⟩ := mem_iUnion₂.mp hk
+    exact mem_iUnion₂.mpr ⟨i,hi,hjk.trans hki⟩
+
+end Agree
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphGrid -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+/-! # Replicated grids are determined by their origin and fresh extensions -/
+open Seeds.Grid MeasurableSpace
+namespace Replicas
+
+variable {d : ℕ} {X : Type} [m : MeasurableSpace X]
+    {α β : Measure (Cell (Node d) X)} {ρ ν : ProbabilityMeasure (Cell (Face d) X)}
+
+abbrev view (s : Fin d → ℕ) (w : Cell (Node d) X) := w ∘ cell s
+
+theorem view_meas (s : Fin d → ℕ) : Measurable (view (X := X) s) :=
+  measurable_pi_iff.mpr fun _ => measurable_pi_apply _
+
+def FreshPart (α : Measure (Cell (Node d) X)) (j : Node d) : Prop :=
+  Seeds.RelativeTo α (coordinate X j) (field X (away j)) (field X (Iio j))
+
+structure Grid (ρ ν : ProbabilityMeasure (Cell (Face d) X)) (α : Measure (Cell (Node d) X)) : Prop where
+  base : MeasurePreserving (view 0) α (ν : Measure _)
+  off : ∀ s : Fin d → ℕ, s ≠ 0 → MeasurePreserving (view s) α (ρ : Measure _)
+  fresh : ∀ i, ¬ origin i → FreshPart α i
+
+variable {α₀ α₁ : ProbabilityMeasure (Cell (Node d) X)}
+
+theorem reference (h : Moments.Grid.GridLaw ρ ν α₀ α₁) : Grid ρ ρ (α₀ : Measure _) :=
+  ⟨h.reference 0,fun s _ => h.reference s,fun i _ => h.reference_fresh i⟩
+
+theorem witness (h : Moments.Grid.GridLaw ρ ν α₀ α₁) : Grid ρ ν (α₁ : Measure _) :=
+  ⟨h.witness,h.off,h.witness_fresh⟩
+
+theorem view_agree {s : Fin d → ℕ}
+    (ha : MeasurePreserving (view s) α (ρ : Measure _))
+    (hb : MeasurePreserving (view s) β (ρ : Measure _))
+    {S : Set (Node d)} (hs : ∀ i ∈ S, cell s (support i) = i) :
+    Agree α β (field X S) := by
+  have hm : field X S ≤ (inferInstance : MeasurableSpace (Cell (Face d) X)).comap (view s) := by
+    refine iSup_le fun i => iSup_le fun hi => ?_
+    have he : (fun z : Cell (Node d) X => z i) =
+        (fun v => v (support i)) ∘ view s := by
+      funext z
+      exact congrArg z (hs i hi).symm
+    unfold coordinate
+    rw [he,← MeasurableSpace.comap_comp]
+    exact MeasurableSpace.comap_mono (measurable_pi_apply _).comap_le
+  intro A hA
+  obtain ⟨B,hB,rfl⟩ := measurableSet_comap.mp (hm A hA)
+  rw [ha.measure_preimage hB.nullMeasurableSet,hb.measure_preimage hB.nullMeasurableSet]
+
+omit m in
+theorem origin_down : Agree.Down {i : Node d | origin i} := by
+  intro i j hij hj r y hy
+  exact hj r y (hij r y hy)
+
+omit m in
+theorem address_ne {i : Node d} (hi : ¬ origin i) : address i ≠ 0 := by
+  intro he
+  apply hi
+  intro r n hn
+  simpa [address,hn] using congrFun he r
+
+omit m in
+theorem origin_cell {i : Node d} (hi : origin i) : cell 0 (support i) = i := by
+  refine (cell_eq _ (address i) _ ?_).trans (cell_address _)
+  intro r hr
+  obtain ⟨n,hn⟩ := Option.ne_none_iff_exists'.mp ((mem_support _ _).mp hr)
+  simp [address,hn,hi r n hn]
+
+variable [IsProbabilityMeasure α] [IsProbabilityMeasure β]
+    {τ : ProbabilityMeasure (Cell (Face d) X)}
+
+theorem agreement (h : Grid ρ ν α) (h' : Grid ρ τ β)
+    {S : Set (Node d)} (hs : Agree.Down S)
+    (ha : Agree α β (field X (S ∩ {i | origin i}))) :
+    Agree α β (field X S) := by
+  have hc : Agree.Compatible α β (coordinate X) (S ∩ {i | origin i}) S := by
+    refine ⟨coord_le,ha,fun _ _ hij hj => ⟨hs hij hj.1,origin_down hij hj.2⟩,
+      fun i hi he => h.fresh i (fun e => he ⟨hi,e⟩),
+      fun i hi he => h'.fresh i (fun e => he ⟨hi,e⟩),?_⟩
+    intro i hi he
+    have hn := address_ne (show ¬ origin i from fun e => he ⟨hi,e⟩)
+    have hv := view_agree (h.off _ hn) (h'.off _ hn) (S := Iic i)
+      (fun j hj => cell_of_le (i := support i) (by rw [cell_address]; exact hj))
+    exact hv.mono (sup_le (Seeds.le_localField _ (show i ∈ Iic i from self_mem_Iic))
+      (Agree.region_mono Iio_subset_Iic_self))
+  exact hc.agree (fun _ => Set.toFinite _) hs
+
+theorem unique (h : Grid ρ ν α) (h' : Grid ρ ν β) : α = β := by
+  have hh := agreement h h' (S := univ) (fun _ _ _ _ => trivial)
+    (view_agree h.base h'.base (fun _ hi => origin_cell hi.2))
+  have he : (inferInstance : MeasurableSpace (Cell (Node d) X)) ≤ field X (univ : Set (Node d)) :=
+    iSup_le fun i => Seeds.le_localField (coordinate X) (mem_univ i)
+  exact Measure.ext fun A hA => hh A (he A hA)
+
+def avoiding (r : Fin d) : Set (Node d) := {i | i.val r ≠ some 0}
+
+theorem restricted (h : Grid ρ ν α) (h' : Grid ρ τ β) (r : Fin d) :
+    Agree α β (field X (avoiding r)) := by
+  have hd : Agree.Down (avoiding r) := fun _ _ hij hj he => hj (hij r 0 he)
+  apply agreement h h' hd
+  let s : Fin d → ℕ := fun t => if t = r then 1 else 0
+  have hn : s ≠ 0 := fun e => by simpa [s] using congrFun e r
+  apply view_agree (h.off s hn) (h'.off s hn)
+  rintro i ⟨hi,ho⟩
+  refine (cell_eq _ 0 _ ?_).trans (origin_cell ho)
+  intro t ht
+  have ht' : t ≠ r := by
+    rintro rfl
+    obtain ⟨n,he⟩ := Option.ne_none_iff_exists'.mp ((mem_support _ _).mp ht)
+    exact hi (he.trans (congrArg some (ho _ _ he)))
+  simp [s,ht']
+
+end Replicas
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphScope -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+/-! # The two exchangeable arrays on a genuine grid -/
+open Seeds.Grid MeasurableSpace
+namespace Replicas
+
+variable {d : ℕ} {Y Z : Type} [my : MeasurableSpace Y] [mz : MeasurableSpace Z]
+    [CountablyGenerated Z] {D : Cell (Face d) Y → Z} {B : Set ℕ} {I : Finset (Fin d)}
+
+abbrev space (d : ℕ) (Y : Type) := Cell (Node d) Y
+
+def codes (D : Cell (Face d) Y → Z) : Seeds.Array.Bits d (space d Y) :=
+  fun a => (D ∘ view a.1) ⁻¹' natGeneratingSequence Z a.2
+
+def zone (B : Set ℕ) (I : Finset (Fin d)) (s : Fin d → ℕ) : Prop :=
+  ∀ i, s i ∈ B ∨ (i ∈ I ∧ s i = 0)
+
+abbrev scope (D : Cell (Face d) Y → Z) (B : Set ℕ) :=
+  Seeds.Array.scope (codes D) B 0
+
+theorem code_meas (hD : Measurable D) (a) : MeasurableSet (codes D a) :=
+  (hD.comp (view_meas _)) (measurableSet_natGeneratingSequence _)
+
+omit my in
+theorem scope_read {s} (hs : zone B I s) :
+    Measurable[scope D B I] (D ∘ view s) := by
+  apply Measurable.of_comap_le
+  conv_lhs => rw [← generateFrom_natGeneratingSequence Z]
+  rw [MeasurableSpace.comap_generateFrom]
+  apply generateFrom_le
+  rintro _ ⟨_,⟨n,rfl⟩,rfl⟩
+  exact measurableSet_generateFrom ⟨(s,n),hs,rfl⟩
+
+omit my in
+theorem scope_le {p : MeasurableSpace (space d Y)}
+    (h : ∀ s, zone B I s → Measurable[p] (D ∘ view s)) : scope D B I ≤ p := by
+  refine generateFrom_le ?_
+  rintro _ ⟨⟨s,n⟩,hs,rfl⟩
+  exact h s hs (measurableSet_natGeneratingSequence n)
+
+omit my in
+theorem scope_cg : @CountablyGenerated _ (scope D B I) :=
+  @CountablyGenerated.mk _ (scope D B I) ⟨_,(Set.to_countable (Seeds.Array.block B 0 I)).image (codes D),rfl⟩
+
+theorem rename_cell (σ : Fin d → Equiv.Perm ℕ) (s : Fin d → ℕ) (i : Face d) :
+    rename σ (cell s i) = cell (fun j => σ j (s j)) i := by
+  apply Subtype.ext
+  funext j
+  by_cases h : j ∈ i.val <;> simp [rename,h]
+
+omit my in
+theorem code_rename (σ : Fin d → Equiv.Perm ℕ) (a : Seeds.Array.Addr d) :
+    (fun z => z ∘ rename σ) ⁻¹' codes D a = codes D (Seeds.Array.rename σ a) := by
+  have h (z : space d Y) : view a.1 (z ∘ rename σ) =
+      view (Seeds.Array.rename σ a).1 z := by
+    funext i
+    exact congrArg z (rename_cell σ a.1 i)
+  ext z
+  simp only [codes,mem_preimage,Function.comp_apply,h]
+  rfl
+
+variable [CountablyGenerated (Cell (Face d) Y)]
+  {ρ ν : ProbabilityMeasure (Cell (Face d) Y)}
+  {α β : ProbabilityMeasure (space d Y)}
+
+theorem subgrid (hD : Measurable D) (I : Finset (Fin d)) :
+    scope D B I ≤ scope (id : Cell (Face d) Y → Cell (Face d) Y) B I := by
+  apply scope_le
+  intro s hs
+  have h := scope_read (D := (id : Cell (Face d) Y → Cell (Face d) Y)) hs
+  exact hD.comp h
+
+theorem split (H : Moments.Grid.GridLaw ρ ν α β)
+    (hD : Measurable D) (hB : B.Infinite) (hB' : Bᶜ.Infinite) (h0 : 0 ∉ B) :
+    Split (α : Measure _) (scope id B) (scope D B) := by
+  apply Seeds.Array.split_all hB hB' (fun _ => h0) (code_meas hD)
+    (code_meas measurable_id) _ (subgrid hD)
+  intro σ _
+  exact ⟨_,H.exchange σ,code_rename σ,code_rename σ⟩
+
+end Replicas
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphDiagonal -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+/-! # Invariance of replicated grid laws under the diagonal exterior action -/
+
+open Seeds.Grid Replicas
+namespace Suffix.Exterior
+variable {k d a : ℕ} {Y : Type} [m : MeasurableSpace Y] {D : DiagramAt k d Y}
+    (E : Exterior D a)
+
+def lift (g : Axes k) (z : Cell (Node d) Y) (i : Node d) :=
+  E.rep g (support i) (z i)
+
+theorem lift_meas (g : Axes k) : Measurable (E.lift g) :=
+  measurable_pi_iff.mpr fun i => (E.rep g _).mp.measurable.comp (measurable_pi_apply i)
+
+theorem lift_one (z : Cell (Node d) Y) : E.lift 1 z = z := by
+  funext i
+  rw [lift,map_one]
+  rfl
+
+theorem lift_mul (g h : Axes k) (z : Cell (Node d) Y) :
+    E.lift (g*h) z = E.lift g (E.lift h z) := by
+  funext i
+  rw [lift,map_mul]
+  rfl
+
+theorem read_lift (g : Axes k) (s : Fin d → ℕ) (z : Cell (Node d) Y) :
+    view s (E.lift g z) = D.applyMaps (E.rep g) (view s z) := by
+  funext i
+  change (E.rep g (support (cell s i))) (z (cell s i)) = _
+  rw [support_cell]
+  rfl
+
+theorem lift_coord (g : Axes k) (i : Node d) :
+    (coordinate Y i).comap (E.lift g) = coordinate Y i := by
+  have h (t : Axes k) : (coordinate Y i).comap (E.lift t) ≤ coordinate Y i := by
+    rw [coordinate,MeasurableSpace.comap_comp]
+    change m.comap ((E.rep t (support i)).toFun ∘ fun z : Cell (Node d) Y => z i) ≤ _
+    rw [← MeasurableSpace.comap_comp]
+    exact MeasurableSpace.comap_mono (E.rep t _).mp.measurable.comap_le
+  refine le_antisymm (h g) ?_
+  have ht := MeasurableSpace.comap_mono (g := E.lift g) (h g⁻¹)
+  rw [MeasurableSpace.comap_comp,show E.lift g⁻¹ ∘ E.lift g = id from funext fun z =>
+    by simp [Function.comp_apply,← lift_mul,lift_one],MeasurableSpace.comap_id] at ht
+  exact ht
+
+theorem lift_field (g : Axes k) (S : Set (Node d)) :
+    (field Y S).comap (E.lift g) = field Y S := by
+  rw [field,local_comap]
+  simp only [lift_coord]
+
+variable {α : Measure (Cell (Node d) Y)} [IsProbabilityMeasure α]
+    {ν : ProbabilityMeasure (Cell (Face d) Y)}
+
+theorem preserve (g : Axes k) (h : Grid D.ref ν α)
+    (hν : MeasurePreserving (D.applyMaps (E.rep g)) (ν : Measure _) (ν : Measure _)) :
+    MeasurePreserving (E.lift g) α α := by
+  have hm := E.lift_meas g
+  have hp : IsProbabilityMeasure (α.map (E.lift g)) :=
+    (Measure.isProbabilityMeasure_map_iff hm.aemeasurable).mpr inferInstance
+  have hk (s : Fin d → ℕ) (τ : ProbabilityMeasure (Cell (Face d) Y))
+      (hv : MeasurePreserving (view s) α (τ : Measure _))
+      (ht : MeasurePreserving (D.applyMaps (E.rep g)) (τ : Measure _) (τ : Measure _)) :
+      MeasurePreserving (view s) (α.map (E.lift g)) (τ : Measure _) := by
+    refine ⟨view_meas _,?_⟩
+    rw [Measure.map_map (view_meas _) hm,show view s ∘ E.lift g =
+      D.applyMaps (E.rep g) ∘ view s from funext (E.read_lift g s)]
+    exact (ht.comp hv).map_eq
+  refine ⟨hm,Replicas.unique ?_ h⟩
+  refine ⟨hk 0 ν h.base hν,fun s hs => hk s _ (h.off s hs) (E.ref g),fun i hi => ?_⟩
+  apply relative_map (show MeasurePreserving (E.lift g) α (α.map (E.lift g)) from ⟨hm,rfl⟩)
+    (coord_le _) (field_le _) (field_le _)
+  rw [E.lift_coord,E.lift_field,E.lift_field]
+  exact h.fresh i hi
+
+end Suffix.Exterior
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphFortify -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+/-! # Enlarging the common field by public randomness -/
+
+open MeasurableSpace Seeds
+namespace Suffix.Fields
+
+variable {k d a : ℕ} {Ω W : Type} [m : MeasurableSpace Ω] [n : MeasurableSpace W]
+    {μ : ProbabilityMeasure (ShiftSpace k)} (P : Fields Ω μ d a)
+    (τ : Measure W) [IsProbabilityMeasure τ]
+
+theorem shared (j : Face d) :
+    RelativeTo ((P.ρ : Measure Ω).prod τ) ((P.M j).prod n)
+      (previous (fun i => (P.M i).prod n) j) (lower (fun i => (P.M i).prod n) j) := by
+  apply noise_hierarchy P.le P.mono P.relative (fun _ => le_rfl)
+    (fun i => local_keep P.M _ _ (fun _ _ => le_sup_left))
+  by_cases hj : j.val = ∅
+  · right
+    left
+    exact iSup_le fun i => iSup_le fun hi => False.elim
+      (hi (show j.val ⊆ i.val by rw [hj]; exact Finset.empty_subset _))
+  · right
+    right
+    have he : (∅ : Finset (Fin d)) ≠ Finset.univ := by
+      intro h
+      exact j.property (le_antisymm (Finset.subset_univ _) (h.symm.le.trans (Finset.empty_subset j.val)))
+    let i : Face d := ⟨∅,he⟩
+    have h : i < j := lt_of_le_of_ne (Finset.empty_subset j.val) fun e => hj (congrArg Subtype.val e.symm)
+    exact le_sup_right.trans (le_localField (fun t => (P.M t).prod n) (show i ∈ Iio j from h))
+
+theorem agree_prod (j : Face d) {A : Set (Ω × W)} (ha : MeasurableSet[(P.M j).prod n] A) :
+    ((P.ρ : Measure Ω).prod τ) A = ((P.ω : Measure Ω).prod τ) A := by
+  have hm : MeasurableSet A := paired_mono n (P.le j) _ ha
+  rw [Measure.prod_apply_symm hm,Measure.prod_apply_symm hm]
+  exact lintegral_congr fun w => P.agree j _ (section_meas (P.M j) n w ha)
+
+omit m n in
+theorem cg_prod {a : MeasurableSpace Ω} {b : MeasurableSpace W}
+    (ha : @CountablyGenerated Ω a) (hb : @CountablyGenerated W b) :
+    @CountablyGenerated (Ω × W) (a.prod b) := by
+  let : MeasurableSpace Ω := a
+  let : MeasurableSpace W := b
+  exact inferInstanceAs (CountablyGenerated (Ω × W))
+
+omit m n in
+theorem stable_prod {a : MeasurableSpace Ω} {b : MeasurableSpace W} {T : Ω → Ω}
+    (h : Measurable[a,a] T) : Measurable[a.prod b,a.prod b] (Prod.map T id) := by
+  let : MeasurableSpace Ω := a
+  let : MeasurableSpace W := b
+  exact h.prodMap measurable_id
+
+def withSeeds [CountablyGenerated W] : Fields (Ω × W) μ d a where
+  ρ := ⟨(P.ρ : Measure Ω).prod τ,inferInstance⟩
+  ω := ⟨(P.ω : Measure Ω).prod τ,inferInstance⟩
+  M j := (P.M j).prod n
+  le j := paired_mono _ (P.le j)
+  cg j := cg_prod (P.cg j) inferInstance
+  mono _ _ h := paired_mono _ (P.mono h)
+  relative := P.shared τ
+  agree j _ := P.agree_prod τ j
+  T g := Prod.map (P.T g) id
+  ht z := Prod.ext (P.ht z.1) rfl
+  ht' g h z := Prod.ext (P.ht' g h z.1) rfl
+  stable g j := stable_prod (P.stable g j)
+  ref g := (P.ref g).prod (MeasurePreserving.id _)
+  wit g := (P.wit g).prod (MeasurePreserving.id _)
+  row i z := P.row i z.1
+  readable i := (P.readable i).comp (fst_meas _ _)
+  x z := P.x z.1
+  mp := P.mp.comp measurePreserving_fst
+  diag := (measurePreserving_fst (μ := (P.ω : Measure Ω)) (ν := τ)).quasiMeasurePreserving.ae P.diag
+  equiv g i := (measurePreserving_fst (μ := (P.ρ : Measure Ω))
+    (ν := τ)).quasiMeasurePreserving.ae (P.equiv g i)
+
+end Suffix.Fields
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphRoot -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+/-! # Adding a physical value on just one maximal face -/
+
+open MeasurableSpace Seeds
+
+namespace Root
+
+variable {J Ω X U : Type} [PartialOrder J] [m : MeasurableSpace Ω]
+    [x : MeasurableSpace X] [n : MeasurableSpace U] {M : J → MeasurableSpace Ω}
+    {j : J} {μ : Measure Ω} {ν : Measure U} {η : Measure (Ω × X)}
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure ν] [IsProbabilityMeasure η]
+
+open scoped Classical
+abbrev attach (M : J → MeasurableSpace Ω) (j : J) (x : MeasurableSpace X) (i : J) :=
+  if i = j then (lower M j).prod x else (M i).comap (Prod.fst : Ω × X → Ω)
+
+omit m in
+theorem same (hj : ∀ t, j ≤ t → t = j) {i r : J} (hir : i < r) :
+    attach M j x i = (M i).comap Prod.fst := by
+  have hi : i ≠ j := fun e => hir.ne (e.trans (hj r (e ▸ hir.le)).symm)
+  simp [attach,hi]
+
+omit m in
+theorem at_root : attach M j x j = (lower M j).prod x := by simp [attach]
+
+omit m in
+theorem mono (hj : ∀ t, j ≤ t → t = j) (h : Monotone M) : Monotone (attach M j x) := by
+  intro i r hir
+  rcases hir.eq_or_lt with rfl|hi
+  · exact le_rfl
+  rw [same hj hi]
+  by_cases hr : r = j
+  · subst r
+    rw [at_root]
+    exact (comap_mono (le_localField M (show i ∈ Iio j from hi))).trans le_sup_left
+  · simp only [attach,ite_eq_right hr]
+    exact comap_mono (h hir)
+
+theorem attach_le (h : ∀ i, M i ≤ m) (i : J) :
+    attach M j x i ≤ (inferInstance : MeasurableSpace (Ω × X)) := by
+  by_cases hi : i = j
+  · subst i
+    rw [at_root]
+    exact paired_mono _ (localField_le M h _)
+  · simp only [attach,ite_eq_right hi]
+    exact (comap_mono (h i)).trans le_sup_left
+
+omit m in
+theorem cg_sup {ι : Sort*} [Countable ι] (A : ι → MeasurableSpace Ω)
+    (h : ∀ i, @CountablyGenerated Ω (A i)) : @CountablyGenerated Ω (⨆ i, A i) := by
+  choose b hb he using fun i => (h i).isCountablyGenerated
+  exact @CountablyGenerated.mk _ (⨆ i, A i) ⟨⋃ i, b i,countable_iUnion hb,by simp only [he,iSup_generateFrom]⟩
+
+omit m in
+theorem attach_cg [Countable J] [CountablyGenerated X]
+    (h : ∀ i, @CountablyGenerated Ω (M i)) (i : J) :
+    @CountablyGenerated (Ω × X) (attach M j x i) := by
+  by_cases hi : i = j
+  · subst i
+    rw [at_root]
+    apply Suffix.Fields.cg_prod _ inferInstance
+    exact cg_sup _ fun t => cg_sup _ fun _ => h t
+  · rw [show attach M j x i = (M i).comap Prod.fst by simp [attach,hi]]
+    exact @CountablyGenerated.comap _ _ (M i) (h i) Prod.fst
+
+
+theorem attach_relative (hj : ∀ t, j ≤ t → t = j)
+    (hm : ∀ i, M i ≤ m) (ho : Monotone M)
+    (h : ∀ i, RelativeTo μ (M i) (previous M i) (lower M i))
+    {g : Ω × U → X} (hg : Measurable[(M j).prod n] g)
+    (hf : MeasurePreserving (fun z => (z.1,g z)) (μ.prod ν) η) (i : J) :
+    RelativeTo η (attach M j x i) (previous (attach M j x) i) (lower (attach M j x) i) := by
+  refine transport_hierarchy hf (attach_le hm) ?_ i
+  let f : Ω × U → Ω × X := fun z => (z.1,g z)
+  let N := fun r => (attach M j x r).comap f
+  have he {r} (hr : r ≠ j) : N r = (M r).comap Prod.fst := by
+    simp only [N,attach,ite_eq_right hr,MeasurableSpace.comap_comp]
+    rfl
+  have hn (r) : N r ≤ (M r).prod n := by
+    by_cases hr : r = j
+    · subst r
+      unfold N
+      rw [at_root,MeasurableSpace.prod,MeasurableSpace.comap_sup,MeasurableSpace.comap_comp,
+        MeasurableSpace.comap_comp]
+      exact sup_le ((comap_mono (Split.below_self _ ho j)).trans le_sup_left) hg.comap_le
+    · rw [he hr]
+      exact le_sup_left
+  intro t
+  refine noise_hierarchy hm ho h hn ?_ t ?_
+  · intro r
+    apply local_keep
+    intro l hl
+    have hlr : l < r := hl
+    exact (he (fun e => hlr.ne (e.trans (hj r (e ▸ hlr.le)).symm))).ge
+  · by_cases ht : t = j
+    · subst t
+      exact Or.inr (Or.inl (local_left _ _ _ fun r hr =>
+        (he (fun e => hr (ge_of_eq e))).le))
+    · exact Or.inl (he ht).le
+
+end Root
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphAdjoin -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+/-! # The induction data read on the old grid and one new physical variable -/
+
+open MeasurableSpace Seeds
+namespace Suffix
+variable {k d a : ℕ} {Ω : Type} [m : MeasurableSpace Ω]
+    {μ : ProbabilityMeasure (ShiftSpace k)}
+
+abbrev topFace (d : ℕ) := opposite (0 : Fin (d+1))
+
+theorem maximal_top (i : Face (d+1)) (h : topFace d ≤ i) : i = topFace d := by
+  refine le_antisymm ?_ h
+  intro r hr
+  refine Finset.mem_erase.mpr ⟨fun e => ?_,Finset.mem_univ _⟩
+  subst r
+  exact i.property (Finset.eq_univ_of_forall fun t => by
+    by_cases ht : t = 0
+    · exact ht.symm ▸ hr
+    · exact h (Finset.mem_erase.mpr ⟨ht,Finset.mem_univ _⟩))
+
+theorem old_ne_top (r : Fin d) : opposite r.succ ≠ topFace d := by
+  intro he
+  have he' : (0 : Fin (d+1)) ∈ (opposite r.succ).val :=
+    Finset.mem_erase.mpr ⟨Ne.symm (Fin.succ_ne_zero r),Finset.mem_univ _⟩
+  rw [he] at he'
+  exact Finset.notMem_erase _ _ he'
+
+structure Adjoin (Ω : Type) [m : MeasurableSpace Ω] (μ : ProbabilityMeasure (ShiftSpace k))
+    (d a : ℕ) where
+  base : ProbabilityMeasure Ω
+  M : Face (d+1) → MeasurableSpace Ω
+  le : ∀ j, M j ≤ m
+  cg : ∀ j, @CountablyGenerated Ω (M j)
+  mono : Monotone M
+  rel : ∀ j, RelativeTo (base : Measure Ω) (M j) (previous M j) (lower M j)
+  ρ : ProbabilityMeasure (Ω × ShiftSpace k)
+  ω : ProbabilityMeasure (Ω × ShiftSpace k)
+  draw : Ω × unitInterval → ShiftSpace k
+  local_draw : Measurable[(M (topFace d)).prod inferInstance] draw
+  sampling : MeasurePreserving (fun z => (z.1,draw z)) ((base : Measure Ω).prod volume)
+    (ρ : Measure (Ω × ShiftSpace k))
+  labels : ∀ A, MeasurableSet[(lower M (topFace d)).prod inferInstance] A →
+    (ρ : Measure (Ω × ShiftSpace k)) A = (ω : Measure (Ω × ShiftSpace k)) A
+  old : ∀ i, i ≠ topFace d → ∀ A, MeasurableSet[M i] A →
+    (base : Measure Ω) A = (ω : Measure (Ω × ShiftSpace k)) (Prod.fst ⁻¹' A)
+  T : Axes k → Ω → Ω
+  ht : ∀ z, T 1 z = z
+  hm : ∀ g h z, T (g*h) z = T g (T h z)
+  stable : ∀ g j, Measurable[M j,M j] (T g)
+  ref : ∀ g, MeasurePreserving (Prod.map (T g) (outside k a g))
+    (ρ : Measure (Ω × ShiftSpace k)) (ρ : Measure (Ω × ShiftSpace k))
+  wit : ∀ g, MeasurePreserving (Prod.map (T g) (outside k a g))
+    (ω : Measure (Ω × ShiftSpace k)) (ω : Measure (Ω × ShiftSpace k))
+  row : Fin d → Ω → ShiftSpace k
+  read : ∀ i, Measurable[M (opposite i.succ)] (row i)
+  equiv : ∀ g i, ∀ᵐ z ∂(base : Measure Ω), row i (T g z) = outside k a g (row i z)
+  diag : ∀ᵐ z ∂(ω : Measure (Ω × ShiftSpace k)), ∀ i, row i z.1 = z.2
+  mp : MeasurePreserving Prod.snd (ω : Measure (Ω × ShiftSpace k)) (μ : Measure (ShiftSpace k))
+
+namespace Adjoin
+variable (P : Adjoin Ω μ d a)
+
+theorem proj : MeasurePreserving Prod.fst (P.ρ : Measure (Ω × ShiftSpace k)) (P.base : Measure Ω) := by
+  refine ⟨measurable_fst,?_⟩
+  rw [← P.sampling.map_eq,Measure.map_map measurable_fst P.sampling.measurable]
+  exact measurePreserving_fst.map_eq
+
+theorem restrict_map (g : Axes k) (j : Face (d+1)) :
+    Measurable[Root.attach P.M (topFace d) inferInstance j,Root.attach P.M (topFace d) inferInstance j]
+      (Prod.map (P.T g) (outside k a g)) := by
+  apply Measurable.of_comap_le
+  by_cases h : j = topFace d
+  · subst j
+    rw [Root.at_root,MeasurableSpace.prod,MeasurableSpace.comap_sup,MeasurableSpace.comap_comp,
+      MeasurableSpace.comap_comp]
+    apply sup_le_sup
+    · change (lower P.M (topFace d)).comap (P.T g ∘ Prod.fst) ≤ _
+      rw [← MeasurableSpace.comap_comp]
+      apply MeasurableSpace.comap_mono
+      rw [lower,local_comap]
+      exact iSup_mono fun i => iSup_mono fun _ => (P.stable g i).comap_le
+    · change (inferInstance : MeasurableSpace (ShiftSpace k)).comap (outside k a g ∘ Prod.snd) ≤ _
+      rw [← MeasurableSpace.comap_comp]
+      exact MeasurableSpace.comap_mono (continuous_symShift _).measurable.comap_le
+  · simp only [Root.attach,ite_eq_right h,MeasurableSpace.comap_comp]
+    change (P.M j).comap (P.T g ∘ Prod.fst) ≤ _
+    rw [← MeasurableSpace.comap_comp]
+    exact MeasurableSpace.comap_mono (P.stable g j).comap_le
+
+theorem agreement (j : Face (d+1)) (A : Set (Ω × ShiftSpace k))
+    (ha : MeasurableSet[Root.attach P.M (topFace d) inferInstance j] A) :
+    (P.ρ : Measure _) A = (P.ω : Measure _) A := by
+  by_cases h : j = topFace d
+  · subst j
+    rw [Root.at_root] at ha
+    exact P.labels A ha
+  · rw [show Root.attach P.M (topFace d) (inferInstance : MeasurableSpace (ShiftSpace k)) j =
+        (P.M j).comap Prod.fst by simp [Root.attach,h]] at ha
+    obtain ⟨B,hB,rfl⟩ := measurableSet_comap.mp ha
+    rw [P.proj.measure_preimage (P.le _ _ hB).nullMeasurableSet]
+    exact P.old _ h _ hB
+
+end Adjoin
+end Suffix
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphAdjoined -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+/-! # Passing from a sampled physical row to a suffix diagram -/
+
+namespace Suffix.Adjoin
+variable {k d a : ℕ} {Ω : Type} [MeasurableSpace Ω] {μ : ProbabilityMeasure (ShiftSpace k)}
+    (P : Adjoin Ω μ d a)
+
+def rows (i : Fin (d+1)) : Ω × ShiftSpace k → ShiftSpace k :=
+  Fin.cases Prod.snd (fun r z => P.row r z.1) i
+
+@[simp] theorem rows_first (z : Ω × ShiftSpace k) :
+    P.rows 0 z = z.2 := rfl
+
+@[simp] theorem rows_old (r : Fin d) (z : Ω × ShiftSpace k) :
+    P.rows r.succ z = P.row r z.1 := by simp [rows]
+
+theorem readable (i : Fin (d+1)) :
+    Measurable[Root.attach P.M (topFace d) inferInstance (opposite i)] (P.rows i) := by
+  induction i using Fin.cases with
+  | zero =>
+    change Measurable[Root.attach P.M (topFace d) inferInstance (topFace d)]
+      (Prod.snd : Ω × ShiftSpace k → ShiftSpace k)
+    rw [Root.at_root]
+    exact Measurable.of_comap_le le_sup_right
+  | succ r =>
+    rw [show Root.attach P.M (topFace d) (inferInstance : MeasurableSpace (ShiftSpace k))
+        (opposite r.succ) = (P.M (opposite r.succ)).comap Prod.fst by simp [Root.attach,old_ne_top]]
+    rw [show P.rows r.succ = P.row r ∘ Prod.fst from funext (P.rows_old r)]
+    exact (P.read r).comp (Measurable.of_comap_le le_rfl)
+
+def fields : Fields (Ω × ShiftSpace k) μ (d+1) a where
+  ρ := P.ρ
+  ω := P.ω
+  M := Root.attach P.M (topFace d) inferInstance
+  le := Root.attach_le P.le
+  cg := Root.attach_cg P.cg
+  mono := Root.mono maximal_top P.mono
+  relative := Root.attach_relative maximal_top P.le P.mono P.rel P.local_draw P.sampling
+  agree := P.agreement
+  T g := Prod.map (P.T g) (outside k a g)
+  ht z := Prod.ext (P.ht z.1) (by simp [outside,shift_one])
+  ht' g h z := Prod.ext (P.hm g h z.1) (by simp [outside,shift_mul])
+  stable := P.restrict_map
+  ref := P.ref
+  wit := P.wit
+  row := P.rows
+  readable := P.readable
+  x := Prod.snd
+  mp := P.mp
+  diag := P.diag.mono fun z h i => by
+    induction i using Fin.cases with
+    | zero => rfl
+    | succ r => rw [rows_old,h]
+  equiv g i := by
+    induction i using Fin.cases with
+    | zero => exact Eventually.of_forall fun z => rfl
+    | succ r =>
+      filter_upwards [P.proj.quasiMeasurePreserving.ae (P.equiv g r)] with z hz
+      rw [rows_old,rows_old]
+      exact hz
+
+end Suffix.Adjoin
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphVisible -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+/-! # The information available on old faces and their exterior action -/
+open Seeds.Grid MeasurableSpace
+namespace Replicas
+
+variable {d : ℕ} {Y Z : Type} [my : MeasurableSpace Y] [mz : MeasurableSpace Z]
+    [CountablyGenerated Z] {D : Cell (Face d) Y → Z} {B : Set ℕ} {I : Finset (Fin d)}
+
+omit my in
+theorem stable {T : space d Y → space d Y} {u : Z → Z} (hu : Measurable u)
+    (h : ∀ s z, D (view s (T z)) = u (D (view s z))) :
+    Measurable[scope D B I,scope D B I] T := by
+  apply Measurable.of_comap_le
+  rw [scope,Seeds.Array.scope,Seeds.Array.field,MeasurableSpace.comap_generateFrom]
+  refine generateFrom_le ?_
+  rintro _ ⟨_,⟨⟨s,n⟩,hs,rfl⟩,rfl⟩
+  have hg : Measurable[scope D B I] (u ∘ D ∘ view s) := hu.comp (scope_read hs)
+  have he : (D ∘ view s) ∘ T = u ∘ D ∘ view s := funext (h s)
+  change MeasurableSet[scope D B I] (((D ∘ view s) ∘ T) ⁻¹' natGeneratingSequence Z n)
+  rw [he]
+  exact hg (measurableSet_natGeneratingSequence _)
+
+variable [CountablyGenerated (Cell (Face d) Y)]
+
+theorem allowed {r : Fin d} (hr : r ∉ I) (h0 : 0 ∉ B) :
+    scope (id : Cell (Face d) Y → Cell (Face d) Y) B I ≤ field Y (avoiding r) := by
+  apply scope_le
+  intro s hs
+  have hsr : s r ≠ 0 := fun e => (hs r).elim (fun h => h0 (e ▸ h)) (fun h => hr h.1)
+  change Measurable[field Y (avoiding r)] (view s)
+  let : MeasurableSpace (space d Y) := field Y (avoiding r)
+  apply Measurable.of_eval
+  intro i
+  apply Measurable.of_comap_le
+  apply Seeds.le_localField (coordinate Y)
+  change (cell s i).val r ≠ some 0
+  by_cases h : r ∈ i.val <;> simp [h,hsr]
+
+theorem read_old (r : Fin d) (hB : B.Nonempty) :
+    Measurable[scope (id : Cell (Face d) Y → Cell (Face d) Y) B (opposite r).val]
+      (fun z => view 0 z (opposite r)) := by
+  obtain ⟨b,hb⟩ := hB
+  let s : Fin d → ℕ := fun i => if i = r then b else 0
+  have hs : zone B (opposite r).val s := by
+    intro i
+    by_cases hi : i = r
+    · left
+      simpa [s,hi] using hb
+    · exact Or.inr ⟨Finset.mem_erase.mpr ⟨hi,Finset.mem_univ _⟩,by simp [s,hi]⟩
+  have he : cell s (opposite r) = cell 0 (opposite r) :=
+    cell_eq _ _ _ (fun i hi => by simp [s,(Finset.mem_erase.mp hi).1])
+  have h := scope_read (D := (id : Cell (Face d) Y → Cell (Face d) Y)) hs
+  have ht := (measurable_pi_apply (opposite r)).comp h
+  simpa only [view,Function.comp_def,id_eq,he] using ht
+
+end Replicas
+end Szemeredi.Graph
+end
+end
+
+/-! ## MomentsInfinite -/
+
+section
+noncomputable section
+open MeasureTheory Filter Szemeredi.Backward
+open scoped Topology RealInnerProductSpace
+open Set MeasurableSpace
+open TopologicalSpace
+namespace Szemeredi.Moments.Grid
+open Szemeredi.Graph (Cell FaceAction coordinate field Hierarchy Motion)
+open Szemeredi.Seeds (RelativeTo localField le_localField)
+
+variable {J X S : Type} [mx : MeasurableSpace X] [Semigroup S]
+  {ρ ν ω β : ProbabilityMeasure (Cell J X)}
+  {D : FaceAction S J X} {q : Ultrafilter S}
+
+
+/-! ## Finite restrictions of countably many simultaneous face maps -/
+
+def whole (D : FaceAction S J X) : Motion S (Cell J X) where
+  act s z j := D.act s j (z j)
+  comp s t _ := funext fun j => D.comp s t j _
+  meas s := Measurable.of_eval fun j => (D.mp s j).measurable.comp (measurable_pi_apply j)
+  family := {A | MeasurableSet A}
+  gen := Szemeredi.Graph.all_generator
+  stable s A ha := (show MeasurableSet A from ha).preimage
+    (Measurable.of_eval fun j => (D.mp s j).measurable.comp (measurable_pi_apply j))
+
+def cut (A : Finset J) (x : Cell J X) : Cell A X := fun i => x i.val
+
+theorem cut_meas (A : Finset J) : Measurable (cut (X := X) A) :=
+  Measurable.of_eval fun i => measurable_pi_apply i.val
+
+def limitAction (D : FaceAction S J X) (A : Finset J) : FaceAction S A X where
+  act s i := D.act s i.val
+  marg i := D.marg i.val
+  comp s t i x := D.comp s t i.val x
+  mp s i := D.mp s i.val
+
+def trimmed (ρ : ProbabilityMeasure (Cell J X)) (A : Finset J) : ProbabilityMeasure (Cell A X) :=
+  ⟨(ρ : Measure _).map (cut A), ⟨by simp [Measure.map_apply (cut_meas A)]⟩⟩
+
+theorem cut_mp (ρ : ProbabilityMeasure (Cell J X)) (A : Finset J) :
+    MeasurePreserving (cut A) (ρ : Measure (Cell J X)) (trimmed ρ A : Measure (Cell A X)) :=
+  ⟨cut_meas A, rfl⟩
+
+theorem cut_consistent (h : D.consistent ρ) (A : Finset J) :
+    (limitAction D A).consistent (trimmed ρ A) := by
+  intro j
+  refine ⟨measurable_pi_apply j, ?_⟩
+  rw [← (cut_mp ρ A).map_eq, Measure.map_map (measurable_pi_apply _) (cut_meas _)]
+  exact (h j.val).map_eq
+
+variable [Countable J] [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X]
+  [SecondCountableTopology X] [BorelSpace X]
+
+def bigLaw (D : FaceAction S J X) (q : Ultrafilter S) (ρ : ProbabilityMeasure (Cell J X)) :=
+  Szemeredi.Graph.limit q ((whole D).graph ρ)
+
+def outputs (D : FaceAction S J X) (q : Ultrafilter S) (ρ : ProbabilityMeasure (Cell J X)) :
+    ProbabilityMeasure (Cell J X) := (bigLaw D q ρ).map Prod.snd
+
+abbrev measureGraph (D : FaceAction S J X) (q : Ultrafilter S) (ρ : ProbabilityMeasure (Cell J X)) :
+    Measure (Pair J X) := (bigLaw D q ρ : Measure _)
+
+omit [CompactSpace X] [MetrizableSpace X] in
+theorem outputs_mp : MeasurePreserving Prod.snd (measureGraph D q ρ)
+    (outputs D q ρ : Measure (Cell J X)) :=
+  ⟨measurable_snd, rfl⟩
+
+theorem inputs_mp : MeasurePreserving Prod.fst (measureGraph D q ρ)
+    (ρ : Measure (Cell J X)) :=
+  Szemeredi.Graph.limit_fixed q continuous_fst ((whole D).input ρ)
+
+variable {U : Type} [Fintype U] {E : FaceAction S U X}
+    {η : ProbabilityMeasure (Cell U X)} {p : U → J}
+
+theorem project_whole (q : Ultrafilter S)
+    (hm : MeasurePreserving (fun z => z ∘ p) (ρ : Measure (Cell J X)) (η : Measure (Cell U X)))
+    (hc : ∀ s i, D.act s (p i) = E.act s i) :
+    MeasurePreserving (fun z => (z.1 ∘ p, z.2 ∘ p)) (measureGraph D q ρ)
+      (Szemeredi.Graph.limit q (E.motion.graph η) : Measure (Pair U X)) := by
+  refine Motion.project (D := whole D) (E := E.motion) q
+    (continuous_pi fun i => continuous_apply (p i)) hm ?_
+  intro s x
+  exact funext fun i => congrFun (hc s i) _
+
+theorem cut_graph (A : Finset J) :
+    MeasurePreserving (Prod.map (cut A) (cut A)) (measureGraph D q ρ)
+      (Szemeredi.Graph.limit q ((limitAction D A).motion.graph (trimmed ρ A)) :
+        Measure (Pair A X)) :=
+  project_whole (p := fun i : A => i.val) q (cut_mp ρ A) (fun _ _ => rfl)
+
+omit [CompactSpace X] [MetrizableSpace X] in
+theorem cut_out (A : Finset J) :
+    MeasurePreserving (Prod.snd ∘ Prod.map (cut A) (cut A)) (measureGraph D q ρ)
+      (trimmed (outputs D q ρ) A : Measure (Cell A X)) :=
+  (cut_mp _ A).comp outputs_mp
+
+theorem project_outputs (q : Ultrafilter S)
+    (hm : MeasurePreserving (fun z => z ∘ p) (ρ : Measure (Cell J X)) (η : Measure (Cell U X)))
+    (hc : ∀ s i, D.act s (p i) = E.act s i)
+    {ξ : ProbabilityMeasure (Cell U X)} (he : E.consistent η) (hs : E.motion.Sends η ξ q) :
+    MeasurePreserving (fun z => z ∘ p)
+      (outputs D q ρ : Measure (Cell J X)) (ξ : Measure (Cell U X)) := by
+  refine ⟨hm.measurable, ?_⟩
+  rw [← (outputs_mp (D := D) (q := q) (ρ := ρ)).map_eq,
+    Measure.map_map hm.measurable measurable_snd]
+  exact (((E.proper he).output hs).comp (project_whole (D := D) q hm hc)).map_eq
+
+end Szemeredi.Moments.Grid
+end
+end
+
+/-! ## MomentsCompatibility -/
+
+section
+noncomputable section
+open MeasureTheory Filter Szemeredi.Backward
+open scoped Topology RealInnerProductSpace
+open Set MeasurableSpace
+open TopologicalSpace
+namespace Szemeredi.Moments.Grid
+
+open Szemeredi.Graph (Cell FaceAction coordinate field Hierarchy)
+open Szemeredi.Seeds (RelativeTo localField le_localField)
+
+variable {Ω : Type*} [mo : MeasurableSpace Ω] {μ : Measure Ω}
+  {J X : Type} [DecidableEq J] [Fintype J] [mx : MeasurableSpace X]
+  {z : Ω → Pair J X} {j i : J}
+
+
+open Szemeredi.Graph.Hierarchy (below below_meas)
+open Sections (Local block)
+
+variable [PartialOrder J] {p : X → Iio j → X}
+  {S : Type} [Semigroup S] [TopologicalSpace X] [CompactSpace X]
+  [MetrizableSpace X] [SecondCountableTopology X] [BorelSpace X]
+  {D : FaceAction S J X} {ρ ν ω : ProbabilityMeasure (Cell J X)}
+  {q : Ultrafilter S}
+  (hd : D.consistent ρ)
+  (hz : MeasurePreserving z μ (Szemeredi.Graph.limit q (D.motion.graph ρ) : Measure (Pair J X)))
+  [IsProbabilityMeasure μ]
+
+
+/-! ## Coherence of parent records implies compatibility
+
+Input and output each carry their correct parent record. At finite time
+the two ways of producing the same parent may disagree, but this is a
+two-face test, so the probability of disagreement converges to zero. -/
+
+omit [DecidableEq J] [IsProbabilityMeasure μ] in
+include hd hz in
+theorem compatible_from_records {p : X → Iio j → X}
+    (hp : Measurable p) (hr : Records ρ j p)
+    (he : ∀ᵐ t ∂μ, p ((z t).2 j) = below j (z t).2) :
+    Compatible (D.marg j : Measure X) q (fun s => D.act s j) p
+      (fun s x i => D.act s i.val (p x i)) := by
+  intro i A hA
+  have h₀ := Szemeredi.Graph.Test.marginal ((continuous_apply j).comp continuous_snd)
+    (D.graph_mp hd j) (hA.preimage ((measurable_pi_apply i).comp hp))
+  have h₁ := Szemeredi.Graph.Test.marginal ((continuous_apply i.val).comp continuous_snd)
+    (D.graph_mp hd i.val) hA
+  let F : Set (Pair J X) := {t | ¬ (p (t.2 j) i ∈ A ↔ t.2 i.val ∈ A)}
+  have ht : Szemeredi.Graph.Test (D.motion.graph ρ) F := by
+    have h := ((h₀.inter h₁).union (h₀.compl.inter h₁.compl)).compl
+    convert h using 1
+    ext t
+    simp only [F, mem_ofPred_eq, mem_compl_iff, mem_union, mem_inter_iff, mem_preimage,
+      Function.comp_apply]
+    tauto
+  have hlim := ht.tendsto (Szemeredi.Graph.limit_tendsto q (D.motion.graph ρ))
+  rw [← hz.measureReal_preimage ht.measurable.nullMeasurableSet] at hlim
+  have hn : μ (z ⁻¹' F) = 0 := by
+    apply measure_eq_zero_iff_ae_notMem.mpr
+    filter_upwards [he] with t h
+    change ¬ ¬ (p ((z t).2 j) i ∈ A ↔ (z t).2 i.val ∈ A)
+    rw [h]
+    exact not_not.mpr Iff.rfl
+  rw [measureReal_def, hn, ENNReal.toReal_zero] at hlim
+  refine hlim.congr' ?_
+  refine Eventually.of_forall fun s => ?_
+  dsimp only
+  rw [← (D.motion.mp ρ s).measureReal_preimage ht.measurable.nullMeasurableSet]
+  have hm : MeasurableSet {x | ¬ (p (D.act s j x) i ∈ A ↔ D.act s i.val (p x i) ∈ A)} :=
+    ((hA.preimage (((measurable_pi_apply i).comp hp).comp (D.mp s j).measurable)).iff
+      (hA.preimage ((D.mp s i.val).measurable.comp ((measurable_pi_apply i).comp hp)))).compl
+  rw [← (hd j).measureReal_preimage hm.nullMeasurableSet]
+  apply measureReal_congr
+  filter_upwards [hr] with x hx
+  apply propext
+  change (¬ (p (D.act s j (x j)) i ∈ A ↔ D.act s i.val (x i.val) ∈ A)) ↔
+    (¬ (p (D.act s j (x j)) i ∈ A ↔ D.act s i.val (p (x j) i) ∈ A))
+  rw [hx]
+  rfl
+
+omit [DecidableEq J] [IsProbabilityMeasure μ] in
+include hd hz in
+theorem stable_from_records {p : X → Iio j → X}
+    (hp : Measurable p) (hr : Records ρ j p)
+    (he : ∀ᵐ t ∂μ, p ((z t).2 j) = below j (z t).2) :
+    Stable (fun s => D.mp s j) q hp.comap_le := by
+  classical
+  have hc := compatible_from_records hd hz hp hr he
+  refine stable_of_compatible (fun s => D.mp s j) q hp ?_ hc
+  intro s
+  have hv : Measurable (fun a : Iio j → X => fun i : Iio j => D.act s i.val (a i)) :=
+    Measurable.of_eval fun i => (D.mp s i.val).measurable.comp (measurable_pi_apply i)
+  exact hv.comp (comap_measurable p)
+
+end Szemeredi.Moments.Grid
+end
+end
+
+/-! ## MomentsRestrictions -/
+
+section
+noncomputable section
+open MeasureTheory Filter Szemeredi.Backward
+open scoped Topology RealInnerProductSpace
+open Set MeasurableSpace
+open TopologicalSpace
+namespace Szemeredi.Moments.Grid
+open Szemeredi.Graph (Cell FaceAction coordinate field Hierarchy Motion)
+open Szemeredi.Seeds (RelativeTo localField le_localField)
+
+variable {J X S : Type} [mx : MeasurableSpace X] [Semigroup S]
+  {ρ ν ω β : ProbabilityMeasure (Cell J X)}
+  {D : FaceAction S J X} {q : Ultrafilter S}
+
+
+/-! ## Passing a hierarchy and witness freshness to a finite downset -/
+
+open Szemeredi.Graph (field_le coord_le comap_field relative_map)
+
+theorem field_mono {S T : Set J} (h : S ⊆ T) : field X S ≤ field X T :=
+  iSup_le fun _ => iSup_le fun hi => le_localField _ (h hi)
+
+theorem field_cut (X : Type) [MeasurableSpace X] (A : Finset J) (E : Set A) :
+    (field X E).comap (cut A) = field X (Subtype.val '' E) := by
+  rw [comap_field]
+  apply le_antisymm
+  · exact iSup_le fun i => iSup_le fun hi =>
+      le_localField (coordinate X) (mem_image_of_mem Subtype.val hi)
+  · refine iSup_le fun i => iSup_le fun hi => ?_
+    obtain ⟨v, hv, rfl⟩ := hi
+    exact le_localField (fun j : A => coordinate X j.val) hv
+
+theorem coordinate_cut (X : Type) [MeasurableSpace X] (A : Finset J) (j : A) :
+    (coordinate X j).comap (cut A) = coordinate X j.val := by
+  rw [coordinate, MeasurableSpace.comap_comp]
+  rfl
+
+variable [PartialOrder J] {A : Finset J}
+
+def FreeOn (ρ : ProbabilityMeasure (Cell J X)) (j : J) : Prop :=
+  RelativeTo (ρ : Measure (Cell J X)) (coordinate X j)
+    (field X {i | ¬ j ≤ i}) (field X (Iio j))
+
+theorem field_parents (hl : IsLowerSet (A : Set J)) (j : A) :
+    (field X (Iio j)).comap (cut A) = field X (Iio j.val) := by
+  rw [field_cut]
+  have he : Subtype.val '' Iio j = Iio j.val := by
+    ext t
+    exact ⟨fun ⟨i,hi,e⟩ => e ▸ (show i.val < j.val from hi),
+      fun h => ⟨⟨t, hl (le_of_lt h) j.prop⟩, h, rfl⟩⟩
+  rw [he]
+
+theorem FreeOn.cut {j : A} (h : FreeOn ρ j.val) (hl : IsLowerSet (A : Set J)) :
+    FreeOn (trimmed ρ A) j := by
+  apply relative_map (cut_mp ρ A) (coord_le _) (field_le _) (field_le _)
+  rw [coordinate_cut, field_cut, field_parents hl]
+  refine Seeds.RelativeTo.shrink h (coord_le _) (field_le _) (field_mono ?_) (field_mono ?_)
+  · rintro _ ⟨i, hi, rfl⟩
+    exact hi
+  · intro i hi
+    exact ⟨⟨i, hl (le_of_lt hi) j.prop⟩, not_le_of_gt hi, rfl⟩
+
+theorem hierarchy_cut [MeasurableEq X] (h : Hierarchy ρ ν) (hl : IsLowerSet (A : Set J)) :
+    Hierarchy (trimmed ρ A) (trimmed ν A) := by
+  refine ⟨fun j => FreeOn.cut (h.relative j.val) hl, ?_, ?_⟩
+  · intro j i hij
+    obtain ⟨f, hf, he, he'⟩ := h.restrict j.val i.val hij
+    have ha : MeasurableSet {z : Cell A X | z i = f (z j)} :=
+      measurableSet_eq_fun (measurable_pi_apply _) (hf.comp (measurable_pi_apply _))
+    refine ⟨f, hf, ?_, ?_⟩
+    · rw [← (cut_mp ρ A).map_eq]
+      exact (ae_map_iff (cut_meas A).aemeasurable ha).mpr he
+    · rw [← (cut_mp ν A).map_eq]
+      exact (ae_map_iff (cut_meas A).aemeasurable ha).mpr he'
+  · intro j
+    rw [← (cut_mp ρ A).map_eq, ← (cut_mp ν A).map_eq,
+      Measure.map_map (measurable_pi_apply _) (cut_meas _),
+      Measure.map_map (measurable_pi_apply _) (cut_meas _)]
+    exact h.agree j.val
+
+theorem free_maximal {j : J} (h : FreeOn ν j) (hj : IsMax j) : IndependentAt ν j := by
+  have he : {i | i ≠ j} = {i | ¬ j ≤ i} := by
+    ext i
+    exact ⟨fun h' h => h' (le_antisymm (hj h) h),
+      fun h' e => h' (show j ≤ i from e.symm ▸ le_rfl)⟩
+  unfold IndependentAt
+  rw [he]
+  exact h
+
+end Szemeredi.Moments.Grid
+end
+end
+
+/-! ## MomentsCompress -/
+
+section
+noncomputable section
+open MeasureTheory Filter Szemeredi.Backward
+open scoped Topology RealInnerProductSpace
+open Set MeasurableSpace
+open TopologicalSpace
+namespace Szemeredi.Moments.Grid
+open Szemeredi.Graph (Cell FaceAction coordinate field Hierarchy Motion)
+open Szemeredi.Seeds (RelativeTo localField le_localField)
+
+variable {J X S : Type} [mx : MeasurableSpace X] [Semigroup S]
+  {ρ ν ω β : ProbabilityMeasure (Cell J X)}
+  {D : FaceAction S J X} {q : Ultrafilter S}
+
+
+open Sections (block Local)
+variable {A : Finset J} {I T : Type} [mt : MeasurableSpace T] {τ : Measure T}
+  {K : I → Set J} {f : I → Cell J X × T → ℝ}
+
+
+/-! ## Restricting local sections to the remaining coordinates -/
+
+def keep (A : Finset J) (K : I → Set J) (i : I) : Set J := K i ∩ (A : Set J)
+
+def kept (A : Finset J) (K : I → Set J) (i : I) : Set A := Subtype.val ⁻¹' K i
+
+theorem kept_field (X : Type) [MeasurableSpace X] (A : Finset J) (K : I → Set J) (i : I) :
+    (field X (kept A K i)).comap (cut A) = field X (keep A K i) := by
+  rw [field_cut]
+  have he : Subtype.val '' kept A K i = keep A K i := by
+    ext j
+    exact ⟨fun ⟨k,hk,e⟩ => e ▸ (show k.val ∈ keep A K i from ⟨hk, k.prop⟩),
+      fun h => ⟨⟨j, h.2⟩, h.1, rfl⟩⟩
+  rw [he]
+
+theorem kept_lower [PartialOrder J] (A : Finset J) (hl : ∀ i, IsLowerSet (K i)) :
+    ∀ i, IsLowerSet (kept A K i) := fun i _ _ h hj => hl i h hj
+
+theorem kept_agree (A : Finset J) (he : ∀ i D, MeasurableSet[field X (K i)] D →
+    (ω : Measure (Cell J X)) D = (ρ : Measure (Cell J X)) D) :
+    ∀ i D, MeasurableSet[field X (kept A K i)] D →
+      (trimmed ω A : Measure (Cell A X)) D = (trimmed ρ A : Measure (Cell A X)) D := by
+  intro i E hE
+  have hm := Szemeredi.Graph.field_le _ _ hE
+  rw [(cut_mp ω A).measure_preimage hm.nullMeasurableSet |>.symm,
+    (cut_mp ρ A).measure_preimage hm.nullMeasurableSet |>.symm]
+  apply he
+  have hv : MeasurableSet[field X (keep A K i)] (cut A ⁻¹' E) := by
+    rw [← kept_field]
+    exact ⟨E,hE,rfl⟩
+  exact field_mono (inter_subset_left (s := K i) (t := (A : Set J))) _ hv
+
+variable [DecidableEq J]
+
+def fill (A : Finset J) (b : X) (y : Cell A X) (i : J) := if hi : i ∈ A then y ⟨i,hi⟩ else b
+
+theorem fill_meas (A : Finset J) (K : I → Set J) (i : I) (b : X) :
+    Measurable[field X (kept A K i), field X (keep A K i)] (fill A b) := by
+  apply measurable_iff_comap_le.mpr
+  unfold field localField
+  simp only [MeasurableSpace.comap_iSup]
+  refine iSup_le fun j => iSup_le fun hj => ?_
+  rw [coordinate, MeasurableSpace.comap_comp]
+  have he : ((fun z : Cell J X => z j) ∘ fill A b) = fun y => y ⟨j,hj.2⟩ := by
+    ext y
+    simp [fill,show j ∈ A from hj.2]
+  rw [he]
+  exact le_localField (coordinate X) (S := kept A K i) (j := ⟨j,hj.2⟩) hj.1
+
+def compress (A : Finset J) (b : X) (f : I → Cell J X × T → ℝ)
+    (i : I) (z : Cell A X × T) := f i (fill A b z.1, z.2)
+
+theorem compress_local (b : X) (h : Local (keep A K) f) :
+    Local (kept A K) (compress A b f) := by
+  refine ⟨fun i => ?_, fun i _ => h.2 i _⟩
+  let _ : MeasurableSpace (Cell J X) := field X (keep A K i)
+  let _ : MeasurableSpace (Cell A X) := field X (kept A K i)
+  exact (h.1 i).comp ((fill_meas A K i b).prodMap measurable_id)
+
+omit mx in
+theorem cut_fill (A : Finset J) (b : X) (y : Cell A X) : cut A (fill A b y) = y := by
+  ext i
+  simp [cut,fill]
+
+theorem compress_eval (b : X) (h : Local (keep A K) f) (x : Cell J X) (i : I) (t : T) :
+    compress A b f i (cut A x,t) = f i (x,t) := by
+  have hm : Measurable[field X (keep A K i)] (fun y => f i (y,t)) := by
+    let _ : MeasurableSpace (Cell J X) := field X (keep A K i)
+    exact (h.1 i).comp measurable_prodMk_right
+  have he := hm (measurableSet_singleton (f i (x,t)))
+  rw [← kept_field] at he
+  obtain ⟨S, _, hs⟩ := measurableSet_comap.mp he
+  have hx : cut A x ∈ S := by
+    change x ∈ cut A ⁻¹' S
+    rw [hs]; exact rfl
+  change fill A b (cut A x) ∈ (fun y => f i (y,t)) ⁻¹' {f i (x,t)}
+  rw [← hs, mem_preimage, cut_fill]
+  exact hx
+
+theorem compress_block [Fintype I] (b : X) (h : Local (keep A K) f) (x : Cell J X) :
+    block τ (compress A b f) (cut A x) = block τ f x := by
+  unfold block
+  simp_rw [compress_eval b h]
+
+end Szemeredi.Moments.Grid
+end
+end
+
+/-! ## MomentsParentLaw -/
+
+section
+noncomputable section
+open MeasureTheory Filter Szemeredi.Backward
+open scoped Topology RealInnerProductSpace
+open Set MeasurableSpace
+open TopologicalSpace
+namespace Szemeredi.Moments.Grid
+open Szemeredi.Graph (Cell FaceAction coordinate field Hierarchy Motion)
+open Szemeredi.Seeds (RelativeTo localField le_localField)
+
+variable {J X S : Type} [mx : MeasurableSpace X] [Semigroup S]
+  {ρ ν ω β : ProbabilityMeasure (Cell J X)}
+  {D : FaceAction S J X} {q : Ultrafilter S}
+
+
+open Szemeredi.Graph.Hierarchy (below below_meas)
+open Szemeredi.Graph (field_le coord_le)
+open Sections (block Local)
+variable [PartialOrder J] [Fintype J] {j : J} {p : X → Iio j → X}
+
+
+/-! ## Actual parent records and input conditional means -/
+
+theorem parent_record (h : Hierarchy ρ ω) (j : J) :
+    ∃ p : X → Iio j → X, Measurable p ∧ Records ρ j p := by
+  choose f hf he _ using fun i : Iio j => h.restrict j _ (le_of_lt i.property)
+  refine ⟨fun x i => f i x, Measurable.of_eval hf, ?_⟩
+  filter_upwards [ae_all_iff.mpr he] with x hx
+  exact (funext hx).symm
+
+theorem Records.transfer [MeasurableEq X]
+    (hr : Records ρ j p) (h : Hierarchy ρ ω) (hp : Measurable p) : Records ω j p := by
+  have hi (i : Iio j) : ∀ᵐ y ∂(ω : Measure (Cell J X)), p (y j) i = y i.val := by
+    obtain ⟨f, hf, ha, hb⟩ := h.restrict j i.val (le_of_lt i.property)
+    have he : MeasurableSet {x | p x i = f x} :=
+      measurableSet_eq_fun ((measurable_pi_apply i).comp hp) hf
+    have hv : ∀ᵐ x ∂(ρ : Measure (Cell J X)), p (x j) i = f (x j) := by
+      filter_upwards [hr, ha] with x hx hg
+      exact (congrFun hx i).trans hg
+    have heq := (ae_map_iff (measurable_pi_apply j).aemeasurable he
+      (μ := (ρ : Measure (Cell J X)))).mpr hv
+    rw [h.agree j] at heq
+    filter_upwards [(ae_map_iff (measurable_pi_apply j).aemeasurable he).mp heq, hb]
+      with x hx hx'
+    exact hx.trans hx'.symm
+  filter_upwards [ae_all_iff.mpr hi] with x hx
+  exact funext hx
+
+omit [Fintype J] in
+theorem below_others (j : J) :
+    Measurable[field X {i | i ≠ j}] (below (Y := X) j) := by
+  let _ : MeasurableSpace (Cell J X) := field X {i | i ≠ j}
+  exact Measurable.of_eval fun i => measurable_iff_comap_le.mpr
+    (le_localField (coordinate X) (S := {i | i ≠ j}) (ne_of_lt i.property))
+
+variable [DecidableEq J]
+  {T R I : Type*} [MeasurableSpace T] [MeasurableSpace R] [Fintype I]
+  {τ : Measure T} {θ : Measure R} [IsProbabilityMeasure τ] [IsProbabilityMeasure θ]
+  {sample : (Iio j → X) × T → X} {K : I → Set J} {f : I → Cell J X × R → ℝ}
+
+omit [Fintype J] [PartialOrder J] in
+theorem mask_remaining (j : J) (b : X) : Measurable[field X {i | i ≠ j}] (mask j b) := by
+  let _ : MeasurableSpace (Cell J X) := field X {i | i ≠ j}
+  refine Measurable.of_eval fun i => ?_
+  by_cases hi : i = j
+  · subst i
+    simp only [mask, Function.update_self]
+    exact measurable_const
+  simp only [mask, Function.update_of_ne hi]
+  exact measurable_iff_comap_le.mpr (le_localField (coordinate X) hi)
+
+omit [Fintype J] in
+theorem conditional_refresh (hd : D.consistent ρ)
+    (hi : IndependentAt ρ j) (hp : Measurable p) (hr : Records ρ j p)
+    (hs : Measurable sample) (hk : Sampler (m := MeasurableSpace.comap p inferInstance)
+      (D.marg j : Measure X) τ p sample)
+    (hf : Local K f) :
+    (ρ : Measure (Cell J X))[block θ f | field X {i | i ≠ j}] =ᵐ[(ρ : Measure (Cell J X))]
+      block (τ.prod θ) (refreshed j sample f) := by
+  let b : X := Classical.choice (nonempty_of_isProbabilityMeasure (D.marg j : Measure X))
+  have h : RelativeTo (ρ : Measure (Cell J X)) (coordinate X j) (field X {i | i ≠ j})
+      (MeasurableSpace.comap (below (Y := X) j) inferInstance) := by
+    change RelativeTo _ _ _ (Seeds.observed (below (Y := X) j))
+    rw [Szemeredi.Graph.Hierarchy.below_field]
+    exact hi
+  have hY := field_le (Y := X) {i | i ≠ j}
+  have hfr := fresh_actual (hd j) hY hp (below_meas j) h (EventuallyEq.symm hr)
+  have hg := samples_of_projection hY hp.comap_le (hd j) (hd j) hk hfr
+  have hg' : Samples (L := field X {i | i ≠ j}) (ρ : Measure (Cell J X)) τ
+      (fun z => z j) (below j) sample := by
+    intro A hA
+    filter_upwards [hg A hA, hr] with x hx hz
+    exact hx.trans (congrArg (fun a => ∫ t, A.indicator (1 : X → ℝ) (sample (a,t)) ∂τ) hz)
+  have h₁ := sampled_condExp hY (hd j).measurable (mask_remaining j b) (below_others j)
+    hs hg' ((Sections.block_meas θ hf.meas).comp (plug_meas j))
+    (fun _ => Sections.block_bound hf.2 _)
+  simp only [Function.comp_apply, plug_self] at h₁
+  filter_upwards [h₁] with x hx
+  exact hx.trans (block_refreshed b hs hf x).symm
+
+end Szemeredi.Moments.Grid
+end
+end
+
+/-! ## MomentsDelete -/
+
+section
+noncomputable section
+open MeasureTheory Filter Szemeredi.Backward
+open scoped Topology RealInnerProductSpace
+open Set MeasurableSpace
+open TopologicalSpace
+namespace Szemeredi.Moments.Grid
+open Szemeredi.Graph (Cell FaceAction coordinate field Hierarchy Motion)
+open Szemeredi.Seeds (RelativeTo localField le_localField)
+
+variable {J X S : Type} [mx : MeasurableSpace X] [Semigroup S]
+  {ρ ν ω β : ProbabilityMeasure (Cell J X)}
+  {D : FaceAction S J X} {q : Ultrafilter S}
+
+
+open Sections (block Local)
+variable {A : Finset J} {I T : Type} [mt : MeasurableSpace T] {τ : Measure T}
+  {K : I → Set J} {f : I → Cell J X × T → ℝ}
+
+
+variable [DecidableEq J] {j : A}
+
+
+/-! ## Returning a local section to the full grid after an elimination -/
+
+theorem erase_field (X : Type) [MeasurableSpace X] (A : Finset J) (j : A) :
+    (field X {i : A | i ≠ j}).comap (cut A) = field X (A.erase j.val : Set J) := by
+  rw [field_cut]
+  have he : Subtype.val '' {i : A | i ≠ j} = (A.erase j.val : Set J) := by
+    ext t
+    simp only [Finset.mem_coe, Finset.mem_erase]
+    exact ⟨fun ⟨i, hi, e⟩ => e ▸ (show i.val ≠ j.val ∧ i.val ∈ A from
+      ⟨fun h => hi (Subtype.ext h), i.prop⟩), fun h =>
+        ⟨⟨t, h.2⟩, fun e => h.1 (congrArg Subtype.val e), rfl⟩⟩
+  rw [he]
+
+theorem erased_field (X : Type) [MeasurableSpace X] (A : Finset J) (K : I → Set J)
+    (i : I) (j : A) :
+    (field X (kept A K i \ {j})).comap (cut A) =
+      field X (keep (A.erase j.val) K i) := by
+  rw [field_cut]
+  have he : Subtype.val '' (kept A K i \ {j}) = keep (A.erase j.val) K i := by
+    ext t
+    simp only [keep, mem_inter_iff, Finset.mem_coe, Finset.mem_erase]
+    exact ⟨fun ⟨v, hv, e⟩ => e ▸ (show v.val ∈ K i ∧ v.val ≠ j.val ∧ v.val ∈ A from
+      ⟨hv.1, fun h => hv.2 (Subtype.ext h), v.prop⟩), fun h =>
+        ⟨⟨t, h.2.2⟩, ⟨h.1, fun e => h.2.1 (congrArg Subtype.val e)⟩, rfl⟩⟩
+  rw [he]
+
+def liftSection (A : Finset J) (g : I → Cell A X × T → ℝ)
+    (i : I) (z : Cell J X × T) := g i (cut A z.1,z.2)
+
+theorem lift_local {g : I → Cell A X × T → ℝ}
+    (h : Local (fun i => kept A K i \ {j}) g) :
+    Local (keep (A.erase j.val) K) (liftSection A g) := by
+  refine ⟨fun i => ?_, fun i _ => h.2 i _⟩
+  rw [← erased_field]
+  let _ : MeasurableSpace (Cell A X) := field X (kept A K i \ {j})
+  let _ : MeasurableSpace (Cell J X) := (field X (kept A K i \ {j})).comap (cut A)
+  exact (h.1 i).comp ((comap_measurable (cut A)).prodMap measurable_id)
+
+variable [PartialOrder J] [Fintype I] [IsProbabilityMeasure τ]
+  {R : Type} [MeasurableSpace R] {θ : Measure R} [IsProbabilityMeasure θ]
+  {p : X → Iio j → X} {sample : (Iio j → X) × R → X}
+
+theorem lift_conditional (hd : D.consistent ρ)
+    (hi : IndependentAt (trimmed ρ A) j) (hp : Measurable p) (hr : Records (trimmed ρ A) j p)
+    (hs : Measurable sample) (hk : Sampler (m := MeasurableSpace.comap p inferInstance)
+      (D.marg j.val : Measure X) θ p sample) {b : X} (hf : Local (keep A K) f)
+    {H : Cell J X → ℝ}
+    (h : (ρ : Measure (Cell J X))[H | field X (A : Set J)] =ᵐ[(ρ : Measure _)] block τ f) :
+    (ρ : Measure (Cell J X))[H | field X (A.erase j.val : Set J)] =ᵐ[(ρ : Measure _)]
+      block (θ.prod τ) (liftSection A (refreshed j sample (compress A b f))) := by
+  have h₁ := conditional_refresh (θ := τ) (cut_consistent hd A) hi hp hr hs hk (compress_local b hf)
+  have h₂ := (cut_mp ρ A).quasiMeasurePreserving.ae_eq_comp h₁
+  have hm := Sections.block_meas τ (compress_local b hf).meas
+  have hint : Integrable (block τ (compress A b f)) (trimmed ρ A : Measure (Cell A X)) :=
+    Integrable.of_bound hm.aestronglyMeasurable 1
+      (Eventually.of_forall fun x => Sections.block_bound (compress_local b hf).2 x)
+  have h₃ := (Szemeredi.Graph.pull_ce (cut_mp ρ A) (Szemeredi.Graph.field_le {i | i ≠ j})
+    hint hm).trans h₂
+  have h₄ : block τ (compress A b f) ∘ cut A = block τ f := funext (compress_block b hf)
+  rw [h₄, erase_field] at h₃
+  have he : field X (A.erase j.val : Set J) ≤ field X (A : Set J) :=
+    field_mono (Finset.erase_subset _ _)
+  exact (condExp_condExp_of_le he (Szemeredi.Graph.field_le _)).symm.trans
+    ((condExp_congr_ae h).trans h₃)
+
+end Szemeredi.Moments.Grid
+end
+end
+
+/-! ## MomentsReduce -/
+
+section
+noncomputable section
+open MeasureTheory Filter Szemeredi.Backward
+open scoped Topology RealInnerProductSpace
+open Set MeasurableSpace
+open TopologicalSpace
+namespace Szemeredi.Moments.Grid
+open Szemeredi.Graph (Cell FaceAction coordinate field Hierarchy Motion)
+open Szemeredi.Seeds (RelativeTo localField le_localField)
+
+variable {J X S : Type} [mx : MeasurableSpace X] [Semigroup S]
+  {ρ ν ω β : ProbabilityMeasure (Cell J X)}
+  {D : FaceAction S J X} {q : Ultrafilter S}
+
+
+attribute [local instance] Ultrafilter.mul
+open Sections (block Local)
+open Szemeredi.Graph (field_le)
+variable [Countable J] [PartialOrder J] [DecidableEq J] [TopologicalSpace X]
+    [CompactSpace X] [MetrizableSpace X] [SecondCountableTopology X] [BorelSpace X]
+    [StandardBorelSpace X] [Nonempty X]
+    {I : Type} [Fintype I] {K : I → Set J} {H : Cell J X → ℝ} {A B : Finset J}
+
+
+/-! ## Conditional expectations and stationarity, with implicit finite seeds
+
+The reference and witness are defined on the same coordinate space. Their
+joint laws may be singular. The integral representation need only be finite
+at each step and is reselected after deleting a maximal node. -/
+
+def SameOn (ρ ω : ProbabilityMeasure (Cell J X)) (K : I → Set J) : Prop :=
+  ∀ i A, MeasurableSet[field X (K i)] A →
+    (ω : Measure (Cell J X)) A = (ρ : Measure (Cell J X)) A
+
+def Stationary (D : FaceAction S J X) (q : Ultrafilter S)
+    (ρ : ProbabilityMeasure (Cell J X)) (H : Cell J X → ℝ) : Prop :=
+  ∀ᵐ z ∂measureGraph D q ρ, H z.1 = H z.2
+
+structure Assumptions (D : FaceAction S J X) (q : Ultrafilter S)
+    (ρ ν : ProbabilityMeasure (Cell J X)) (K : I → Set J) : Prop where
+  idem : q * q = q
+  lower : ∀ i, IsLowerSet (K i)
+  proper : D.consistent ρ
+  consistent : D.consistent ν
+  starts : Hierarchy ρ ν
+  ref : Hierarchy ρ (outputs D q ρ)
+  wit : Hierarchy ρ (outputs D q ν)
+  refLaw : SameOn ρ (outputs D q ρ) K
+  witLaw : SameOn ρ (outputs D q ν) K
+
+def Conditional (ρ : ProbabilityMeasure (Cell J X)) (A : Finset J) (H F : Cell J X → ℝ) : Prop :=
+  (ρ : Measure (Cell J X))[H | field X (A : Set J)] =ᵐ[(ρ : Measure _)] F
+
+inductive Reduced (D : FaceAction S J X) (q : Ultrafilter S)
+    (ρ ν : ProbabilityMeasure (Cell J X)) (K : I → Set J) (H : Cell J X → ℝ) (A : Finset J) :
+    Prop where
+  | witness {T : Type} [MeasurableSpace T] [CountablyGenerated T]
+    {τ : Measure T} [IsProbabilityMeasure τ] {f : I → Cell J X × T → ℝ}
+    (locality : Local (keep A K) f)
+    (ref : Stationary D q ρ (block τ f))
+    (wit : Stationary D q ν (block τ f))
+    (rc : Conditional ρ A H (block τ f))
+    (wc : Conditional ν A H (block τ f)) : Reduced D q ρ ν K H A
+
+set_option maxHeartbeats 2300000 in
+theorem Reduced.erase (ha : Assumptions D q ρ ν K)
+    (h : Reduced D q ρ ν K H A)
+    (hl : IsLowerSet (A : Set J)) (j : A) (hj : IsMax j)
+    (hfree : FreeOn ν j.val) :
+    Reduced D q ρ ν K H (A.erase j.val) := by
+  cases h with
+  | @witness T _ _ τ _ f hf sr sw cr cw =>
+    let b := Classical.choice (inferInstance : Nonempty X)
+    have href := hierarchy_cut ha.ref hl
+    have hwit := hierarchy_cut ha.wit hl
+    have hi := maximal_independent href hj
+    have hi' := free_maximal (FreeOn.cut (j := j) hfree hl) hj
+    obtain ⟨p, hp, hr⟩ := parent_record href j
+    have hr' := hr.transfer (hierarchy_cut ha.starts hl) hp
+    have ho := hr.transfer href hp
+    have ho' := hr.transfer hwit hp
+    have hd := cut_consistent ha.proper A
+    have hd' := cut_consistent ha.consistent A
+    have hz := cut_graph (D := D) (q := q) (ρ := ρ) A
+    have hw := cut_graph (D := D) (q := q) (ρ := ν) A
+    have hu := cut_out (D := D) (q := q) (ρ := ρ) A
+    have hv := cut_out (D := D) (q := q) (ρ := ν) A
+    have hb := stable_from_records hd hz hp hr (hu.quasiMeasurePreserving.ae ho)
+    obtain ⟨s, hs, hk⟩ := sample_over (D.marg j.val : Measure X) hp
+    have hcf := compress_local b hf
+    have hcl := kept_lower A ha.lower
+    have hsr : ∀ᵐ z ∂measureGraph D q ρ,
+        block τ (compress A b f) (cut A z.1) = block τ (compress A b f) (cut A z.2) := by
+      simp_rw [compress_block b hf]
+      exact sr
+    have hsw : ∀ᵐ z ∂measureGraph D q ν,
+        block τ (compress A b f) (cut A z.1) = block τ (compress A b f) (cut A z.2) := by
+      simp_rw [compress_block b hf]
+      exact sw
+    refine Reduced.witness (τ := (volume : Measure unitInterval).prod τ)
+      (lift_local (refreshed_local hs hcf hcl)) ?_ ?_ ?_ ?_
+    · exact active_step hd hz hj ha.idem hd hz hu href hcl (kept_agree A ha.refLaw)
+        hi hp hr hr ho hb hs hk hcf hsr hsr
+    · exact active_step hd hz hj ha.idem hd' hw hv hwit hcl (kept_agree A ha.witLaw)
+        hi' hp hr hr' ho' hb hs hk hcf hsr hsw
+    · exact lift_conditional ha.proper hi hp hr hs hk hf cr
+    · exact lift_conditional ha.consistent hi' hp hr' hs hk hf cw
+
+end Szemeredi.Moments.Grid
+end
+end
+
+/-! ## MomentsFinite -/
+
+section
+noncomputable section
+open MeasureTheory Filter Szemeredi.Backward
+open scoped Topology RealInnerProductSpace
+open Set MeasurableSpace
+open TopologicalSpace
+namespace Szemeredi.Moments.Grid
+open Szemeredi.Graph (Cell FaceAction coordinate field Hierarchy Motion)
+open Szemeredi.Seeds (RelativeTo localField le_localField)
+
+variable {J X S : Type} [mx : MeasurableSpace X] [Semigroup S]
+  {ρ ν ω β : ProbabilityMeasure (Cell J X)}
+  {D : FaceAction S J X} {q : Ultrafilter S}
+
+
+attribute [local instance] Ultrafilter.mul
+open Sections (block Local)
+open Szemeredi.Graph (field_le)
+variable [Countable J] [PartialOrder J] [DecidableEq J] [TopologicalSpace X]
+    [CompactSpace X] [MetrizableSpace X] [SecondCountableTopology X] [BorelSpace X]
+    [StandardBorelSpace X] [Nonempty X]
+    {I : Type} [Fintype I] {K : I → Set J} {H : Cell J X → ℝ} {A B : Finset J}
+
+
+/-! ## All finite conditional moments -/
+
+omit [StandardBorelSpace X] [Nonempty X] [CompactSpace X] [MetrizableSpace X]
+  [PartialOrder J] [DecidableEq J] in
+theorem Reduced.start {g : I → Cell J X → ℝ}
+    (hm : ∀ i, Measurable[field X (K i)] (g i)) (hb : ∀ i x, ‖g i x‖ ≤ 1)
+    (ha : ∀ i, K i ⊆ (A : Set J)) (he : H = fun x => ∏ i, g i x)
+    (hr : Stationary D q ρ H) (hw : Stationary D q ν H) :
+    Reduced D q ρ ν K H A := by
+  let f : I → Cell J X × Unit → ℝ := fun i z => g i z.1
+  have hf : Local (keep A K) f := by
+    refine ⟨fun i => ?_, fun i z => hb i z.1⟩
+    rw [keep, inter_eq_self_of_subset_left (ha i)]
+    let _ : MeasurableSpace (Cell J X) := field X (K i)
+    exact (hm i).comp measurable_fst
+  let τ : Measure Unit := Measure.dirac ()
+  have e : block τ f = H := by
+    ext x
+    rw [he]
+    simp [block, f, τ]
+  have hmeas : Measurable[field X (A : Set J)] H := by
+    rw [he]
+    let _ : MeasurableSpace (Cell J X) := field X (A : Set J)
+    exact Sections.prod_meas _ (fun i => (hm i).mono (field_mono (ha i)) le_rfl)
+  have hc (ν : ProbabilityMeasure (Cell J X)) : Conditional ν A H H := by
+    have hi : Integrable H (ν : Measure (Cell J X)) :=
+      Integrable.of_bound (hmeas.mono (field_le _) le_rfl).aestronglyMeasurable 1
+        (Eventually.of_forall fun x => by rw [he]; exact Sections.prod_bound _ fun i => hb i x)
+    exact EventuallyEq.of_eq (condExp_of_stronglyMeasurable (field_le _)
+      hmeas.stronglyMeasurable hi)
+  exact Reduced.witness (τ := τ) hf (by rw [e]; exact hr) (by rw [e]; exact hw)
+    (by rw [e]; exact hc ρ) (by rw [e]; exact hc ν)
+
+
+set_option maxHeartbeats 950000 in
+theorem Reduced.run (ha : Assumptions D q ρ ν K)
+    (hl : IsLowerSet (A : Set J)) (hB : IsLowerSet (B : Set J))
+    (hsub : B ⊆ A) (hf : ∀ j ∈ A, j ∉ B → FreeOn ν j)
+    (h : Reduced D q ρ ν K H A) : Reduced D q ρ ν K H B := by
+  induction A using Finset.strongInductionOn with
+  | _ A ih =>
+    by_cases he : A ⊆ B
+    · rw [Finset.Subset.antisymm hsub he]
+      exact h
+    obtain ⟨j, hj, hj'⟩ := Finset.exists_maximal (Finset.sdiff_nonempty.mpr he)
+    obtain ⟨hjA, hjB⟩ := Finset.mem_sdiff.mp hj
+    have hmax : IsMax (⟨j, hjA⟩ : A) := by
+      intro k hk
+      exact hj' (Finset.mem_sdiff.mpr ⟨k.property, fun hkB => hjB (hB hk hkB)⟩) hk
+    have hl' : IsLowerSet ((A.erase j) : Set J) := by
+      intro a b hab hb
+      obtain ⟨hbn, hbA⟩ := Finset.mem_erase.mp hb
+      refine Finset.mem_erase.mpr ⟨fun e => hbn ?_, hl hab hbA⟩
+      subst b
+      have hle : a ≤ j := hmax (show (⟨j,hjA⟩ : A) ≤ ⟨a,hbA⟩ from hab)
+      exact le_antisymm hle hab
+    exact ih _ (Finset.erase_ssubset hjA) hl'
+      (fun k hk => Finset.mem_erase.mpr ⟨fun e => hjB (e ▸ hk), hsub hk⟩)
+      (fun k hk => hf k (Finset.mem_erase.mp hk).2)
+      (h.erase ha hl ⟨j, hjA⟩ hmax (hf j hjA hjB))
+
+/-- Finite conditional moments with no local elimination hypotheses.
+The same version works under both laws, is measurable on the retained
+coordinates, and is invariant on both limiting graphs. -/
+theorem finite_moments (ha : Assumptions D q ρ ν K)
+    (hl : IsLowerSet (A : Set J)) (hB : IsLowerSet (B : Set J))
+    (hsub : B ⊆ A) (hf : ∀ j ∈ A, j ∉ B → FreeOn ν j)
+    {g : I → Cell J X → ℝ}
+    (hm : ∀ i, Measurable[field X (K i)] (g i)) (hb : ∀ i x, ‖g i x‖ ≤ 1)
+    (hk : ∀ i, K i ⊆ (A : Set J)) (he : H = fun x => ∏ i, g i x)
+    (hr : Stationary D q ρ H) (hw : Stationary D q ν H) :
+    ∃ F : Cell J X → ℝ, Measurable[field X (B : Set J)] F ∧
+      (∀ x, ‖F x‖ ≤ 1) ∧ Stationary D q ρ F ∧ Stationary D q ν F ∧
+      Conditional ρ B H F ∧ Conditional ν B H F := by
+  have h := (Reduced.start hm hb hk he hr hw).run ha hl hB hsub hf
+  cases h with
+  | @witness T mt _ τ _ f hu sr sw cr cw =>
+    refine ⟨block τ f, ?_, Sections.block_bound hu.2, sr, sw, cr, cw⟩
+    let _ : MeasurableSpace (Cell J X) := field X (B : Set J)
+    refine Sections.block_meas τ (fun i => ?_)
+    refine (hu.1 i).comp (show Measurable[_, (field X (keep B K i)).prod mt]
+      (@id (Cell J X × T)) from ?_)
+    exact (measurable_fst.mono le_rfl (field_mono inter_subset_right)).prodMk measurable_snd
+
+end Szemeredi.Moments.Grid
+end
+end
+
+/-! ## ArrayInheritance -/
+
+/-! # Hierarchy of an arbitrary compatible whole-grid coupling -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace
+
+namespace Szemeredi.Moments.Grid
+
+open Szemeredi.Graph (Cell Face Hierarchy)
+open Szemeredi.Seeds.Grid
+
+variable {d : ℕ} {X : Type} [MeasurableSpace X]
+  {ρ ν : ProbabilityMeasure (Cell (Face d) X)} {α β : ProbabilityMeasure (Cell (Node d) X)}
+
+theorem GridLaw.hierarchy (H : GridLaw ρ ν α β) (h : Hierarchy ρ ν)
+    (δ : ProbabilityMeasure (Cell (Node d) X))
+    (hd : ∀ s, MeasurePreserving (fun x => x ∘ cell s) (δ : Measure (Cell (Node d) X))
+      (ρ : Measure (Cell (Face d) X)) ∨
+      MeasurePreserving (fun x => x ∘ cell s) (δ : Measure (Cell (Node d) X))
+      (ν : Measure (Cell (Face d) X))) : Hierarchy α δ := by
+  refine ⟨H.reference_fresh,?_,?_⟩
+  · intro j i hij
+    obtain ⟨f,hf,hr,hw⟩ := h.restrict _ _ (support_mono hij)
+    have hi : cell (address j) (support i) = i := cell_of_le (i := support j) (by rwa [cell_address])
+    refine ⟨f,hf,?_,?_⟩
+    · simpa only [Function.comp_apply,hi,cell_address] using
+        (H.reference (address j)).quasiMeasurePreserving.ae hr
+    · rcases hd (address j) with ha|ha
+      · simpa only [Function.comp_apply,hi,cell_address] using ha.quasiMeasurePreserving.ae hr
+      · simpa only [Function.comp_apply,hi,cell_address] using ha.quasiMeasurePreserving.ae hw
+  · intro j
+    have he (μ : Measure (Cell (Node d) X)) (ξ : Measure (Cell (Face d) X))
+        (hp : MeasurePreserving (fun x => x ∘ cell (address j)) μ ξ) :
+        μ.map (fun x => x j) = ξ.map (fun y => y (support j)) := by
+      rw [← hp.map_eq,Measure.map_map (measurable_pi_apply _) hp.measurable]
+      simp [Function.comp_def]
+    rw [he _ _ (H.reference (address j))]
+    rcases hd (address j) with ha|ha
+    · exact (he _ _ ha).symm
+    · exact (h.agree _).trans (he _ _ ha).symm
+
+end Szemeredi.Moments.Grid
+end
+end
+
+/-! ## MomentsReplica -/
+
+section
+noncomputable section
+open MeasureTheory Filter Szemeredi.Backward
+open scoped Topology RealInnerProductSpace
+open Set MeasurableSpace TopologicalSpace
+namespace Szemeredi.Moments.Grid
+open Szemeredi.Graph (Cell Face FaceAction coordinate field Hierarchy Motion field_le)
+open Szemeredi.Seeds (RelativeTo localField le_localField observed observed_pi)
+open Szemeredi.Seeds.Grid (Node support cell address origin support_cell cell_address cell_of_le)
+
+variable {d : ℕ} {X S : Type} [mx : MeasurableSpace X] [Semigroup S]
+  {ρ ν : ProbabilityMeasure (Cell (Face d) X)} {α β : ProbabilityMeasure (Cell (Node d) X)}
+  {D : FaceAction S (Face d) X} {q : Ultrafilter S}
+  {I : Type} [Fintype I]
+
+attribute [local instance] Ultrafilter.mul
+
+
+/-! ## Simultaneous motion of the replicated proper faces -/
+
+def view (s : Fin d → ℕ) (x : Cell (Node d) X) : Cell (Face d) X := x ∘ cell s
+
+theorem view_meas (s : Fin d → ℕ) : Measurable (view (X := X) s) :=
+  Measurable.of_eval fun i => measurable_pi_apply (cell s i)
+
+def inside (s : Fin d → ℕ) : Set (Node d) := range (cell s)
+
+theorem inside_lower (s : Fin d → ℕ) : IsLowerSet (inside s) := by
+  rintro _ i hi ⟨j,rfl⟩
+  exact ⟨support i,cell_of_le hi⟩
+
+theorem field_range {J P : Type} (X : Type) [MeasurableSpace X] (p : P → J) :
+    field X (range p) = observed (fun x : Cell J X => x ∘ p) := by
+  rw [observed_pi]
+  apply le_antisymm
+  · refine iSup_le fun i => iSup_le fun hi => ?_
+    obtain ⟨j, rfl⟩ := hi
+    exact le_iSup (fun j => coordinate X (p j)) j
+  · exact iSup_le fun j => le_localField (coordinate X) (show p j ∈ range p from mem_range_self j)
+
+theorem field_view (X : Type) [MeasurableSpace X] (s : Fin d → ℕ) :
+    field X (inside s) = observed (view (X := X) s) := field_range X (cell s)
+
+theorem field_fullcut {J : Type} (X : Type) [MeasurableSpace X] (A : Finset J) :
+    field X (A : Set J) = observed (cut (X := X) A) := by
+  have he := field_range X (fun i : A => i.val)
+  have e : range (fun i : A => i.val) = (A : Set J) := by
+    ext i
+    exact ⟨by rintro ⟨k,rfl⟩; exact k.prop, fun hi => ⟨⟨i,hi⟩,rfl⟩⟩
+  rw [e] at he
+  exact he
+
+theorem inside_fresh (H : GridLaw ρ ν α β) {j : Node d} (hj : j ∉ inside 0) :
+    FreeOn β j := by
+  apply H.witness_fresh
+  intro he
+  have e : address j = 0 := by
+    ext i
+    unfold address
+    cases h : j.val i with
+    | none => rfl
+    | some n => exact he i n h
+  exact hj ⟨support j,by rw [← e,cell_address]⟩
+
+def replicate (D : FaceAction S (Face d) X) : FaceAction S (Node d) X where
+  act s i := D.act s (support i)
+  marg i := D.marg (support i)
+  comp s t i x := D.comp s t (support i) x
+  mp s i := D.mp s (support i)
+
+theorem replicate_act (D : FaceAction S (Face d) X) (s : Fin d → ℕ) (t : S) (i : Face d) :
+    (replicate D).act t (cell s i) = D.act t i := by
+  simp only [replicate,support_cell]
+
+theorem GridLaw.replicate_consistent (H : GridLaw ρ ν α β)
+    (hr : D.consistent ρ) (hw : D.consistent ν) :
+    (replicate D).consistent α ∧ (replicate D).consistent β := by
+  have h {γ : ProbabilityMeasure (Cell (Node d) X)} {δ : ProbabilityMeasure (Cell (Face d) X)}
+      (hD : D.consistent δ) (j : Node d)
+      (hm : MeasurePreserving (view (address j)) (γ : Measure (Cell (Node d) X))
+        (δ : Measure (Cell (Face d) X))) :
+      MeasurePreserving (fun x => x j) (γ : Measure (Cell (Node d) X))
+        ((replicate D).marg j : Measure X) := by
+    simpa only [Function.comp_def, view, cell_address, replicate] using (hD (support j)).comp hm
+  refine ⟨fun j => h hr j (H.reference (address j)),fun j => ?_⟩
+  by_cases hs : address j = 0
+  · apply h hw j
+    rw [hs]
+    exact H.witness
+  exact h hr j (H.off _ hs)
+
+omit [Fintype I] in
+theorem same_views {γ : ProbabilityMeasure (Cell (Node d) X)} (H : GridLaw ρ ν α β)
+    (s : I → Fin d → ℕ)
+    (hp : ∀ t, MeasurePreserving (view t) (γ : Measure (Cell (Node d) X))
+      (ρ : Measure (Cell (Face d) X))) : SameOn α γ (fun i => inside (s i)) := by
+  intro i A ha
+  rw [field_view] at ha
+  obtain ⟨B,hB,rfl⟩ := ha
+  exact ((hp (s i)).measure_preimage hB.nullMeasurableSet).trans
+    ((H.reference (s i)).measure_preimage hB.nullMeasurableSet).symm
+
+variable [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X]
+  [SecondCountableTopology X] [BorelSpace X]
+
+omit [Fintype I] in
+theorem GridLaw.assumptions (H : GridLaw ρ ν α β) (h : Hierarchy ρ ν)
+    (hr : D.consistent ρ) (hw : D.consistent ν) (ht : D.motion.Sends ρ ρ q)
+    (hs : D.motion.Sends ν ρ q) (hi : q * q = q) (s : I → Fin d → ℕ) :
+    Assumptions (replicate D) q α β (fun i => inside (s i)) := by
+  obtain ⟨hα,hβ⟩ := H.replicate_consistent hr hw
+  have hp (t : Fin d → ℕ) := project_outputs q (H.reference t) (replicate_act D t) hr ht
+  have hw' (t : Fin d → ℕ) :
+      MeasurePreserving (view t) (outputs (replicate D) q β : Measure (Cell (Node d) X))
+        (ρ : Measure (Cell (Face d) X)) := by
+    by_cases he : t = 0
+    · subst t
+      exact project_outputs q H.witness (replicate_act D 0) hw hs
+    exact project_outputs q (H.off _ he) (replicate_act D t) hr ht
+  refine ⟨hi, fun i => inside_lower _, hα, hβ, H.hierarchy h β ?_,
+    H.hierarchy h _ (fun t => Or.inl (hp t)), H.hierarchy h _ (fun t => Or.inl (hw' t)),
+    same_views H s hp,same_views H s hw'⟩
+  intro t
+  by_cases he : t = 0
+  · subst t
+    exact Or.inr H.witness
+  exact Or.inl (H.off _ he)
+
+end Szemeredi.Moments.Grid
+end
+end
+
+/-! ## MomentsCommon -/
+
+section
+noncomputable section
+open MeasureTheory Filter Szemeredi.Backward
+open scoped Topology RealInnerProductSpace
+open Set MeasurableSpace TopologicalSpace
+namespace Szemeredi.Moments.Grid
+open Szemeredi.Graph (Cell Face FaceAction coordinate field Hierarchy Motion field_le)
+open Szemeredi.Seeds (RelativeTo localField le_localField observed observed_pi)
+open Szemeredi.Seeds.Grid (Node support cell address origin support_cell cell_address cell_of_le)
+
+variable {d : ℕ} {X S : Type} [mx : MeasurableSpace X] [Semigroup S]
+  {ρ ν : ProbabilityMeasure (Cell (Face d) X)} {α β : ProbabilityMeasure (Cell (Node d) X)}
+  {D : FaceAction S (Face d) X} {q : Ultrafilter S}
+  {I : Type} [Fintype I]
+
+attribute [local instance] Ultrafilter.mul
+
+
+/-! ## The conditional moment theorem on a replicated array -/
+
+theorem window_exists (s : I → Fin d → ℕ) :
+    ∃ A : Finset (Node d), IsLowerSet (A : Set (Node d)) ∧
+      inside 0 ⊆ (A : Set (Node d)) ∧ ∀ i, inside (s i) ⊆ (A : Set (Node d)) := by
+  classical
+  have h : (inside 0 ∪ ⋃ i, inside (s i)).Finite :=
+    (finite_range (cell 0)).union (finite_iUnion fun i => finite_range (cell (s i)))
+  refine ⟨h.toFinset,?_⟩
+  rw [h.coe_toFinset]
+  refine ⟨?_,subset_union_left,fun i => (subset_iUnion (fun i => inside (s i)) i).trans
+    subset_union_right⟩
+  rintro a b hb (ha|ha)
+  · exact Or.inl (inside_lower _ hb ha)
+  obtain ⟨i,hi⟩ := mem_iUnion.mp ha
+  exact Or.inr (mem_iUnion.mpr ⟨i,inside_lower _ hb hi⟩)
+
+variable [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X]
+  [SecondCountableTopology X] [BorelSpace X]
+variable (hr : D.consistent ρ) (ht : D.motion.Sends ρ ρ q)
+
+theorem stationary_views {γ : ProbabilityMeasure (Cell (Node d) X)} (s : I → Fin d → ℕ)
+    (hm : ∀ i, MeasurePreserving (view (s i)) (γ : Measure (Cell (Node d) X))
+      (ρ : Measure (Cell (Face d) X)))
+    {g : I → Cell (Face d) X → ℝ}
+    (hg : ∀ i, Measurable[((D.proper hr).join ht).factor] (g i)) :
+    Stationary (replicate D) q γ (fun x => ∏ i, g i (view (s i) x)) := by
+  have hv (i : I) : ∀ᵐ z ∂measureGraph (replicate D) q γ,
+      g i (view (s i) z.1) = g i (view (s i) z.2) := by
+    have mp := project_whole (p := cell (s i)) (D := replicate D) (E := D)
+      q (hm i) (replicate_act D (s i))
+    have hcut : ∀ r : ℚ, ∀ᵐ z ∂measureGraph (replicate D) q γ,
+        g i (view (s i) z.1) < (r : ℝ) ↔ g i (view (s i) z.2) < (r : ℝ) := by
+      intro r
+      have h := (show ((D.proper hr).join ht).agreed (g i ⁻¹' Iio (r : ℝ)) from
+        hg i measurableSet_Iio).2
+      exact mp.quasiMeasurePreserving.ae h
+    filter_upwards [ae_all_iff.mpr hcut] with t h
+    by_contra he
+    rcases lt_or_gt_of_ne he with hl | hu
+    · obtain ⟨r, h₁, h₂⟩ := exists_rat_btwn hl
+      exact h₂.not_gt ((h r).mp h₁)
+    · obtain ⟨r, h₁, h₂⟩ := exists_rat_btwn hu
+      exact h₂.not_gt ((h r).mpr h₁)
+  filter_upwards [ae_all_iff.mpr hv] with t h
+  exact Finset.prod_congr rfl fun i _ => h i
+
+variable [StandardBorelSpace X] [Nonempty X]
+
+set_option maxHeartbeats 1500000 in
+/-- Conditional moments on the entire origin tuple, computed under the
+reference and under the witness input, are a common measurable function.
+That function is stationary on both graphs, even at the witness origin. -/
+theorem GridLaw.common (H : GridLaw ρ ν α β) (h : Hierarchy ρ ν)
+    (hw : D.consistent ν) (hs : D.motion.Sends ν ρ q) (hi : q * q = q)
+    (s : I → Fin d → ℕ) (hne : ∀ i, s i ≠ 0)
+    {g : I → Cell (Face d) X → ℝ}
+    (hg : ∀ i, Measurable[((D.proper hr).join ht).factor] (g i))
+    (hb : ∀ i x, ‖g i x‖ ≤ 1) {P : Cell (Node d) X → ℝ}
+    (he : P = fun x => ∏ i, g i (view (s i) x)) :
+    ∃ f : Cell (Face d) X → ℝ, Measurable f ∧ MemLp f 2 (ρ : Measure (Cell (Face d) X)) ∧
+      Stationary (replicate D) q α (f ∘ view 0) ∧ Stationary (replicate D) q β (f ∘ view 0) ∧
+      (α : Measure (Cell (Node d) X))[P | observed (view 0)] =ᵐ[(α : Measure _)] f ∘ view 0 ∧
+      (β : Measure (Cell (Node d) X))[P | observed (view 0)] =ᵐ[(β : Measure _)] f ∘ view 0 := by
+  classical
+  obtain ⟨A,ha,hb',hk⟩ := window_exists s
+  let B := (finite_range (cell (0 : Fin d → ℕ))).toFinset
+  have heB : (B : Set (Node d)) = inside 0 := Finite.coe_toFinset _
+  have hB : IsLowerSet (B : Set (Node d)) := heB.symm ▸ inside_lower 0
+  have hsub : B ⊆ A := by
+    change (B : Set (Node d)) ⊆ _
+    rwa [heB]
+  have hfr : ∀ j ∈ A, j ∉ B → FreeOn β j := by
+    intro j _ hj
+    exact inside_fresh H (by rwa [← heB])
+  let u (i : I) := g i ∘ view (s i)
+  have hm : ∀ i, Measurable[field X (inside (s i))] (u i) := by
+    intro i
+    rw [field_view]
+    exact ((hg i).mono ((D.proper hr).join ht).factor_le le_rfl).comp
+      (measurable_iff_comap_le.mpr le_rfl)
+  have sr : Stationary (replicate D) q α P := by
+    rw [he]
+    exact stationary_views hr ht s (fun i => H.reference (s i)) hg
+  have sw : Stationary (replicate D) q β P := by
+    rw [he]
+    exact stationary_views hr ht s (fun i => H.off _ (hne i)) hg
+  obtain ⟨F,hF,bF,sF,wF,cF,dF⟩ := finite_moments (H.assumptions h hr hw ht hs hi s)
+    ha hB hsub hfr hm (fun i x => hb i _) hk he sr sw
+  unfold Conditional at cF dF
+  rw [heB,field_view] at hF cF dF
+  obtain ⟨f,hf,ef⟩ := hF.stronglyMeasurable.exists_eq_measurable_comp
+  subst F
+  refine ⟨f,hf.measurable,?_,sF,wF,cF,dF⟩
+  have hp : MeasurePreserving (view 0) (α : Measure (Cell (Node d) X))
+      (ρ : Measure (Cell (Face d) X)) := H.reference 0
+  rw [← hp.map_eq, memLp_map_measure_iff hf.aestronglyMeasurable hp.measurable.aemeasurable]
+  exact MemLp.of_bound (hf.measurable.comp hp.measurable).aestronglyMeasurable 1 (Eventually.of_forall bF)
+
+end Szemeredi.Moments.Grid
+end
+end
+
+/-! ## ArrayCylinder -/
+
+/-! # Finite rectangular cylinders generate the countable array law -/
+
+section
+noncomputable section
+
+open MeasureTheory Set MeasurableSpace
+
+namespace Szemeredi.Graph
+
+def cylinders (J Y : Type) [MeasurableSpace Y] : Set (Set (J → Y)) :=
+  {S | ∃ (I : Finset J) (A : I → Set Y), (∀ i, MeasurableSet (A i)) ∧
+    S = {x | ∀ i : I, x i.val ∈ A i}}
+
+theorem cylinders_gen {J Y : Type} [MeasurableSpace Y] : Generator (cylinders J Y) := by
+  classical
+  refine ⟨le_antisymm ?_ ?_,?_,?_⟩
+  · rw [MeasurableSpace.pi_eq_generateFrom_projections]
+    apply generateFrom_le
+    rintro _ ⟨i,A,ha,rfl⟩
+    refine measurableSet_generateFrom ⟨{i},fun _ => A,fun _ => ha,?_⟩
+    ext x
+    simp
+  · apply generateFrom_le
+    rintro _ ⟨I,A,ha,rfl⟩
+    rw [ofPred_forall]
+    exact MeasurableSet.iInter fun i => (ha i).preimage (measurable_pi_apply _)
+  · rintro _ ⟨I,A,ha,rfl⟩ _ ⟨L,B,hb,rfl⟩ _
+    let U := I ∪ L
+    let a := fun i : U => if h : i.val ∈ I then A ⟨i.val,h⟩ else univ
+    let b := fun i : U => if h : i.val ∈ L then B ⟨i.val,h⟩ else univ
+    have ma : ∀ i, MeasurableSet (a i) := fun i => by unfold a; split <;> simp [ha]
+    have mb : ∀ i, MeasurableSet (b i) := fun i => by unfold b; split <;> simp [hb]
+    refine ⟨U,fun i => a i ∩ b i,fun i => (ma i).inter (mb i),?_⟩
+    ext x
+    constructor
+    · rintro ⟨h₁,h₂⟩ i
+      constructor
+      · unfold a; split
+        · exact h₁ _
+        · trivial
+      · unfold b; split
+        · exact h₂ _
+        · trivial
+    · intro h
+      constructor
+      · intro i
+        have t := (h ⟨i.val,Finset.mem_union.mpr (Or.inl i.prop)⟩).1
+        simpa [a,i.prop] using t
+      · intro i
+        have t := (h ⟨i.val,Finset.mem_union.mpr (Or.inr i.prop)⟩).2
+        simpa [b,i.prop] using t
+  · exact ⟨∅,fun _ => univ,fun _ => .univ,by ext; simp⟩
+
+end Szemeredi.Graph
+end
+end
+
+/-! ## ArrayNoise -/
+
+/-! # Countable independent uniforms, projections and permutations -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace ProbabilityTheory
+
+namespace Szemeredi.Seeds.Grid
+
+open Graph.Hierarchy
+
+abbrev noise (J : Type) : Measure (Aux J) :=
+  Measure.infinitePi fun _ => volume
+
+variable {J I : Type}
+
+theorem independent_noise (J : Type) : iIndepFun (fun j (u : Aux J) => u j) (noise J) := by
+  apply (iIndepFun_iff_map_fun_eq_infinitePi_map (fun j => measurable_pi_apply j)).mpr
+  rw [Measure.map_id']
+  exact congrArg Measure.infinitePi (funext fun i =>
+    ((measurePreserving_eval_infinitePi (fun _ : J => (volume : Measure unitInterval)) i).map_eq).symm)
+
+theorem independent_fields (J : Type) :
+    iIndep (Independent.factor (fun _ : J => unitInterval)) (noise J) :=
+  (independent_noise J).iIndep
+
+theorem noise_on {e : I → J} (he : Function.Injective e) :
+    MeasurePreserving (fun u : Aux J => u ∘ e) (noise J) (noise I) := by
+  refine ⟨Measurable.of_eval fun _ => measurable_pi_apply _,?_⟩
+  have h := (independent_noise J).precomp he
+  exact (h.map_fun_eq_infinitePi_map (fun i => measurable_pi_apply (e i))).trans
+    (congrArg Measure.infinitePi (funext fun i =>
+      (measurePreserving_eval_infinitePi (fun _ : J => (volume : Measure unitInterval)) (e i)).map_eq))
+
+theorem noise_finite [Fintype I] {e : I → J} (he : Function.Injective e) :
+    MeasurePreserving (fun u : Aux J => u ∘ e) (noise J) (uniform I) := by
+  refine ⟨Measurable.of_eval fun _ => measurable_pi_apply _,?_⟩
+  have h := (independent_noise J).precomp he
+  exact (h.map_fun_eq_pi_map (fun i => (measurable_pi_apply (e i)).aemeasurable)).trans
+    (congrArg Measure.pi (funext fun i =>
+      (measurePreserving_eval_infinitePi (fun _ : J => (volume : Measure unitInterval)) (e i)).map_eq))
+
+variable {d : ℕ}
+
+theorem cell_inj (s : Fin d → ℕ) : Function.Injective (cell s) :=
+  fun _ _ h => by simpa using congrArg support h
+
+theorem rename_cell (σ : Fin d → Equiv.Perm ℕ) (s : Fin d → ℕ) (i : Graph.Face d) :
+    rename σ (cell s i) = cell (fun j => σ j (s j)) i := by
+  refine Subtype.ext (funext fun j => ?_)
+  by_cases h : j ∈ i.val <;> simp [rename,h]
+
+theorem rename_inj (σ : Fin d → Equiv.Perm ℕ) : Function.Injective (rename σ) := by
+  intro u v h
+  refine Subtype.ext (funext fun i => ?_)
+  have he : (u.val i).map (σ i) = (v.val i).map (σ i) := congrFun (congrArg Subtype.val h) i
+  cases hu : u.val i <;> cases hv : v.val i <;> simp [hu,hv] at he ⊢
+  exact he
+
+theorem origin_iff (s : Fin d → ℕ) (i : Graph.Face d) :
+    origin (cell s i) ↔ ∀ j ∈ i.val, s j = 0 := by
+  constructor
+  · intro h j hj
+    exact h j (s j) (by simp [hj])
+  intro h j n hn
+  by_cases hj : j ∈ i.val
+  · simp [hj,h j hj] at hn
+    exact hn.symm
+  simp [hj] at hn
+
+theorem origin_zero (i : Graph.Face d) : origin (cell 0 i) :=
+  (origin_iff _ _).mpr fun _ _ => rfl
+
+theorem origin_eq (u : Node d) (h : origin u) : cell 0 (support u) = u := by
+  have ho : origin (cell (address u) (support u)) := by rwa [cell_address]
+  exact (cell_eq _ _ _ (fun i hi => ((origin_iff _ _).mp ho i hi).symm)).trans (cell_address u)
+
+end Szemeredi.Seeds.Grid
+end
+end
+
+/-! ## ArrayDetermined -/
+
+/-! # Recovery of stationary labels from the punctured countable grid -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace
+
+namespace Szemeredi.Moments.Grid
+
+open Szemeredi.Graph (Cell Face)
+open Szemeredi.Seeds (Site localField)
+open Szemeredi.Seeds.Grid
+
+variable {d : ℕ} {X Z : Type} [MeasurableSpace X] [MeasurableSpace Z]
+  {ρ ν : ProbabilityMeasure (Cell (Face (d+1)) X)}
+  {α β : ProbabilityMeasure (Cell (Node (d+1)) X)}
+
+def transposition (s : Site d) (i : Fin (d+1)) : Equiv.Perm ℕ := Equiv.swap 0 (s i)
+
+def permuted (s : Site d) (x : Cell (Node (d+1)) X) : Cell (Node (d+1)) X :=
+  x ∘ rename (transposition s)
+
+omit [MeasurableSpace X] in
+theorem permuted_cell (s : Site d) (x : Cell (Node (d+1)) X) :
+    permuted s x ∘ cell 0 = x ∘ cell s := by
+  funext i
+  change x (rename (transposition s) (cell 0 i)) = x (cell s i)
+  simp [rename_cell,transposition]
+
+abbrev ignoring (i : Fin (d+1)) := {j : Face (d+1) // i ∉ j.val}
+
+def partialRead (i : Fin (d+1)) (x : Cell (Node (d+1)) X) (j : ignoring i) := x (cell 0 j.val)
+
+abbrev partialInfo (X : Type) [MeasurableSpace X] (i : Fin (d+1)) :=
+  MeasurableSpace.comap (partialRead (X := X) i) inferInstance
+
+theorem omits : Seeds.OmitsDirection (partialInfo X) (permuted (d := d)) := by
+  intro i s t h A ha x
+  obtain ⟨D,_,rfl⟩ := measurableSet_comap.mp ha
+  have he : partialRead i (permuted s x) = partialRead i (permuted t x) := by
+    funext j
+    change (permuted s x ∘ cell 0) j.val = (permuted t x ∘ cell 0) j.val
+    simp only [permuted_cell]
+    refine congrArg x (cell_eq s t j.val fun r hr => ?_)
+    have hi : r ≠ i := fun hh => j.prop (hh ▸ hr)
+    obtain ⟨a,rfl⟩ := Fin.exists_succAbove_eq hi
+    exact congrFun h a
+  exact iff_of_eq (congrArg (· ∈ D) he)
+
+theorem partial_origin :
+    Measurable[localField (partialInfo X) (univ : Set (Fin (d+1)))]
+      (fun x : Cell (Node (d+1)) X => x ∘ cell 0) := by
+  let _ := localField (partialInfo X) (univ : Set (Fin (d+1)))
+  apply Measurable.of_eval
+  intro j
+  obtain ⟨i,_,hi⟩ := Finset.not_subset.mp
+    (show ¬ Finset.univ ⊆ j.val from fun h => j.prop (le_antisymm (Finset.subset_univ _) h))
+  have hm : Measurable (partialRead (X := X) i) :=
+    measurable_iff_comap_le.mpr (Seeds.le_localField (partialInfo X) (mem_univ i))
+  exact (measurable_pi_apply (⟨j,hi⟩ : ignoring i)).comp hm
+
+theorem pi_cg {I : Type} [Fintype I] [CountablyGenerated X] : CountablyGenerated (I → X) := by
+  classical
+  let m := fun i : I => MeasurableSpace.comap (fun x : I → X => x i) inferInstance
+  have h : ∀ s : Finset I, @CountablyGenerated (I → X) (⨆ i ∈ s, m i) := by
+    intro s
+    induction s using Finset.induction_on with
+    | empty =>
+      rw [show (⨆ i ∈ (∅ : Finset I),m i) = ⊥ by simp]
+      exact @CountablyGenerated.mk _ ⊥ ⟨∅,countable_empty,generateFrom_empty.symm⟩
+    | insert i s _ ih =>
+      rw [Finset.iSup_insert]
+      exact CountablyGenerated.sup (CountablyGenerated.comap _) ih
+  have ht := h Finset.univ
+  rw [show (⨆ i ∈ (Finset.univ : Finset I),m i) = ⨆ i,m i by simp] at ht
+  exact ht
+
+theorem GridLaw.determined [CountablyGenerated X] [StandardBorelSpace Z]
+    (H : GridLaw ρ ν α β) (D : Cell (Face (d+1)) X → Z) (hD : Measurable D) :
+    Trace.Determined (α : Measure (Cell (Node (d+1)) X))
+      (fun x (s : {s : Fin (d+1) → ℕ // s ≠ 0}) => D (x ∘ cell s.val))
+      (fun x => D (x ∘ cell 0)) := by
+  let a := fun x : Cell (Node (d+1)) X => fun s : {s : Site d // s ≠ 0} => D (x ∘ cell s.val)
+  have ht : ∀ s : Site d, MeasurePreserving (permuted s)
+      (α : Measure (Cell (Node (d+1)) X)) (α : Measure _) :=
+    fun s => H.exchange (transposition s)
+  have : ∀ i : Fin (d+1), CountablyGenerated (ignoring i → X) := fun i => pi_cg
+  refine Trace.determined_of_proper_faces (partialInfo X)
+    (fun i => CountablyGenerated.comap (partialRead i)) permuted
+    (fun i => (Measurable.of_eval fun _ => measurable_pi_apply _).comap_le)
+    omits ht _ (hD.comp partial_origin) ?_ ?_ ?_
+  · exact Eventually.of_forall fun x => congrArg D (permuted_cell 0 x)
+  · intro r s
+    refine ⟨Equiv.piCongrRight (transposition s),permuted s,?_,ht s,?_⟩
+    · funext i
+      exact Equiv.swap_apply_right _ _
+    intro t x
+    simp only [permuted_cell]
+    refine congrArg (Trace.bit r) (congrArg D (funext fun i => ?_))
+    exact congrArg x (rename_cell (transposition s) t i)
+  · intro s hs
+    have hm : Measurable[MeasurableSpace.comap a inferInstance] a :=
+      measurable_iff_comap_le.mpr le_rfl
+    have he : (fun x => D (x ∘ cell 0)) ∘ permuted s = fun x => a x ⟨s,hs⟩ :=
+      funext fun x => congrArg D (permuted_cell s x)
+    rw [he]
+    exact (measurable_pi_apply _).comp hm
+
+end Szemeredi.Moments.Grid
+end
+end
+
+/-! ## MomentsReplicaAux -/
+
+section
+noncomputable section
+open MeasureTheory Filter Szemeredi.Backward
+open scoped Topology RealInnerProductSpace
+open Set MeasurableSpace TopologicalSpace
+namespace Szemeredi.Moments.Grid
+open Szemeredi.Graph (Cell Face FaceAction coordinate field Hierarchy Motion field_le)
+open Szemeredi.Seeds (RelativeTo localField le_localField observed observed_pi)
+open Szemeredi.Seeds.Grid (Node support cell address origin support_cell cell_address cell_of_le)
+
+variable {d : ℕ} {X S : Type} [mx : MeasurableSpace X] [Semigroup S]
+  {ρ ν : ProbabilityMeasure (Cell (Face d) X)} {α β : ProbabilityMeasure (Cell (Node d) X)}
+  {D : FaceAction S (Face d) X} {q : Ultrafilter S}
+  {Z : Type} [mz : MeasurableSpace Z] {L : Cell (Face d) X → Z}
+open Szemeredi.Graph (cylinders cylinders_gen)
+
+attribute [local instance] Ultrafilter.mul
+
+
+/-! ## Auxiliary information for a finite event on the infinite grid -/
+
+abbrev Off (d : ℕ) := {s : Fin d → ℕ // s ≠ 0}
+
+def punctured (L : Cell (Face d) X → Z) (x : Cell (Node d) X) (s : Off d) :=
+  L (view s.val x)
+
+theorem punctured_meas (hl : Measurable L) : Measurable (punctured L) :=
+  Measurable.of_eval fun s => hl.comp (view_meas s.val)
+
+theorem finite_event (hl : Measurable L) {T : Set (Off d → Z)} (he : T ∈ cylinders (Off d) Z) :
+    ∃ A : Finset (Node d), inside 0 ⊆ (A : Set (Node d)) ∧
+      MeasurableSet[field X (A : Set (Node d))] ((punctured L) ⁻¹' T) := by
+  obtain ⟨I,E,hE,rfl⟩ := he
+  obtain ⟨A,_,ho,hi⟩ := window_exists (fun i : I => i.val.val)
+  refine ⟨A,ho,?_⟩
+  change MeasurableSet[field X (A : Set (Node d))] {x | ∀ i : I, L (view i.val.val x) ∈ E i}
+  let _ : MeasurableSpace (Cell (Node d) X) := field X (A : Set (Node d))
+  rw [ofPred_forall]
+  refine MeasurableSet.iInter fun i => ?_
+  change MeasurableSet[_] ((L ∘ view i.val.val) ⁻¹' E i)
+  refine (hE i).preimage (hl.comp (measurable_iff_comap_le.mpr ?_))
+  rw [← show field X (inside i.val.val) = MeasurableSpace.comap (view i.val.val)
+    (inferInstance : MeasurableSpace (Cell (Face d) X)) from field_view X i.val.val]
+  exact field_mono (hi i)
+
+variable [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X]
+  [SecondCountableTopology X] [BorelSpace X]
+variable (H : GridLaw ρ ν α β) (hr : D.consistent ρ) (hw : D.consistent ν)
+  (ht : D.motion.Sends ρ ρ q) (hs : D.motion.Sends ν ρ q)
+
+include H in
+theorem GridLaw.joint (D : FaceAction S (Face d) X) (q : Ultrafilter S) :
+    MeasurePreserving (fun z => (view 0 z.1,view 0 z.2)) (measureGraph (replicate D) q β)
+      (Szemeredi.Graph.limit q (D.motion.graph ν) : Measure (Pair (Face d) X)) :=
+  project_whole q H.witness (replicate_act D 0)
+
+include H hw hs in
+theorem GridLaw.output :
+    MeasurePreserving (view 0 ∘ Prod.snd) (measureGraph (replicate D) q β)
+      (ρ : Measure (Cell (Face d) X)) :=
+  ((D.proper hw).output hs).comp (H.joint D q)
+
+include H hr hw hs in
+set_option maxHeartbeats 1000000 in
+theorem GridLaw.auxiliary (hl : Measurable L)
+    {T : Set (Off d → Z)} (he : T ∈ cylinders (Off d) Z) :
+    Trace.LocalAuxiliary ((view_meas 0).comp measurable_fst) (H.output hw hs)
+      ((punctured L ∘ Prod.fst) ⁻¹' T) := by
+  obtain ⟨A,ho,he'⟩ := finite_event hl he
+  let r := Prod.map (cut (X := X) A) (cut (X := X) A)
+  let p : Face d → A := fun i => ⟨cell 0 i, ho (mem_range_self i)⟩
+  have hm : MeasurePreserving (fun y => y ∘ p) (trimmed β A : Measure (Cell A X))
+      (ν : Measure (Cell (Face d) X)) := by
+    have hm : Measurable (fun y : Cell A X => y ∘ p) :=
+      Measurable.of_eval fun i => measurable_pi_apply (p i)
+    refine ⟨hm,?_⟩
+    rw [← (cut_mp β A).map_eq, Measure.map_map hm (cut_meas _)]
+    exact H.witness.map_eq
+  have hc (s : S) (i : Face d) :
+      (limitAction (replicate D) A).act s (p i) = D.act s i := replicate_act D 0 s i
+  have hz := cut_graph (D := replicate D) (q := q) (ρ := β) A
+  have hd := cut_consistent (H.replicate_consistent hr hw).2 A
+  refine ⟨⟨inputs r,inputs_le hz.measurable⟩, ?_, ?_,
+    Trace.auxiliary_grid hd hz p hm hc hw hs⟩
+  · exact (comap_le_comap_of_eq_comp (fun y => y ∘ p) hm.measurable rfl)
+  · rw [field_fullcut] at he'
+    exact (show Measurable[inputs r, observed (cut (X := X) A)] Prod.fst from
+      measurable_iff_comap_le.mpr (by rw [observed,MeasurableSpace.comap_comp]; exact le_rfl)) he'
+
+end Szemeredi.Moments.Grid
+end
+end
+
+/-! ## MomentsReplicaTrace -/
+
+section
+noncomputable section
+open MeasureTheory Filter Szemeredi.Backward
+open scoped Topology RealInnerProductSpace
+open Set MeasurableSpace TopologicalSpace
+namespace Szemeredi.Moments.Grid
+open Szemeredi.Graph (Cell Face FaceAction coordinate field Hierarchy Motion field_le)
+open Szemeredi.Seeds (RelativeTo localField le_localField observed observed_pi)
+open Szemeredi.Seeds.Grid (Node support cell address origin support_cell cell_address cell_of_le)
+
+variable {d : ℕ} {X S : Type} [mx : MeasurableSpace X] [Semigroup S]
+  {ρ ν : ProbabilityMeasure (Cell (Face d) X)} {α β : ProbabilityMeasure (Cell (Node d) X)}
+  {D : FaceAction S (Face d) X} {q : Ultrafilter S}
+  {Z : Type} [mz : MeasurableSpace Z] {L : Cell (Face d) X → Z}
+open Szemeredi.Graph (cylinders cylinders_gen)
+
+attribute [local instance] Ultrafilter.mul
+variable [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X]
+  [SecondCountableTopology X] [BorelSpace X]
+variable (H : GridLaw ρ ν α β) (hr : D.consistent ρ) (hw : D.consistent ν)
+  (ht : D.motion.Sends ρ ρ q) (hs : D.motion.Sends ν ρ q)
+variable [StandardBorelSpace X] [Nonempty X]
+
+
+/-! ## Origin and punctured-array kernels for actual hierarchical laws -/
+
+set_option maxHeartbeats 1600000 in
+theorem GridLaw.moment (h : Hierarchy ρ ν) (hi : q * q = q)
+    (hl : Measurable[((D.proper hr).join ht).factor] L)
+    (ha : Measurable (punctured L)) {T : Set (Off d → Z)} (he : T ∈ cylinders (Off d) Z) :
+    Trace.Moment ((view_meas 0).comp measurable_fst) (H.output hw hs) (H.reference 0)
+      ha (ha.comp measurable_fst) (cylinders_gen.meas he) := by
+  classical
+  let E := punctured L ⁻¹' T
+  let P := E.indicator (1 : Cell (Node d) X → ℝ)
+  have hT := (cylinders_gen.meas he).preimage ha
+  have hm : Measurable P := measurable_const.indicator hT
+  have hp : Integrable P (β : Measure (Cell (Node d) X)) :=
+    (integrable_const (1 : ℝ)).indicator hT
+  obtain ⟨I,A,hA,e⟩ := he
+  let s : I → Fin d → ℕ := fun i => i.val.val
+  let g (i : I) := (L ⁻¹' A i).indicator (1 : Cell (Face d) X → ℝ)
+  have hg (i : I) : Measurable[((D.proper hr).join ht).factor] (g i) := by
+    let _ : MeasurableSpace (Cell (Face d) X) := ((D.proper hr).join ht).factor
+    exact measurable_const.indicator (hl (hA i))
+  have hb (i : I) (x : Cell (Face d) X) : ‖g i x‖ ≤ 1 := by
+    by_cases he : x ∈ L ⁻¹' A i <;> simp [g,he]
+  have he : P = fun x => ∏ i, g i (view (s i) x) := by
+    funext x
+    have hx : x ∈ E ↔ ∀ i : I, view (s i) x ∈ L ⁻¹' A i := by
+      unfold E
+      rw [e]
+      rfl
+    by_cases hu : x ∈ E
+    · rw [show P x = 1 from indicator_of_mem hu _]
+      exact (Finset.prod_eq_one (fun i _ => indicator_of_mem (hx.mp hu i) _)).symm
+    · rw [show P x = 0 from indicator_of_notMem hu _]
+      obtain ⟨i,hi'⟩ := not_forall.mp (hx.not.mp hu)
+      exact (Finset.prod_eq_zero (Finset.mem_univ i) (indicator_of_notMem hi' _)).symm
+  obtain ⟨f,_,hf,_,sw,ca,cb⟩ := H.common hr ht h hw hs hi s (fun i => i.val.prop) hg hb he
+  refine Trace.moment_of_functions _ _ _ _ _ _ hf ca ?_ sw
+  have hμ := inputs_mp (D := replicate D) (q := q) (ρ := β)
+  have hz := Szemeredi.Graph.pull_ce hμ (view_meas (X := X) (0 : Fin d → ℕ)).comap_le hp hm
+  rw [MeasurableSpace.comap_comp] at hz
+  refine EventuallyEq.trans ?_ (hz.trans (hμ.quasiMeasurePreserving.ae_eq_comp cb))
+  refine condExp_congr_ae (Eventually.of_forall fun z => ?_)
+  by_cases h' : z.1 ∈ E
+  · exact (indicator_of_mem (show z ∈ (punctured L ∘ Prod.fst) ⁻¹' T from h') _).trans
+      (indicator_of_mem h' (1 : Cell (Node d) X → ℝ)).symm
+  exact (indicator_of_notMem (show z ∉ (punctured L ∘ Prod.fst) ⁻¹' T from h') _).trans
+    (indicator_of_notMem h' (1 : Cell (Node d) X → ℝ)).symm
+
+
+variable [StandardBorelSpace Z] [Nonempty Z]
+
+set_option maxHeartbeats 1600000 in
+/-- The stationary trace at the origin and both conditional entrance laws.
+The assumptions involve only the two initial laws, their replicated
+coupling, the idempotent limits, and a generator of the stationary factor. -/
+theorem GridLaw.trace
+    {ρ ν : ProbabilityMeasure (Cell (Face (d+1)) X)}
+    {α β : ProbabilityMeasure (Cell (Node (d+1)) X)}
+    {D : FaceAction S (Face (d+1)) X} {L : Cell (Face (d+1)) X → Z}
+    (H : GridLaw ρ ν α β) (h : Hierarchy ρ ν)
+    (hr : D.consistent ρ) (hw : D.consistent ν)
+    (ht : D.motion.Sends ρ ρ q) (hs : D.motion.Sends ν ρ q) (hi : q * q = q)
+    (hL : Measurable[((D.proper hr).join ht).factor] L)
+    (hl : Measurable[mz.comap L] ((D.proper hr).join ht).label) :
+    ∃ ℓ, Trace.Conclusion (measureGraph (replicate D) q β) (α : Measure (Cell (Node (d+1)) X))
+      ν ρ (view 0 ∘ Prod.fst) (view 0 ∘ Prod.snd) (view 0)
+      (punctured L ∘ Prod.fst) (punctured L) L ℓ := by
+  have hm := hL.mono ((D.proper hr).join ht).factor_le le_rfl
+  have ha := punctured_meas hm
+  exact Trace.graph_trace (D.proper hw) (D.proper hr) hs ht hi (H.joint D q)
+    (H.reference 0) ha (ha.comp measurable_fst) cylinders_gen
+    (fun _ he => H.auxiliary hr hw hs hm he)
+    (fun _ he => H.moment hr hw ht hs h hi hL ha he) hL hl (H.determined L hm)
+
+end Szemeredi.Moments.Grid
+end
+end
+
+/-! ## GraphRegion -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+/-! # Punctured labels and the marginals of the two-layer array -/
+
+namespace Replicas
+open MeasurableSpace Seeds.Grid Parts Suffix
+variable {d : ℕ} {Y Z X : Type} [my : MeasurableSpace Y] [mz : MeasurableSpace Z]
+    [mx : MeasurableSpace X] [CountablyGenerated Z] [CountablyGenerated (Cell (Face d) Y)]
+    {L : Cell (Face d) Y → Z} {B : Set ℕ}
+
+abbrev layers (L : Cell (Face d) Y → Z) (B : Set ℕ) :=
+  Split.combined (scope (id : Cell (Face d) Y → Cell (Face d) Y) B) (scope L B)
+
+theorem region_cg (i : Face (d+1)) : @CountablyGenerated _ (layers L B i) := by
+  by_cases hi : star i
+  · rw [show layers L B i = scope (id : Cell (Face d) Y → Cell (Face d) Y) B (tail i)
+        by simp [layers,Split.combined,hi]]
+    exact scope_cg
+  · rw [show layers L B i = scope L B (tail i) by simp [layers,Split.combined,hi]]
+    exact scope_cg
+
+theorem missing {i : Face (d+1)} (hi : i ≠ topFace d) : tail i ≠ Finset.univ := by
+  intro h
+  apply hi
+  apply maximal_top
+  rw [topFace,opposite_zero,Parts.le_iff]
+  simp [h]
+
+theorem old_region (hL : Measurable L) {i : Face (d+1)} (hi : i ≠ topFace d)
+    (h0 : 0 ∉ B) : ∃ r : Fin d, layers L B i ≤ field Y (avoiding r) := by
+  obtain ⟨r,_,hr⟩ := Finset.not_subset.mp (show ¬ Finset.univ ⊆ tail i from
+    fun h => missing hi (le_antisymm (Finset.subset_univ _) h))
+  refine ⟨r,le_trans ?_ (allowed hr h0)⟩
+  unfold layers Split.combined
+  split
+  · exact le_rfl
+  · exact subgrid hL _
+
+abbrev labels (L : Cell (Face d) Y → Z) := Moments.Grid.punctured L
+
+theorem puncture (h0 : 0 ∉ B) : lower (layers L B) (topFace d) ≤ Seeds.observed (labels L) := by
+  apply iSup_le
+  intro i
+  apply iSup_le
+  intro hi
+  have hi' : i < topFace d := hi
+  have h : ¬ star i := fun he => Finset.notMem_erase _ _ (hi'.le he)
+  simp only [layers,Split.combined,h,↓reduceIte]
+  apply scope_le
+  intro s hs
+  have hn : s ≠ 0 := by
+    intro e
+    subst s
+    exact missing hi'.ne (Finset.eq_univ_of_forall fun r =>
+      (hs r).elim (fun h => (h0 h).elim) And.left)
+  have ht : Measurable[Seeds.observed (labels L)] (labels L) :=
+    Measurable.of_comap_le le_rfl
+  exact (measurable_pi_apply (⟨s,hn⟩ : Moments.Grid.Off d)).comp ht
+
+theorem label_agree {μ ν : Measure (space d Y × X)} (hL : Measurable L)
+    (h0 : 0 ∉ B) (h : μ.map (Prod.map (labels L) id) = ν.map (Prod.map (labels L) id)) :
+    Agree μ ν ((lower (layers L B) (topFace d)).prod mx) := by
+  have hm : Measurable (Prod.map (labels L) (id : X → X)) :=
+    (Moments.Grid.punctured_meas hL).prodMap measurable_id
+  have he : (Seeds.observed (labels L)).prod mx =
+      (inferInstance : MeasurableSpace ((Moments.Grid.Off d → Z) × X)).comap
+        (Prod.map (labels L) id) := by
+    change _ = ((inferInstance : MeasurableSpace (Moments.Grid.Off d → Z)).prod mx).comap _
+    simp only [Seeds.observed,MeasurableSpace.prod,MeasurableSpace.comap_sup,MeasurableSpace.comap_comp]
+    rfl
+  apply Agree.mono _ (paired_mono mx (puncture h0))
+  rw [he]
+  intro A ha
+  obtain ⟨C,hC,rfl⟩ := measurableSet_comap.mp ha
+  rw [← Measure.map_apply hm hC,h,Measure.map_apply hm hC]
+
+end Replicas
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphPosterior -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+/-! # Coupling the old and new grids over the marked label law -/
+
+namespace Posterior
+open ProbabilityTheory Seeds
+
+variable {Ω A Y D : Type} [MeasurableSpace Ω] [MeasurableSpace A] [MeasurableSpace Y]
+    [MeasurableSpace D] {μ : Measure Ω} {ρ : Measure (A × Y)}
+    {a : Ω → A} {b : Ω → D} {c : A × Y → D}
+
+/-- The change of auxiliary grid preserves the entire law of the marks. -/
+structure Coupling (μ : Measure Ω) (ρ : Measure (A × Y)) (a : Ω → A) (b : Ω → D)
+    (c : A × Y → D) (π : Measure (Ω × Y)) : Prop where
+  first : MeasurePreserving Prod.fst π μ
+  second : MeasurePreserving (Prod.map a id) π ρ
+  labels : ∀ᵐ z ∂π, c (a z.1,z.2) = b z.1
+  invariant : ∀ {σ : Ω → Ω}, MeasurePreserving σ μ μ →
+    ∀ (s : A ≃ᵐ A) (t : D ≃ᵐ D) {u : Y → Y}, Measurable u →
+    (∀ z, a (σ z) = s (a z)) → (∀ z, b (σ z) = t (b z)) →
+    MeasurePreserving (Prod.map s u) ρ ρ →
+    (∀ᵐ z ∂ρ, c (s z.1,u z.2) = t (c z)) → MeasurePreserving (Prod.map σ u) π π
+
+variable [IsProbabilityMeasure μ] [IsProbabilityMeasure ρ]
+
+omit [IsProbabilityMeasure ρ] in
+theorem graph_symm (hc : Measurable c) (s : A ≃ᵐ A) (t : D ≃ᵐ D)
+    {u : Y → Y} (hu : Measurable u)
+    (hs : MeasurePreserving (Prod.map s u) ρ ρ)
+    (he : ∀ᵐ z ∂ρ, c (s z.1,u z.2) = t (c z)) :
+    let g := fun z : A × Y => ((z.1,c z),z.2)
+    MeasurePreserving (Prod.map (s.prodCongr t) u) (ρ.map g) (ρ.map g) := by
+  intro g
+  have hg : Measurable g := (measurable_fst.prodMk hc).prodMk measurable_snd
+  have ht := (s.prodCongr t).measurable.prodMap hu
+  refine ⟨ht,?_⟩
+  rw [Measure.map_map ht hg]
+  have h : Prod.map (s.prodCongr t) u ∘ g =ᵐ[ρ] g ∘ Prod.map s u :=
+    he.mono fun _ hz => Prod.ext (Prod.ext rfl hz.symm) rfl
+  rw [Measure.map_congr h,← Measure.map_map hg hs.measurable,hs.map_eq]
+
+theorem coupling [StandardBorelSpace Y] [Nonempty Y] [MeasurableEq D]
+    (ha : Measurable a) (hb : Measurable b) (hc : Measurable c)
+    (hl : μ.map (fun x => (a x,b x)) = ρ.map (fun y => (y.1,c y))) :
+    ∃ π : ProbabilityMeasure (Ω × Y), Coupling μ ρ a b c (π : Measure (Ω × Y)) := by
+  obtain ⟨f,hf,he,ht,hl'⟩ := sample_posterior μ ρ ha hb hc hl
+  let K := fun z : Ω × unitInterval => (z.1,f ((a z.1,b z.1),z.2))
+  have hk : Measurable K :=
+    measurable_fst.prodMk (hf.comp (((ha.prodMk hb).comp measurable_fst).prodMk measurable_snd))
+  let π := (μ.prod volume).map K
+  have hp : IsProbabilityMeasure π := (Measure.isProbabilityMeasure_map_iff hk.aemeasurable).mpr inferInstance
+  refine ⟨⟨π,hp⟩,⟨measurable_fst,?_⟩,⟨ha.prodMap measurable_id,?_⟩,?_,?_⟩
+  · change π.map Prod.fst = μ
+    unfold π
+    rw [Measure.map_map measurable_fst hk]
+    exact measurePreserving_fst.map_eq
+  · change π.map (Prod.map a id) = ρ
+    unfold π
+    rw [Measure.map_map (ha.prodMap measurable_id) hk]
+    exact ht.map_eq
+  · exact (ae_map_iff hk.aemeasurable (measurableSet_eq_fun
+      (hc.comp (ha.prodMap measurable_id)) (hb.comp measurable_fst))).mpr hl'
+  · intro σ hs s t u hu ha' hb' hρ heq
+    exact posterior_invariant (ha.prodMk hb) (measurable_fst.prodMk hc) measurable_snd hl
+      hs (s.prodCongr t) hu (fun w => Prod.ext (ha' w) (hb' w)) (graph_symm hc s t hu hρ heq)
+      hf he
+
+end Posterior
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphRejoin -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+/-! # The joint law with a mark routed through the trace -/
+
+namespace Rejoin
+open ProbabilityTheory Seeds
+open scoped ProbabilityTheory
+
+abbrev V := (volume : Measure unitInterval)
+
+variable {X Y Z W Ω Λ : Type} [MeasurableSpace X] [MeasurableSpace Y] [MeasurableSpace Z]
+    [MeasurableSpace W] [MeasurableSpace Ω] [MeasurableSpace Λ]
+    {τ : Measure W} {π : Measure Λ} {μ : Measure Ω} {ν : Measure Z}
+    [IsProbabilityMeasure τ] [IsProbabilityMeasure π] [IsProbabilityMeasure μ]
+    [IsProbabilityMeasure ν]
+
+theorem pair_law {d : W → Z} {x : W → X}
+    {f : Z × unitInterval → X} {g : Z × unitInterval → Y}
+    (hd : Measurable d) (hx : Measurable x) (hf : Measurable f) (hg : Measurable g)
+    (hs : τ.map (fun w => (d w,x w)) = (ν.prod V).map (fun z => (z.1,f z))) :
+    (τ.prod V).map (fun z => (g (d z.1,z.2),x z.1)) =
+    (ν.prod (V.prod V)).map (fun z => (g (z.1,z.2.2), f (z.1,z.2.1))) := by
+  let a := fun t : (Z × X) × unitInterval => (g (t.1.1,t.2),t.1.2)
+  have ha : Measurable a :=
+    (hg.comp ((measurable_fst.comp measurable_fst).prodMk measurable_snd)).prodMk
+      (measurable_snd.comp measurable_fst)
+  have h₁ : MeasurePreserving (fun w => (d w,x w)) τ
+      ((ν.prod V).map (fun z => (z.1,f z))) := ⟨hd.prodMk hx,hs⟩
+  have h₂ : MeasurePreserving (fun z => (z.1,f z)) (ν.prod V)
+      ((ν.prod V).map (fun z => (z.1,f z))) := ⟨measurable_fst.prodMk hf,rfl⟩
+  have ht := h₁.prod (MeasurePreserving.id V)
+  have hu := (h₂.prod (MeasurePreserving.id V)).comp (measurePreserving_prodAssoc ν V V).symm
+  exact calc
+    _ = ((τ.prod V).map _).map a := (Measure.map_map ha ht.measurable).symm
+    _ = ((ν.prod (V.prod V)).map _).map a := by rw [ht.map_eq,hu.map_eq]
+    _ = _ := Measure.map_map ha hu.measurable
+
+
+theorem reverse_law {D : Λ → Z} {y : Λ → Y}
+    {f : Z × unitInterval → X} {g : Z × unitInterval → Y}
+    (hD : Measurable D) (hy : Measurable y) (hf : Measurable f) (hg : Measurable g)
+    (hs : π.map (fun w => (D w,y w)) = (ν.prod V).map (fun z => (z.1,g z))) :
+    (π.prod V).map (fun z => (y z.1,f (D z.1,z.2))) =
+    (ν.prod (V.prod V)).map (fun z => (g (z.1,z.2.2), f (z.1,z.2.1))) := by
+  have ht := pair_law hD hy hg hf hs
+  let u := fun z : Z × unitInterval × unitInterval => (f (z.1,z.2.2),g (z.1,z.2.1))
+  have hu : Measurable u :=
+    (hf.comp (measurable_fst.prodMk (measurable_snd.comp measurable_snd))).prodMk
+      (hg.comp (measurable_fst.prodMk (measurable_fst.comp measurable_snd)))
+  have hp : MeasurePreserving (Prod.map id Prod.swap) (ν.prod (V.prod V)) (ν.prod (V.prod V)) :=
+    (MeasurePreserving.id ν).prod Measure.measurePreserving_swap
+  have hv : Measurable (fun z : Λ × unitInterval => (f (D z.1,z.2),y z.1)) :=
+    (hf.comp (hD.prodMap measurable_id)).prodMk (hy.comp measurable_fst)
+  change _ = (ν.prod (V.prod V)).map u at ht
+  change (π.prod V).map (Prod.swap ∘ (fun z => (f (D z.1,z.2),y z.1))) =
+    (ν.prod (V.prod V)).map ((Prod.swap ∘ u) ∘ Prod.map id Prod.swap)
+  rw [← Measure.map_map (measurable_swap.comp hu) hp.measurable,hp.map_eq,
+    ← Measure.map_map measurable_swap hv,ht,Measure.map_map measurable_swap hu]
+
+
+/-- Disintegrating the auxiliary variable over the traced label also couples
+the physical point carried by the origin, with no independence assumed
+between that point and the trace. -/
+theorem route [StandardBorelSpace Y] [Nonempty Y]
+    {d : W → Z} {x : W → X} {D : Λ → Z} {y : Λ → Y} {w : Ω → W} {v : Ω → Y}
+    {f : Z × unitInterval → X}
+    (hw : MeasurePreserving w μ τ) (hv : Measurable v)
+    (hd : Measurable d) (hx : Measurable x) (hD : Measurable D) (hy : Measurable y)
+    (hf : Measurable f) (he : τ.map d = π.map D)
+    (hs : τ.map (fun z => (d z,x z)) = ((τ.map d).prod V).map (fun z => (z.1,f z)))
+    (hc : condDistrib v w μ =ᵐ[τ] condDistrib y D π ∘ d) :
+    μ.map (fun z => (v z,x (w z))) =
+      (π.prod V).map (fun z => (y z.1,f (D z.1,z.2))) := by
+  let K := condDistrib y D π
+  obtain ⟨g,hg,hk⟩ := sample_kernel K
+  have hν : IsProbabilityMeasure (τ.map d) :=
+    (Measure.isProbabilityMeasure_map_iff hd.aemeasurable).mpr inferInstance
+  have hg' : π.map (fun z => (D z,y z)) = ((τ.map d).prod V).map (fun z => (z.1,g z)) := by
+    rw [he,← compProd_map_condDistrib hD.aemeasurable hy.aemeasurable]
+    have h := law_sample (π.map D) (g := id) measurable_id hg hk
+    rw [Measure.map_id] at h
+    exact h.symm
+  rw [reverse_law hD hy hf hg hg',← pair_law hd hx hf hg hs]
+  have ht : (τ.prod V).map (fun z => (z.1,g (d z.1,z.2))) = μ.map (fun z => (w z,v z)) := by
+    have h : K.comap d hd =ᵐ[τ] condDistrib v w μ := hc.symm
+    rw [law_sample_full hd hg hk,Measure.compProd_congr h,← hw.map_eq,
+      compProd_map_condDistrib hw.measurable.aemeasurable hv.aemeasurable]
+  let a := fun z : W × Y => (z.2,x z.1)
+  have ha : Measurable a := measurable_snd.prodMk (hx.comp measurable_fst)
+  have hb : Measurable (fun z : W × unitInterval => (z.1,g (d z.1,z.2))) :=
+    measurable_fst.prodMk (hg.comp (hd.prodMap measurable_id))
+  have ht' := congrArg (Measure.map a) ht.symm
+  rw [Measure.map_map ha (hw.measurable.prodMk hv),Measure.map_map ha hb] at ht'
+  exact ht'
+
+end Rejoin
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphDraw -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+/-! # Sampling the new physical variable given the witness trace -/
+
+namespace Rejoin
+open ProbabilityTheory Seeds
+
+variable {X Y Z W Ω Λ : Type} [MeasurableSpace X] [MeasurableSpace Y] [MeasurableSpace Z]
+    [MeasurableSpace W] [MeasurableSpace Ω] [MeasurableSpace Λ]
+    [StandardBorelSpace X] [Nonempty X] {τ : Measure W} {π : Measure Λ}
+    [IsProbabilityMeasure τ] [IsProbabilityMeasure π] {d : W → Z} {x : W → X}
+
+structure Sample (τ : Measure W) [IsProbabilityMeasure τ] (d : W → Z) (x : W → X) where
+  hd : Measurable d
+  hx : Measurable x
+  draw : Z × unitInterval → X
+  hf : Measurable draw
+  kernel : ∀ z, V.map (fun u => draw (z,u)) = condDistrib x d τ z
+  pair : τ.map (fun w => (d w,x w)) = ((τ.map d).prod V).map (fun z => (z.1,draw z))
+
+theorem sample_exists (hd : Measurable d) (hx : Measurable x) :
+    Nonempty (Sample τ d x) := by
+  obtain ⟨f,hf,hk⟩ := sample_kernel (condDistrib x d τ)
+  have h := law_sample (τ.map d) (g := id) measurable_id hf hk
+  rw [Measure.map_id,compProd_map_condDistrib hd.aemeasurable hx.aemeasurable] at h
+  exact ⟨⟨hd,hx,f,hf,hk,h.symm⟩⟩
+
+namespace Sample
+variable (P : Sample τ d x)
+
+def joint (π : Measure Λ) (D : Λ → Z) : Measure (Λ × X) :=
+  (π.prod V).map (fun z => (z.1,P.draw (D z.1,z.2)))
+
+omit [IsProbabilityMeasure π] in
+theorem drawn {D : Λ → Z} (hD : Measurable D) :
+    MeasurePreserving (fun z => (z.1,P.draw (D z.1,z.2))) (π.prod V) (P.joint π D) :=
+  ⟨measurable_fst.prodMk (P.hf.comp (hD.prodMap measurable_id)),rfl⟩
+
+
+omit [IsProbabilityMeasure π] in
+theorem project {D : Λ → Z} (hD : Measurable D) :
+    MeasurePreserving Prod.fst (P.joint π D) π := by
+  refine ⟨measurable_fst,?_⟩
+  rw [← (P.drawn (π := π) hD).map_eq,Measure.map_map measurable_fst (P.drawn (π := π) hD).measurable]
+  exact measurePreserving_fst.map_eq
+
+theorem entrance {D : Λ → Z} {y : Λ → Y} {w : Ω → W} {v : Ω → Y} {μ : Measure Ω}
+    [IsProbabilityMeasure μ] [StandardBorelSpace Y] [Nonempty Y]
+    (hw : MeasurePreserving w μ τ) (hv : Measurable v) (hD : Measurable D)
+    (hy : Measurable y) (he : τ.map d = π.map D)
+    (hc : condDistrib v w μ =ᵐ[τ] condDistrib y D π ∘ d) :
+    μ.map (fun z => (v z,x (w z))) = (P.joint π D).map (Prod.map y id) := by
+  rw [← (P.drawn (π := π) hD).map_eq,Measure.map_map (hy.prodMap measurable_id) (P.drawn (π := π) hD).measurable]
+  exact route hw hv P.hd P.hx hD hy P.hf he P.pair hc
+
+theorem symmetry {D : Λ → Z} (hD : Measurable D) (he : τ.map d = π.map D)
+    {R : Λ → Λ} (hr : MeasurePreserving R π π) {T : W → W} (ht : MeasurePreserving T τ τ)
+    (a : Z ≃ᵐ Z) {b : X → X} (hb : Measurable b) (hc : ∀ w, D (R w) = a (D w))
+    (hd : ∀ᵐ w ∂τ, d (T w) = a (d w)) (hx : ∀ᵐ w ∂τ, x (T w) = b (x w)) :
+    MeasurePreserving (Prod.map R b) (P.joint π D) (P.joint π D) := by
+  refine posterior_invariant hD P.hd P.hx he.symm hr a hb hc ?_ P.hf P.kernel
+  have hm := a.measurable.prodMap hb
+  have hn := P.hd.prodMk P.hx
+  refine ⟨hm,?_⟩
+  rw [Measure.map_map hm hn]
+  have h : Prod.map a b ∘ (fun w => (d w,x w)) =ᵐ[τ] (fun w => (d w,x w)) ∘ T :=
+    (hd.and hx).mono fun _ hz => Prod.ext hz.1.symm hz.2.symm
+  rw [Measure.map_congr h,← Measure.map_map hn ht.measurable,ht.map_eq]
+
+end Sample
+end Rejoin
+end Szemeredi.Graph
+end
+end
+
+/-! ## ArrayReplay -/
+
+/-! # Deterministic hierarchical sampling from a vector of uniforms -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace ProbabilityTheory
+
+namespace Szemeredi.Graph.Hierarchy
+
+open Seeds
+
+variable {J Y : Type} [PartialOrder J] [Fintype J] [MeasurableSpace Y]
+  {ρ ω : ProbabilityMeasure (Cell J Y)} (K : Keys ρ)
+
+abbrev wfOrder (J : Type) [PartialOrder J] [Fintype J] : WellFounded ((· < ·) : J → J → Prop) :=
+  Finite.wellFounded_of_trans_of_irrefl _
+
+def Keys.replay (u : Aux J) : Cell J Y :=
+  (wfOrder J).fix (C := fun _ => Y) fun j f => K.draw j ((fun i => f i.val i.prop),u j)
+
+theorem Keys.replay_apply (u : Aux J) (j : J) :
+    K.replay u j = K.draw j (below j (K.replay u),u j) := by
+  unfold replay
+  rw [WellFounded.fix_eq]
+  rfl
+
+theorem Keys.replay_agree (u v : Aux J) (j : J) (h : ∀ i ≤ j, u i = v i) :
+    K.replay u j = K.replay v j := by
+  induction j using (wfOrder J).induction with
+  | h j ih =>
+    rw [K.replay_apply u j,K.replay_apply v j,h j le_rfl]
+    exact congrArg (fun p => K.draw j (p,v j)) (funext fun i =>
+      ih i.val i.prop fun r hr => h r (le_trans hr (le_of_lt i.prop)))
+
+theorem Keys.replay_local (j : J) :
+    Measurable[field unitInterval (Iic j)] (fun u => K.replay u j) := by
+  induction j using (wfOrder J).induction with
+  | h j ih =>
+    let _ := field unitInterval (Iic j)
+    have hu : Measurable (fun u : Aux J => u j) :=
+      measurable_iff_comap_le.mpr (le_localField (coordinate unitInterval)
+        (show j ∈ Iic j from le_rfl))
+    have hp : Measurable (fun u => below j (K.replay u)) := by
+      apply Measurable.of_eval
+      intro i
+      exact (ih i.val i.prop).mono (iSup_le fun r => iSup_le fun hr =>
+        le_localField _ (show r ∈ Iic j from le_trans hr (le_of_lt i.prop))) le_rfl
+    have he : (fun u => K.replay u j) = fun u => K.draw j (below j (K.replay u),u j) :=
+      funext fun u => K.replay_apply u j
+    rw [he]
+    exact (K.md j).comp (hp.prodMk hu)
+
+theorem Keys.replay_meas : Measurable K.replay :=
+  Measurable.of_eval fun j => (K.replay_local j).mono (field_le _ _) le_rfl
+
+def Keys.bundle (z : World J Y) : Aux J := fun j => K.key j z
+
+omit [Fintype J] in
+theorem Keys.bundle_meas : Measurable K.bundle := Measurable.of_eval K.meas
+
+theorem Keys.bundle_mp (h : Hierarchy ρ ω) : MeasurePreserving K.bundle (extended ρ) (uniform J) := by
+  have hi : iIndepFun K.key (extended ρ) := K.independent h
+  refine ⟨K.bundle_meas,(hi.map_fun_eq_pi_map (fun i => (K.meas i).aemeasurable)).trans ?_⟩
+  exact congrArg Measure.pi (funext fun j => (show MeasurePreserving (K.key j)
+    (extended ρ) volume from measurePreserving_snd.comp (K.pair j)).map_eq)
+
+theorem Keys.replay_bundle {ν : Measure (World J Y)}
+    (h : ∀ j, ∀ᵐ z ∂ν, K.draw j (below j z.1,K.key j z) = z.1 j) :
+    K.replay ∘ K.bundle =ᵐ[ν] Prod.fst := by
+  filter_upwards [ae_all_iff.mpr h] with z hz
+  funext j
+  induction j using (wfOrder J).induction with
+  | h j ih =>
+    change K.replay (K.bundle z) j = z.1 j
+    rw [K.replay_apply,← hz j]
+    exact congrArg (fun p => K.draw j (p,K.key j z)) (funext fun i => ih i.val i.prop)
+
+theorem Keys.replay_law (h : Hierarchy ρ ω) :
+    MeasurePreserving K.replay (uniform J) (ρ : Measure (Cell J Y)) := by
+  refine ⟨K.replay_meas,?_⟩
+  rw [← (K.bundle_mp h).map_eq,Measure.map_map K.replay_meas K.bundle_meas,
+    Measure.map_congr (K.replay_bundle K.recovers)]
+  exact measurePreserving_fst.map_eq
+
+end Szemeredi.Graph.Hierarchy
+end
+end
+
+/-! ## ArrayRoll -/
+
+/-! # Countable replicated draws from one finite hierarchy -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace ProbabilityTheory
+
+namespace Szemeredi.Seeds.Grid
+
+open Graph (Face Cell Hierarchy coordinate field)
+open Graph.Hierarchy (Aux Keys uniform)
+
+variable {d : ℕ} {X : Type} [MeasurableSpace X]
+  {ρ ω : ProbabilityMeasure (Cell (Face d) X)} (K : Keys ρ)
+
+abbrev Noise (d : ℕ) := Aux (Node d)
+abbrev Full (d : ℕ) (X : Type) := Cell (Node d) X
+
+def roll (u : Noise d) (j : Node d) : X :=
+  K.replay (u ∘ cell (address j)) (support j)
+
+theorem roll_cell (u : Noise d) (s : Fin d → ℕ) :
+    roll K u ∘ cell s = K.replay (u ∘ cell s) := by
+  funext i
+  simp only [Function.comp_apply,roll,support_cell]
+  apply K.replay_agree
+  intro j hj
+  have h : cell s j ≤ cell (address (cell s i)) (support (cell s i)) := by
+    rw [cell_address]
+    exact cell_mono s hj
+  have he := cell_of_le h
+  rw [support_cell] at he
+  exact congrArg u he
+
+theorem roll_meas : Measurable (roll K) :=
+  Measurable.of_eval fun j => (measurable_pi_apply (support j)).comp
+    (K.replay_meas.comp (Measurable.of_eval fun _ => measurable_pi_apply _))
+
+theorem roll_local (j : Node d) :
+    Measurable[field unitInterval (Iic j)] (fun u => roll K u j) := by
+  refine (K.replay_local (support j)).comp ?_
+  apply measurable_iff_comap_le.mpr
+  simp only [field,localField,MeasurableSpace.comap_iSup]
+  refine iSup_le fun i => iSup_le fun hi => ?_
+  rw [coordinate,MeasurableSpace.comap_comp]
+  have h : cell (address j) i ≤ j :=
+    (cell_mono _ (show i ≤ support j from hi)).trans_eq (cell_address j)
+  exact le_localField (coordinate unitInterval) (show cell (address j) i ∈ Iic j from h)
+
+theorem roll_equivariant (σ : Fin d → Equiv.Perm ℕ) (u : Noise d) :
+    roll K (u ∘ rename σ) = roll K u ∘ rename σ := by
+  funext j
+  obtain ⟨s,i,hj⟩ : ∃ s i, j = cell s i := ⟨_,_,(cell_address j).symm⟩
+  rw [hj]
+  let t := fun r => σ r (s r)
+  change (roll K (u ∘ rename σ) ∘ cell s) i = roll K u (rename σ (cell s i))
+  rw [roll_cell,rename_cell]
+  have he : (u ∘ rename σ) ∘ cell s = u ∘ cell t := funext fun k =>
+    congrArg u (rename_cell σ s k)
+  rw [he,← roll_cell]
+  rfl
+
+end Szemeredi.Seeds.Grid
+end
+end
+
+/-! ## ArrayFreshNode -/
+
+/-! # Relative freshness of nodes generated by triangular draws -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace ProbabilityTheory
+
+namespace Szemeredi.Seeds
+
+variable {Ω : Type*} {m r p s : MeasurableSpace Ω} [m₀ : MeasurableSpace Ω]
+  {μ : Measure Ω} [IsProbabilityMeasure μ]
+
+theorem relative_of_innovation (hr : r ≤ m₀) (hs : s ≤ m₀)
+    (hp : p ≤ r) (hi : Indep s r μ) (hm : m ≤ s ⊔ p) : RelativeTo μ m r p := by
+  have ht : RelativeTo μ r s ⊥ := by
+    intro A ha
+    rw [condExp_bot]
+    exact condExp_indep_eq hr hs (measurable_const.indicator ha).stronglyMeasurable hi.symm
+  have hu := ht.expose hr hs bot_le bot_le hp
+  rw [bot_sup_eq] at hu
+  have hv := hu.symm hr (sup_le hs (hp.trans hr)) hp
+  exact fun A ha => hv A (hm A ha)
+
+namespace Grid
+
+open Graph (Face Cell Hierarchy coordinate field)
+open Graph.Hierarchy (Aux Keys)
+
+variable {d : ℕ} {X : Type} [MeasurableSpace X]
+  {ρ : ProbabilityMeasure (Cell (Face d) X)} (K : Keys ρ)
+
+theorem roll_draw (u : Noise d) (j : Node d) :
+    roll K u j = K.draw (support j)
+      ((fun i => roll K u (cell (address j) i.val)),u j) := by
+  rw [roll, K.replay_apply,← roll_cell,Function.comp_apply,cell_address]
+  rfl
+
+abbrev keyInfo (j : Node d) : MeasurableSpace (Noise d) := coordinate unitInterval j
+abbrev otherInfo (j : Node d) := field unitInterval {i | i ≠ j}
+
+theorem roll_attached (j : Node d) :
+    (coordinate X j).comap (roll K) ≤ keyInfo j ⊔ (field X (Iio j)).comap (roll K) := by
+  rw [coordinate,MeasurableSpace.comap_comp]
+  let _ := keyInfo j ⊔ (field X (Iio j)).comap (roll K)
+  apply measurable_iff_comap_le.mp
+  have hu : Measurable (fun u : Noise d => u j) := measurable_iff_comap_le.mpr le_sup_left
+  have hp : Measurable (fun u => fun i : Iio (support j) => roll K u (cell (address j) i.val)) := by
+    apply Measurable.of_eval
+    intro i
+    let v := cell (address j) i.val
+    have hv : v ∈ Iio j := (cell_lt (x := address j)
+      (show i.val < support j from i.prop)).trans_eq (cell_address j)
+    apply measurable_iff_comap_le.mpr
+    have hh := (show (coordinate X v).comap (roll K) ≤ keyInfo j ⊔ (field X (Iio j)).comap (roll K) from
+      (MeasurableSpace.comap_mono (le_localField (coordinate X) hv)).trans le_sup_right)
+    rw [coordinate,MeasurableSpace.comap_comp] at hh
+    exact hh
+  simp only [Function.comp_def,roll_draw K _ j]
+  exact (K.md _).comp (hp.prodMk hu)
+
+theorem roll_external (j : Node d) :
+    (field X {i | ¬ j ≤ i}).comap (roll K) ≤ otherInfo j := by
+  simp only [field,localField,MeasurableSpace.comap_iSup]
+  refine iSup_le fun i => iSup_le fun hi => ?_
+  rw [coordinate,MeasurableSpace.comap_comp]
+  exact (roll_local K i).comap_le.trans (iSup_le fun k => iSup_le fun hk =>
+    le_localField (coordinate unitInterval) (show k ∈ {r | r ≠ j} from fun he => hi (he ▸ hk)))
+
+theorem roll_relative {ν : Measure (Noise d)} [IsProbabilityMeasure ν] {π : Measure (Full d X)} [IsProbabilityMeasure π]
+    (hp : MeasurePreserving (roll K) ν π) (j : Node d) (hi : Indep (keyInfo j) (otherInfo j) ν) :
+    RelativeTo π (coordinate X j) (field X {i | ¬ j ≤ i}) (field X (Iio j)) := by
+  have hout := Graph.Hierarchy.field_le X {i | ¬ j ≤ i}
+  have hpar : field X (Iio j) ≤ field X {i | ¬ j ≤ i} :=
+    iSup_le fun i => iSup_le fun he => le_localField (coordinate X)
+      (show i ∈ {r | ¬ j ≤ r} from (show i < j from he).not_ge)
+  apply Graph.relative_map hp (measurable_pi_apply j).comap_le hout (hpar.trans hout)
+  exact relative_of_innovation ((comap_mono hout).trans hp.measurable.comap_le)
+    (measurable_pi_apply j).comap_le (comap_mono hpar)
+    (indep_of_indep_of_le_right hi (roll_external K j)) (roll_attached K j)
+
+theorem noise_indep (j : Node d) : Indep (keyInfo j) (otherInfo j) (noise (Node d)) := by
+  have he : Disjoint {j} {i | i ≠ j} := by simp
+  exact indep_of_indep_of_le_left
+    (indep_iSup_of_disjoint Independent.factor_le (independent_fields _) he)
+    (le_localField _ (mem_singleton j))
+
+end Grid
+end Szemeredi.Seeds
+end
+end
+
+/-! ## ArrayInsert -/
+
+/-! # Substitution of the witness keys at the origin -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace ProbabilityTheory
+open scoped Classical
+
+namespace Szemeredi.Seeds.Grid
+
+open Graph (Face Cell Hierarchy coordinate field)
+open Graph.Hierarchy (Aux Keys uniform World extended)
+
+variable {d : ℕ} {X : Type} [MeasurableSpace X]
+  {ρ ω : ProbabilityMeasure (Cell (Face d) X)} (K : Keys ρ)
+
+def put (z : Aux (Face d) × Noise d) (j : Node d) : unitInterval :=
+  if origin j then z.1 (support j) else z.2 j
+
+theorem put_meas : Measurable (put (d := d)) := by
+  apply Measurable.of_eval
+  intro j
+  by_cases h : origin j
+  · simp only [put,ite_eq_left h]
+    exact (measurable_pi_apply _).comp measurable_fst
+  simp only [put,ite_eq_right h]
+  exact (measurable_pi_apply _).comp measurable_snd
+
+theorem put_origin (z : Aux (Face d) × Noise d) : put z ∘ cell 0 = z.1 := by
+  funext i
+  simp [put,origin_zero]
+
+theorem put_mp :
+    MeasurePreserving (put (d := d)) ((uniform (Face d)).prod (noise (Node d))) (noise (Node d)) := by
+  let f := fun u : Noise d => u ∘ cell 0
+  have hf : MeasurePreserving f (noise (Node d)) (uniform (Face d)) := noise_finite (cell_inj _)
+  have hp := hf.prod (MeasurePreserving.id (noise (Node d)))
+  have he : put ∘ Prod.map f id = Independent.cut {j | origin j} := by
+    funext z j
+    by_cases h : origin j
+    · simp [put,Independent.cut,f,h,origin_eq _ h]
+    simp [put,Independent.cut,h]
+  refine ⟨put_meas,?_⟩
+  rw [← hp.map_eq,Measure.map_map put_meas hp.measurable,he]
+  exact (Independent.cut_mp (independent_fields _) _).map_eq
+
+abbrev Input (d : ℕ) (X : Type) := World (Face d) X × Noise d
+
+abbrev inputLaw (ω : ProbabilityMeasure (Cell (Face d) X)) : Measure (Input d X) :=
+  (extended ω).prod (noise _)
+
+def insertOrigin (z : Input d X) := put (K.bundle z.1,z.2)
+
+theorem insert_meas : Measurable (insertOrigin K) :=
+  put_meas.comp (K.bundle_meas.prodMap measurable_id)
+
+theorem insert_mp (h : Hierarchy ρ ω) :
+    MeasurePreserving (insertOrigin K) (inputLaw ρ) (noise _) :=
+  put_mp.comp ((K.bundle_mp h).prod (MeasurePreserving.id _))
+
+theorem inserted_section {s : Fin d → ℕ} {i : Fin d} (hs : s i ≠ 0) (v : Noise d) :
+    Measurable[localField K.info (Iic (Graph.opposite i))]
+      (fun z => insertOrigin K (z,v) ∘ cell s) := by
+  let _ := localField K.info (Iic (Graph.opposite i))
+  apply Measurable.of_eval
+  intro j
+  by_cases h : origin (cell s j)
+  · have ht : j ≤ Graph.opposite i := by
+      intro k hk
+      exact Finset.mem_erase.mpr ⟨fun he => hs ((origin_iff _ _).mp h i (he ▸ hk)),
+        Finset.mem_univ _⟩
+    simp only [Function.comp_apply,insertOrigin,put,ite_eq_left h,support_cell]
+    exact measurable_iff_comap_le.mpr (le_localField K.info (show j ∈ Iic (Graph.opposite i) from ht))
+  simp only [Function.comp_apply,insertOrigin,put,ite_eq_right h]
+  exact measurable_const
+
+theorem inserted_off (h : Hierarchy ρ ω) {s : Fin d → ℕ} (hs : s ≠ 0) :
+    MeasurePreserving (fun z => insertOrigin K z ∘ cell s) (inputLaw ω) (uniform (Face d)) := by
+  obtain ⟨i,hi⟩ := not_forall.mp (mt funext hs)
+  have hm : MeasurePreserving (fun z => insertOrigin K z ∘ cell s) (inputLaw ρ) (uniform (Face d)) :=
+    (noise_finite (cell_inj s)).comp (insert_mp K h)
+  refine ⟨hm.measurable,?_⟩
+  refine (Measure.ext fun D hd => ?_).trans hm.map_eq
+  rw [Measure.map_apply hm.measurable hd,Measure.map_apply hm.measurable hd,
+    Measure.prod_apply_symm (hm.measurable hd),Measure.prod_apply_symm (hm.measurable hd)]
+  exact lintegral_congr_ae (Eventually.of_forall fun v =>
+    K.agree_local _ (h.agree_lower (Graph.opposite i)) _ (inserted_section K (s := s) hi v hd))
+
+end Szemeredi.Seeds.Grid
+end
+end
+
+/-! ## ArrayRootLaw -/
+
+/-! # Freshness of all off-origin coordinates after substitution -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace ProbabilityTheory
+open scoped Classical
+
+namespace Szemeredi.Seeds.Grid
+
+open Graph (Face Cell Hierarchy coordinate field)
+open Graph.Hierarchy (Aux Keys uniform World extended)
+
+variable {d : ℕ} {X : Type} [MeasurableSpace X]
+  {ρ ω : ProbabilityMeasure (Cell (Face d) X)} (K : Keys ρ)
+
+def replaced (ω : ProbabilityMeasure (Cell (Face d) X)) : Measure (Noise d) :=
+  (inputLaw ω).map (insertOrigin K)
+
+instance replaced_prob : IsProbabilityMeasure (replaced K ω) :=
+  (Measure.isProbabilityMeasure_map_iff (insert_meas K).aemeasurable).mpr inferInstance
+
+theorem replaced_mp : MeasurePreserving (insertOrigin K) (inputLaw ω) (replaced K ω) :=
+  ⟨insert_meas K,rfl⟩
+
+theorem other_fixed (j : Node d) (z : World (Face d) X) :
+    Measurable[otherInfo j,otherInfo j] (fun v => insertOrigin K (z,v)) := by
+  apply measurable_iff_comap_le.mpr
+  simp only [otherInfo,field,localField,MeasurableSpace.comap_iSup]
+  refine iSup_le fun i => iSup_le fun hi => ?_
+  rw [coordinate,MeasurableSpace.comap_comp]
+  by_cases h : origin i
+  · simp only [Function.comp_def,insertOrigin,put,ite_eq_left h,comap_const]
+    exact bot_le
+  simp only [Function.comp_def,insertOrigin,put,ite_eq_right h]
+  exact le_localField (coordinate unitInterval) hi
+
+theorem inserted_key {j : Node d} (hj : ¬ origin j) {A : Set (Noise d)}
+    (ha : MeasurableSet[keyInfo j] A) (z : World (Face d) X) :
+    (fun v => insertOrigin K (z,v)) ⁻¹' A = A := by
+  obtain ⟨D,_,rfl⟩ := measurableSet_comap.mp ha
+  ext u
+  simp [insertOrigin,put,hj]
+
+theorem inserted_indep {j : Node d} (hj : ¬ origin j) :
+    Indep (keyInfo j) (otherInfo j) (replaced K ω) := by
+  apply (Indep_iff _ _ _).mpr
+  intro A B hA hB
+  have ha : MeasurableSet A := (measurable_pi_apply j).comap_le _ hA
+  have hb : MeasurableSet B := Graph.Hierarchy.field_le _ _ _ hB
+  have hm := insert_meas K
+  have he : insertOrigin K ⁻¹' A = Prod.snd ⁻¹' A := by
+    ext z
+    exact Set.ext_iff.mp (inserted_key K hj hA z.1) z.2
+  rw [replaced,Measure.map_apply hm (ha.inter hb),Measure.map_apply hm ha,Measure.map_apply hm hb,
+    preimage_inter,he,(measurePreserving_snd (μ := extended ω) (ν := noise _)).measure_preimage
+      ha.nullMeasurableSet,Measure.prod_apply ((measurable_snd ha).inter (hm hb)),
+    Measure.prod_apply (hm hb),← lintegral_const_mul _ (measurable_measure_prodMk_left (hm hb))]
+  exact lintegral_congr_ae (Eventually.of_forall fun z =>
+    (Indep_iff _ _ _).mp (noise_indep j) _ _ hA (other_fixed K j z hB))
+
+end Szemeredi.Seeds.Grid
+end
+end
+
+/-! ## ArrayGridLaw -/
+
+/-! # The two countable grid experiments over a finite hierarchy -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace ProbabilityTheory
+
+namespace Szemeredi.Seeds.Grid
+
+open Graph (Face Cell Hierarchy)
+open Graph.Hierarchy (Aux Keys uniform World extended)
+
+theorem push_mp {Ω X Y : Type*} [MeasurableSpace Ω] [MeasurableSpace X] [MeasurableSpace Y]
+    {f : Ω → X} {g : X → Y} {μ : Measure Ω} {ν : Measure X} {π : Measure Y}
+    (hf : MeasurePreserving f μ ν) (hg : Measurable g)
+    (he : MeasurePreserving (g ∘ f) μ π) : MeasurePreserving g ν π := by
+  refine ⟨hg,?_⟩
+  rw [← hf.map_eq,Measure.map_map hg hf.measurable,he.map_eq]
+
+variable {d : ℕ} {X : Type} [MeasurableSpace X]
+  {ρ ω : ProbabilityMeasure (Cell (Face d) X)} (K : Keys ρ)
+
+def gridRef : ProbabilityMeasure (Full d X) :=
+  ⟨(noise _).map (roll K),
+    (Measure.isProbabilityMeasure_map_iff (roll_meas K).aemeasurable).mpr inferInstance⟩
+
+def gridWit (ω : ProbabilityMeasure (Cell (Face d) X)) : ProbabilityMeasure (Full d X) :=
+  ⟨(replaced K ω).map (roll K),
+    (Measure.isProbabilityMeasure_map_iff (roll_meas K).aemeasurable).mpr inferInstance⟩
+
+theorem gridRef_mp :
+    MeasurePreserving (roll K) (noise _) (gridRef K : Measure (Full d X)) := ⟨roll_meas K,rfl⟩
+
+theorem gridWit_mp :
+    MeasurePreserving (roll K) (replaced K ω) (gridWit K ω : Measure (Full d X)) :=
+  ⟨roll_meas K,rfl⟩
+
+theorem gridRef_eq (h : Hierarchy ρ ω) : gridWit K ρ = gridRef K := by
+  apply ProbabilityMeasure.toMeasure_injective
+  change ((inputLaw ρ).map (insertOrigin K)).map (roll K) = (noise _).map (roll K)
+  rw [(insert_mp K h).map_eq]
+
+theorem exchange (σ : Fin d → Equiv.Perm ℕ) :
+    MeasurePreserving (fun x => x ∘ rename σ) (gridRef K : Measure (Full d X))
+      (gridRef K : Measure (Full d X)) := by
+  apply push_mp (g := fun x : Full d X => x ∘ rename σ) (gridRef_mp K) (Measurable.of_eval fun _ => measurable_pi_apply _)
+  have he : (fun x : Full d X => x ∘ rename σ) ∘ roll K =
+      roll K ∘ (fun u => u ∘ rename σ) :=
+    funext fun u => (roll_equivariant K σ u).symm
+  rw [he]
+  exact (gridRef_mp K).comp (noise_on (rename_inj _))
+
+theorem projection (h : Hierarchy ρ ω) (s : Fin d → ℕ) :
+    MeasurePreserving (fun x => x ∘ cell s) (gridRef K : Measure (Full d X))
+      (ρ : Measure (Cell (Face d) X)) := by
+  apply push_mp (g := fun x : Full d X => x ∘ cell s) (gridRef_mp K) (Measurable.of_eval fun _ => measurable_pi_apply _)
+  have he : (fun x : Full d X => x ∘ cell s) ∘ roll K =
+      K.replay ∘ (fun u => u ∘ cell s) := funext fun u => roll_cell K u s
+  rw [he]
+  exact (K.replay_law h).comp (noise_finite (cell_inj _))
+
+theorem projection_off (h : Hierarchy ρ ω) (s : Fin d → ℕ) (hs : s ≠ 0) :
+    MeasurePreserving (fun x => x ∘ cell s) (gridWit K ω : Measure (Full d X))
+      (ρ : Measure (Cell (Face d) X)) := by
+  apply push_mp (g := fun x : Full d X => x ∘ cell s) ((gridWit_mp K).comp (replaced_mp K))
+    (Measurable.of_eval fun _ => measurable_pi_apply _)
+  have he : (fun x : Full d X => x ∘ cell s) ∘ (roll K ∘ insertOrigin K) =
+      K.replay ∘ (fun z => insertOrigin K z ∘ cell s) := funext fun z => roll_cell K _ _
+  rw [he]
+  exact (K.replay_law h).comp (inserted_off K h hs)
+
+theorem projection_origin [MeasurableEq X] (h : Hierarchy ρ ω) :
+    MeasurePreserving (fun x => x ∘ cell 0) (gridWit K ω : Measure (Full d X))
+      (ω : Measure (Cell (Face d) X)) := by
+  apply push_mp (g := fun x : Full d X => x ∘ cell 0) ((gridWit_mp K).comp (replaced_mp K))
+    (Measurable.of_eval fun _ => measurable_pi_apply _)
+  have he : (fun x : Full d X => x ∘ cell 0) ∘ (roll K ∘ insertOrigin K) =
+      (K.replay ∘ K.bundle) ∘ Prod.fst := by
+    funext z
+    exact (roll_cell K (insertOrigin K z) 0).trans (congrArg K.replay (put_origin _))
+  rw [he]
+  have hr : MeasurePreserving (K.replay ∘ K.bundle) (extended ω) (ω : Measure (Cell (Face d) X)) :=
+    ⟨K.replay_meas.comp K.bundle_meas,by
+      rw [Measure.map_congr (K.replay_bundle (K.recovers_witness h))]
+      exact measurePreserving_fst.map_eq⟩
+  exact hr.comp measurePreserving_fst
+
+theorem gridLaw [MeasurableEq X] (h : Hierarchy ρ ω) :
+    Moments.Grid.GridLaw ρ ω (gridRef K) (gridWit K ω) :=
+  ⟨projection K h,projection_origin K h,projection_off K h,
+    fun j => roll_relative K (gridRef_mp K) j (noise_indep j),
+    fun j hj => roll_relative K (gridWit_mp K) j (inserted_indep K hj),exchange K⟩
+
+theorem exists_gridLaw [StandardBorelSpace X] (h : Hierarchy ρ ω) :
+    ∃ α β, Moments.Grid.GridLaw ρ ω α β := by
+  obtain ⟨L⟩ := Graph.Hierarchy.keys_exist h
+  exact ⟨_,_,gridLaw L h⟩
+
+end Szemeredi.Seeds.Grid
+end
+end
+
+/-! ## MomentsEntry -/
+
+section
+noncomputable section
+open MeasureTheory Filter Szemeredi.Backward
+open scoped Topology RealInnerProductSpace
+open Set MeasurableSpace TopologicalSpace
+namespace Szemeredi.Moments.Grid
+open Szemeredi.Graph (Cell Face FaceAction coordinate field Hierarchy Motion field_le)
+open Szemeredi.Seeds (RelativeTo localField le_localField observed observed_pi)
+open Szemeredi.Seeds.Grid (Node support cell address origin support_cell cell_address cell_of_le)
+
+variable {d : ℕ} {X S : Type} [mx : MeasurableSpace X] [Semigroup S]
+  {ρ ν : ProbabilityMeasure (Cell (Face d) X)} {α β : ProbabilityMeasure (Cell (Node d) X)}
+  {D : FaceAction S (Face d) X} {q : Ultrafilter S}
+  {Z : Type} [mz : MeasurableSpace Z] {L : Cell (Face d) X → Z}
+open Szemeredi.Graph (cylinders cylinders_gen)
+
+attribute [local instance] Ultrafilter.mul
+
+open ProbabilityTheory
+variable {J : ProbabilityMeasure (Pair (Face d) X)} {ℓ : Cell (Face d) X → Z}
+  [StandardBorelSpace X] [Nonempty X] [StandardBorelSpace Z] [Nonempty Z]
+
+
+/-! ## The entrance laws on their original sample spaces
+
+Projection of the joint graph to the origin, and to the old grid, removes
+the auxiliary output variables from both conditional kernels. -/
+
+structure Entry (J : ProbabilityMeasure (Pair (Face d) X))
+    (ρ ν : ProbabilityMeasure (Cell (Face d) X)) (α β : ProbabilityMeasure (Cell (Node d) X))
+    (L ℓ : Cell (Face d) X → Z) : Prop where
+  label : Measurable L
+  meas : Measurable ℓ
+  value : L ∘ Prod.snd =ᵐ[(J : Measure _)] ℓ ∘ Prod.fst
+  law : (ν : Measure _).map ℓ = (ρ : Measure _).map L
+  same : (β : Measure _).map (punctured L) = (α : Measure _).map (punctured L)
+  recovery : ∃ r : (Off d → Z) → Z, Measurable r ∧
+    L ∘ view 0 =ᵐ[(α : Measure _)] r ∘ punctured L ∧
+    ℓ ∘ view 0 =ᵐ[(β : Measure _)] r ∘ punctured L
+  origin : condDistrib Prod.snd Prod.fst (J : Measure _) =ᵐ[(ν : Measure _)]
+    (condDistrib id L (ρ : Measure _)) ∘ ℓ
+  puncture : condDistrib (punctured L) (view 0) (β : Measure _) =ᵐ[(ν : Measure _)]
+    (condDistrib (punctured L) (L ∘ view 0) (α : Measure _)) ∘ ℓ
+
+theorem transport_kernel {A B C E : Type} [MeasurableSpace A] [MeasurableSpace B]
+    [MeasurableSpace C] [MeasurableSpace E] [StandardBorelSpace C] [Nonempty C]
+    {μ : Measure A} {ν : Measure B} [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+    {f : A → B} {g : B → E} {h : B → C} {τ : Measure E}
+    (hf : MeasurePreserving f μ ν) (hg : Measurable g) (hh : Measurable h)
+    (hp : MeasurePreserving (g ∘ f) μ τ) :
+    condDistrib h g ν =ᵐ[τ] condDistrib (h ∘ f) (g ∘ f) μ := by
+  have hk := condDistrib_map (ν := μ) (f := f) hg.aemeasurable hh.aemeasurable
+    hf.measurable.aemeasurable
+  obtain ⟨_,rfl⟩ := hf
+  rwa [hp.map_eq] at hk
+
+theorem Entry.of_graph {Ω : Type} [MeasurableSpace Ω] {μ : Measure Ω} [IsProbabilityMeasure μ]
+    {x : Ω → Cell (Node d) X} {V : Ω → Cell (Face d) X}
+    (H : GridLaw ρ ν α β) (hl : Measurable L)
+    (hx : MeasurePreserving x μ (β : Measure _))
+    (hj : MeasurePreserving (fun z => (view 0 (x z),V z)) μ (J : Measure _))
+    (ht : Trace.Conclusion μ (α : Measure _) ν ρ (view 0 ∘ x) V (view 0)
+      (punctured L ∘ x) (punctured L) L ℓ) : Entry J ρ ν α β L ℓ := by
+  have ha := punctured_meas hl
+  have hz := H.witness.comp hx
+  have hv : Measurable V := measurable_snd.comp hj.measurable
+  obtain ⟨r,hr,hα,hβ⟩ := ht.recovery
+  refine ⟨hl,ht.meas,?_,ht.law,?_,⟨r,hr,hα,?_⟩,?_,?_⟩
+  · rw [← hj.map_eq]
+    exact (ae_map_iff hj.measurable.aemeasurable
+      (measurableSet_eq_fun (hl.comp measurable_snd) (ht.meas.comp measurable_fst))).mpr ht.value
+  · have he := congrArg (Measure.map Prod.snd) ht.joint
+    rw [Measure.map_map measurable_snd (hv.prodMk (ha.comp hx.measurable)),
+      Measure.map_map measurable_snd ((view_meas 0).prodMk ha)] at he
+    rw [← hx.map_eq,Measure.map_map ha hx.measurable]
+    exact he
+  · rw [← hx.map_eq]
+    exact (ae_map_iff hx.measurable.aemeasurable
+      (measurableSet_eq_fun (ht.meas.comp (view_meas 0)) (hr.comp ha))).mpr hβ
+  · exact (transport_kernel hj measurable_fst measurable_snd hz).trans ht.origin
+  · exact (transport_kernel hx (view_meas 0) ha hz).trans ht.puncture
+
+end Szemeredi.Moments.Grid
+end
+end
+
+/-! ## MomentsWitness -/
+
+section
+noncomputable section
+open MeasureTheory Filter Szemeredi.Backward
+open scoped Topology RealInnerProductSpace
+open Set MeasurableSpace TopologicalSpace
+namespace Szemeredi.Moments.Grid
+open Szemeredi.Graph (Cell Face FaceAction coordinate field Hierarchy Motion field_le)
+open Szemeredi.Seeds (RelativeTo localField le_localField observed observed_pi)
+open Szemeredi.Seeds.Grid (Node support cell address origin support_cell cell_address cell_of_le)
+
+variable {d : ℕ} {X S : Type} [mx : MeasurableSpace X] [Semigroup S]
+  {ρ ν : ProbabilityMeasure (Cell (Face d) X)} {α β : ProbabilityMeasure (Cell (Node d) X)}
+  {D : FaceAction S (Face d) X} {q : Ultrafilter S}
+  {Z : Type} [mz : MeasurableSpace Z] {L : Cell (Face d) X → Z}
+open Szemeredi.Graph (cylinders cylinders_gen)
+
+attribute [local instance] Ultrafilter.mul
+
+open ProbabilityTheory
+variable {J : ProbabilityMeasure (Pair (Face d) X)} {ℓ : Cell (Face d) X → Z}
+  [StandardBorelSpace X] [Nonempty X] [StandardBorelSpace Z] [Nonempty Z]
+
+
+/-! ## Equivariance and stationary entrance at a witness -/
+
+theorem Entry.equivariant (h : Entry J ρ ν α β L ℓ) (H : GridLaw ρ ν α β)
+    {R : Cell (Face d) X → Cell (Face d) X} {σ : Z → Z}
+    {k : Cell (Node d) X → Cell (Node d) X}
+    (hr : Measurable R) (hs : Measurable σ)
+    (hk : MeasurePreserving k (α : Measure _) (α : Measure _))
+    (hg : MeasurePreserving k (β : Measure _) (β : Measure _))
+    (hv : ∀ s x, view s (k x) = R (view s x))
+    (hl : ∀ y, L (R y) = σ (L y)) :
+    ∀ᵐ w ∂(ν : Measure _), ℓ (R w) = σ (ℓ w) := by
+  obtain ⟨r,hr',h₁,h₂⟩ := h.recovery
+  let a : (Off d → Z) → Off d → Z := fun z i => σ (z i)
+  have ha : Measurable a := Measurable.of_eval fun i => hs.comp (measurable_pi_apply i)
+  have hp := punctured_meas h.label
+  have he : punctured L ∘ k = a ∘ punctured L := by
+    funext x i
+    exact (congrArg L (hv i.val x)).trans (hl _)
+  have he₀ : (L ∘ view 0) ∘ k = σ ∘ L ∘ view 0 :=
+    funext fun x => (congrArg L (hv 0 x)).trans (hl _)
+  have he' := Trace.equivariant_old hp hp h.same hr' h₁ h₂ hs ha hg hk
+    (EventuallyEq.of_eq he) (EventuallyEq.of_eq he) (EventuallyEq.of_eq he₀)
+  rw [← H.witness.map_eq]
+  refine (ae_map_iff H.witness.measurable.aemeasurable
+    (measurableSet_eq_fun (h.meas.comp hr) (hs.comp h.meas))).mpr ?_
+  filter_upwards [he'] with x hx
+  exact (congrArg ℓ (hv 0 x).symm).trans hx
+
+variable [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X]
+  [SecondCountableTopology X] [BorelSpace X]
+
+variable {ρ ν : ProbabilityMeasure (Cell (Face (d+1)) X)}
+  {α β : ProbabilityMeasure (Cell (Node (d+1)) X)}
+  {D : FaceAction S (Face (d+1)) X} {L : Cell (Face (d+1)) X → Z}
+
+theorem GridLaw.entry
+    (H : GridLaw ρ ν α β) (h : Hierarchy ρ ν)
+    (hr : D.consistent ρ) (hw : D.consistent ν)
+    (ht : D.motion.Sends ρ ρ q) (hs : D.motion.Sends ν ρ q) (hi : q * q = q)
+    (hL : Measurable[((D.proper hr).join ht).factor] L)
+    (hl : Measurable[mz.comap L] ((D.proper hr).join ht).label) :
+    ∃ ℓ, Entry (Szemeredi.Graph.limit q (D.motion.graph ν)) ρ ν α β L ℓ := by
+  obtain ⟨ℓ,he⟩ := H.trace h hr hw ht hs hi hL hl
+  exact ⟨ℓ, Entry.of_graph (V := view 0 ∘ Prod.snd) H
+    (hL.mono ((D.proper hr).join ht).factor_le le_rfl) inputs_mp (H.joint D q) he⟩
+
+/-- No replicated grid is needed as input. This is the entrance result
+for a pair of hierarchical laws and a full stationary label. -/
+theorem entry_exists (h : Hierarchy ρ ν) (hr : D.consistent ρ) (hw : D.consistent ν)
+    (ht : D.motion.Sends ρ ρ q) (hs : D.motion.Sends ν ρ q) (hi : q * q = q)
+    (hL : Measurable[((D.proper hr).join ht).factor] L)
+    (hl : Measurable[mz.comap L] ((D.proper hr).join ht).label) :
+    ∃ α β ℓ, GridLaw ρ ν α β ∧ Entry (Szemeredi.Graph.limit q (D.motion.graph ν)) ρ ν α β L ℓ := by
+  obtain ⟨α,β,H⟩ := Szemeredi.Seeds.Grid.exists_gridLaw h
+  obtain ⟨ℓ,he⟩ := H.entry h hr hw ht hs hi hL hl
+  exact ⟨α,β,ℓ,H,he⟩
+
+end Szemeredi.Moments.Grid
+end
+end
+
+/-! ## MomentsSelected -/
+
+section
+noncomputable section
+open MeasureTheory Filter TopologicalSpace
+open scoped Topology
+namespace Szemeredi.Graph.Suffix.Selected
+
+open Szemeredi.Moments.Grid (GridLaw Entry)
+open Szemeredi.Seeds.Grid (Node)
+
+/-! ## Entrance and equivariance for a selected idempotent -/
+
+variable {k d a : ℕ} {Y : Type} [MeasurableSpace Y] [TopologicalSpace Y]
+    [BorelSpace Y] [MetrizableSpace Y] [SecondCountableTopology Y] [CompactSpace Y]
+    [StandardBorelSpace Y] [Nonempty Y]
+    {D : DiagramAt k (d+1) Y} {μ : ProbabilityMeasure (ShiftSpace k)}
+    {p : Ultrafilter Gamma} (L : Level D μ a) (S : Selected D a p)
+    {α β : ProbabilityMeasure (Cell (Node (d+1)) Y)}
+
+set_option maxHeartbeats 1500000 in
+theorem witness_entry (H : GridLaw D.ref D.wit α β) :
+    ∃ ℓ, Entry (limit S.q ((production D a).maps.motion.graph D.wit)) D.ref D.wit α β
+      (S.label L) ℓ ∧
+      ∀ g, ∀ᵐ w ∂(D.wit : Measure _),
+        ℓ (D.applyMaps (L.exterior.rep g) w) = roll g (ℓ w) := by
+  have hs := (Presentation.admissible_iff.mp S.ok).2.2
+  obtain ⟨ℓ,he⟩ := H.entry (D := (production D a).maps) L.hierarchy D.href D.hwit
+    hs.1 hs.2 S.idem (S.stationary L) (S.complete L)
+  refine ⟨ℓ,he,fun g => ?_⟩
+  exact he.equivariant H (L.exterior.wit g).measurable (roll_meas g)
+    (L.exterior.preserve g (Replicas.reference H) (L.exterior.ref g))
+    (L.exterior.preserve g (Replicas.witness H) (L.exterior.wit g))
+    (L.exterior.read_lift g) (S.equivariant L g)
+
+end Szemeredi.Graph.Suffix.Selected
+end
+end
+
+/-! ## GraphEntrance -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+namespace Suffix
+
+open Replicas
+
+variable {k d a : ℕ} {Y : Type} [MeasurableSpace Y] [TopologicalSpace Y]
+    [BorelSpace Y] [MetrizableSpace Y] [SecondCountableTopology Y] [CompactSpace Y]
+    [StandardBorelSpace Y] [Nonempty Y]
+    {D : DiagramAt k d Y} {μ : ProbabilityMeasure (ShiftSpace k)}
+    {p : Ultrafilter Gamma} {α β : ProbabilityMeasure (space d Y)}
+    (L : Level D μ a) (S : Selected D a p)
+
+/-! # The actual stationary trace in a suffix extension -/
+
+structure Entry (L : Level D μ a) (S : Selected D a p) (α β : ProbabilityMeasure (space d Y)) where
+  grid : Moments.Grid.GridLaw D.ref D.wit α β
+  trace : Cell (Face d) Y → Alphabet k
+  conclusion : Moments.Grid.Entry (limit S.q ((production D a).maps.motion.graph D.wit))
+    D.ref D.wit α β (S.label L) trace
+  equiv : ∀ g, ∀ᵐ w ∂(D.wit : Measure _), trace (D.applyMaps (L.exterior.rep g) w) = roll g (trace w)
+  sample : Rejoin.Sample (D.wit : Measure (Cell (Face d) Y)) trace L.diagonal.x
+
+theorem make_entry (hd : 0 < d)
+    (H : Moments.Grid.GridLaw D.ref D.wit α β) : Nonempty (Entry L S α β) := by
+  cases d with
+  | zero => exact (Nat.not_lt_zero _ hd).elim
+  | succ n =>
+    obtain ⟨f,hf,he⟩ := S.witness_entry L H
+    obtain ⟨R⟩ := Rejoin.sample_exists (τ := (D.wit : Measure (Cell (Face _) Y)))
+      hf.meas L.diagonal.mp.measurable
+    exact ⟨⟨H,f,hf,he,R⟩⟩
+
+def rollIso (g : Axes k) : Alphabet k ≃ᵐ Alphabet k where
+  toFun := roll g
+  invFun := roll g⁻¹
+  left_inv y := by ext; simp [roll]
+  right_inv y := by ext; simp [roll]
+  measurable_toFun := roll_meas _
+  measurable_invFun := roll_meas _
+
+omit [StandardBorelSpace Y] [Nonempty Y] [TopologicalSpace Y] [BorelSpace Y]
+    [MetrizableSpace Y] [SecondCountableTopology Y] [CompactSpace Y] in
+theorem row_equiv (g : Axes k) (i : Fin d) :
+    ∀ᵐ z ∂(D.ref : Measure _), D.rows (D.applyMaps (L.exterior.rep g) z) i =
+      outside k a g (D.rows z i) :=
+  (D.href _).quasiMeasurePreserving.ae (L.exterior.equiv g i)
+
+omit [StandardBorelSpace Y] [Nonempty Y] [TopologicalSpace Y] [BorelSpace Y]
+    [MetrizableSpace Y] [SecondCountableTopology Y] [CompactSpace Y] in
+theorem common_equiv (g : Axes k) (i : Fin d) :
+    ∀ᵐ z ∂(D.wit : Measure _), L.diagonal.x (D.applyMaps (L.exterior.rep g) z) =
+      outside k a g (L.diagonal.x z) := by
+  filter_upwards [L.diagonal.equal,(L.exterior.wit g).quasiMeasurePreserving.ae L.diagonal.equal,
+    (D.hwit (D.face i)).quasiMeasurePreserving.ae (L.exterior.equiv g i)] with z hz ht he
+  rw [← ht i,← hz i]
+  exact he
+
+namespace Entry
+variable {L S} (R : Entry L S α β)
+
+def originLabel (L : Level D μ a) (S : Selected D a p) := S.label L ∘ view 0
+
+omit [StandardBorelSpace Y] [Nonempty Y] in
+theorem measurable_origin : Measurable (originLabel L S) :=
+  (S.measurable L).comp (view_meas _)
+
+include R in
+theorem law : (D.wit : Measure _).map R.trace = (α : Measure _).map (originLabel L S) := by
+  unfold originLabel
+  rw [← Measure.map_map (S.measurable L) (view_meas _),(R.grid.reference 0).map_eq]
+  exact R.conclusion.law
+
+end Entry
+end Suffix
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphJoint -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+namespace Suffix
+
+open Replicas
+
+variable {k d a : ℕ} {Y : Type} [MeasurableSpace Y] [TopologicalSpace Y]
+    [BorelSpace Y] [MetrizableSpace Y] [SecondCountableTopology Y] [CompactSpace Y]
+    [StandardBorelSpace Y] [Nonempty Y]
+    {D : DiagramAt k d Y} {μ : ProbabilityMeasure (ShiftSpace k)}
+    {p : Ultrafilter Gamma} {α β : ProbabilityMeasure (space d Y)}
+    (L : Level D μ a) (S : Selected D a p)
+
+/-! # The two laws after adjoining the physical coordinate -/
+namespace Entry
+
+abbrev film (d k : ℕ) (Y : Type) := space d Y × ShiftSpace k
+
+def stack (L : Level D μ a) (z : space d Y) : film d k Y := (z,L.diagonal.x (view 0 z))
+
+omit [StandardBorelSpace Y] [Nonempty Y] [TopologicalSpace Y] [BorelSpace Y]
+    [MetrizableSpace Y] [SecondCountableTopology Y] [CompactSpace Y] in
+theorem stack_meas : Measurable (stack L) :=
+  measurable_id.prodMk (L.diagonal.mp.measurable.comp (view_meas _))
+
+variable {L S} (R : Entry L S α β)
+
+def ref : ProbabilityMeasure (film d k Y) :=
+  ⟨R.sample.joint (α : Measure _) (originLabel L S),
+    (Measure.isProbabilityMeasure_map_iff (R.sample.drawn
+      (π := (α : Measure _)) (measurable_origin (L := L) (S := S))).measurable.aemeasurable).mpr
+        inferInstance⟩
+
+def wit (L : Level D μ a) (β : ProbabilityMeasure (space d Y)) : ProbabilityMeasure (film d k Y) :=
+  β.map (stack L)
+
+theorem paired :
+    (wit L β : Measure (film d k Y)).map (Prod.map (labels (S.label L)) id) =
+    (R.ref : Measure (film d k Y)).map (Prod.map (labels (S.label L)) id) := by
+  let : StandardBorelSpace (Alphabet k) := inferInstance
+  have : StandardBorelSpace (Moments.Grid.Off d → Alphabet k) := inferInstance
+  have hm := Moments.Grid.punctured_meas (S.measurable L)
+  change ((β : Measure _).map (stack L)).map _ = _
+  rw [Measure.map_map (hm.prodMap measurable_id) (stack_meas L)]
+  exact R.sample.entrance R.grid.witness hm measurable_origin hm R.law R.conclusion.puncture
+
+theorem ref_act (i : Fin d) (g : Axes k) : MeasurePreserving
+    (Prod.map (L.exterior.lift g) (outside k a g))
+    (R.ref : Measure (film d k Y)) (R.ref : Measure (film d k Y)) := by
+  refine R.sample.symmetry measurable_origin R.law
+    (L.exterior.preserve g (reference R.grid) (L.exterior.ref g)) (L.exterior.wit g)
+    (rollIso g) (continuous_symShift _).measurable ?_ (R.equiv g) (common_equiv L g i)
+  intro z
+  change S.label L (view 0 (L.exterior.lift g z)) = roll g (S.label L (view 0 z))
+  rw [L.exterior.read_lift,S.equivariant]
+
+include R in
+theorem wit_act (i : Fin d) (g : Axes k) : MeasurePreserving
+    (Prod.map (L.exterior.lift g) (outside k a g))
+    (wit L β : Measure (film d k Y)) (wit L β : Measure (film d k Y)) := by
+  have ht := L.exterior.preserve g (witness R.grid) (L.exterior.wit g)
+  have hm : Measurable (Prod.map (L.exterior.lift g) (outside k a g)) :=
+    ht.measurable.prodMap (continuous_symShift _).measurable
+  refine ⟨hm,?_⟩
+  change ((β : Measure _).map (stack L)).map _ = (β : Measure _).map (stack L)
+  rw [Measure.map_map hm (stack_meas L)]
+  have he : Prod.map (L.exterior.lift g) (outside k a g) ∘ stack L =ᵐ[(β : Measure _)]
+      stack L ∘ L.exterior.lift g := by
+    filter_upwards [R.grid.witness.quasiMeasurePreserving.ae (common_equiv L g i)] with z hz
+    refine Prod.ext ?_ ?_
+    · rfl
+    change outside k a g (L.diagonal.x (view 0 z)) = L.diagonal.x (view 0 (L.exterior.lift g z))
+    rw [L.exterior.read_lift]
+    exact hz.symm
+  rw [Measure.map_congr he,← Measure.map_map (stack_meas L) ht.measurable,ht.map_eq]
+
+end Entry
+end Suffix
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphAppend -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+namespace Suffix
+
+open Replicas
+
+variable {k d a : ℕ} {Y : Type} [MeasurableSpace Y] [TopologicalSpace Y]
+    [BorelSpace Y] [MetrizableSpace Y] [SecondCountableTopology Y] [CompactSpace Y]
+    [StandardBorelSpace Y] [Nonempty Y]
+    {D : DiagramAt k d Y} {μ : ProbabilityMeasure (ShiftSpace k)}
+    {p : Ultrafilter Gamma} {α β : ProbabilityMeasure (space d Y)}
+    (L : Level D μ a) (S : Selected D a p)
+
+/-! # Attaching one row on an arbitrary infinite auxiliary part -/
+
+set_option maxHeartbeats 1200000
+namespace Entry
+open Parts MeasurableSpace
+variable {L S} (R : Entry L S α β) {B : Set ℕ}
+
+omit [Nonempty Y] in
+theorem layer_action (g : Axes k) (j : Face (d+1)) :
+    Measurable[layers (S.label L) B j,layers (S.label L) B j] (L.exterior.lift g) := by
+  by_cases hj : star j
+  · rw [show layers (S.label L) B j =
+        scope (id : Cell (Face d) Y → Cell (Face d) Y) B (tail j) by simp [layers,Split.combined,hj]]
+    exact Replicas.stable (L.exterior.ref g).measurable (L.exterior.read_lift g)
+  · rw [show layers (S.label L) B j = scope (S.label L) B (tail j)
+        by simp [layers,Split.combined,hj]]
+    apply Replicas.stable (roll_meas g)
+    intro s z
+    rw [L.exterior.read_lift,S.equivariant]
+
+omit [Nonempty Y] in
+theorem read_row (hB : B.Nonempty) (i : Fin d) :
+    Measurable[layers (S.label L) B (opposite i.succ)] (fun z => D.rows (view 0 z) i) := by
+  rw [show layers (S.label L) B (opposite i.succ) =
+        scope (id : Cell (Face d) Y → Cell (Face d) Y) B (opposite i).val
+        by simp [opposite_succ,layers,Split.combined]]
+  unfold Diagram.rows
+  rw [L.geometry]
+  exact (D.meas i).comp (read_old i hB)
+
+theorem draw_local :
+    Measurable[(layers (S.label L) B (topFace d)).prod inferInstance]
+      (fun z => R.sample.draw (originLabel L S z.1,z.2)) := by
+  have h : Measurable[layers (S.label L) B (topFace d)] (originLabel L S) := by
+    rw [show layers (S.label L) B (topFace d) = scope (S.label L) B Finset.univ
+        by simp [topFace,opposite_zero,layers,Split.combined]]
+    exact scope_read (fun i => Or.inr ⟨Finset.mem_univ i,rfl⟩)
+  exact R.sample.hf.comp (h.prodMap measurable_id)
+
+omit [StandardBorelSpace Y] [Nonempty Y] [TopologicalSpace Y] [BorelSpace Y]
+    [MetrizableSpace Y] [SecondCountableTopology Y] [CompactSpace Y] in
+theorem stack_mp (β : ProbabilityMeasure (space d Y)) :
+    MeasurePreserving (stack L) (β : Measure _) (wit L β : Measure _) := ⟨stack_meas L,rfl⟩
+
+set_option maxHeartbeats 1200000 in
+def adjoin (i₀ : Fin d) (hB : B.Infinite) (h0 : 0 ∉ B)
+    (H : Split (α : Measure _) (scope id B) (scope (S.label L) B)) :
+    Adjoin (space d Y) μ d a := by
+  have hle (i) : layers (S.label L) B i ≤ (inferInstance : MeasurableSpace (space d Y)) :=
+    (H.combined_le i).trans (H.le _)
+  refine {
+    base := α
+    M := layers (S.label L) B
+    le := hle
+    cg := region_cg
+    mono := H.combined_mono
+    rel := H.hierarchy
+    ρ := R.ref
+    ω := wit L β
+    draw := fun z => R.sample.draw (originLabel L S z.1,z.2)
+    local_draw := R.draw_local
+    sampling := R.sample.drawn measurable_origin
+    labels := label_agree (S.measurable L) h0 R.paired.symm
+    old := ?_
+    T := L.exterior.lift
+    ht := L.exterior.lift_one
+    hm := L.exterior.lift_mul
+    stable := layer_action
+    ref := R.ref_act i₀
+    wit := R.wit_act i₀
+    row := fun i z => D.rows (view 0 z) i
+    read := read_row hB.nonempty
+    equiv := ?_
+    diag := ?_
+    mp := ?_ }
+  · intro i hi A hA
+    obtain ⟨r,hr⟩ := old_region (S.measurable L) hi h0
+    have ha := restricted (reference R.grid) (witness R.grid) r
+    rw [← (stack_mp (L := L) β).map_eq,Measure.map_apply (stack_meas L) (measurable_fst (hle i _ hA))]
+    exact ha _ (hr _ hA)
+  · intro g i
+    filter_upwards [(R.grid.reference 0).quasiMeasurePreserving.ae (row_equiv L g i)] with z hz
+    rw [L.exterior.read_lift]
+    exact hz
+  · rw [← (stack_mp (L := L) β).map_eq]
+    have hm : MeasurableSet {z : film d k Y | ∀ i, D.rows (view 0 z.1) i = z.2} := by
+      rw [ofPred_forall]
+      exact MeasurableSet.iInter fun i => measurableSet_eq_fun
+        ((measurable_pi_apply i).comp (D.rows_meas.comp ((view_meas _).comp measurable_fst))) measurable_snd
+    exact (ae_map_iff (stack_meas L).aemeasurable hm).mpr
+      (R.grid.witness.quasiMeasurePreserving.ae L.diagonal.equal)
+  · refine ⟨measurable_snd,?_⟩
+    rw [← (stack_mp (L := L) β).map_eq,Measure.map_map measurable_snd (stack_meas L)]
+    exact (L.diagonal.mp.comp R.grid.witness).map_eq
+
+end Entry
+end Suffix
+end Szemeredi.Graph
+end
+end
+
+/-! ## ArrayCopies -/
+
+/-! # Local sampling for a jointly exchangeable observation and a replicated process -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace
+
+namespace Szemeredi.Seeds.Array
+
+variable {Ω : Type} {d k : ℕ} {B : Set ℕ} {x : Cell d}
+  {I : Finset (Fin d)} {F : Bits d Ω}
+
+def vary (x : Cell d) (e : I ≃ Fin k) (φ : ℕ ↪ ↥(Bᶜ : Set ℕ)) (t : Cell k) (j : Fin d) : ℕ :=
+  if h : j ∈ I then φ (t (e ⟨j,h⟩)) else x j
+
+theorem vary_fresh (hx : ∀ i, x i ∉ B) (e : I ≃ Fin k) (φ : ℕ ↪ ↥(Bᶜ : Set ℕ)) (t : Cell k) :
+    ∀ i, vary x e φ t i ∉ B := by
+  intro i
+  unfold vary
+  split
+  · exact (φ _).prop
+  · exact hx _
+
+theorem vary_ne (x : Cell d) (e : I ≃ Fin k) (φ : ℕ ↪ ↥(Bᶜ : Set ℕ)) {t u : Cell k} (h : t ≠ u) :
+    ∃ j ∈ I, vary x e φ t j ≠ vary x e φ u j := by
+  obtain ⟨i,hi⟩ := not_forall.mp (mt funext h)
+  refine ⟨(e.symm i).val,(e.symm i).prop,?_⟩
+  simp only [vary,dite_eq_left (e.symm i).prop,e.apply_symm_apply]
+  exact fun he => hi (φ.injective (Subtype.ext he))
+
+def motion (x : Cell d) (e : I ≃ Fin k) (φ : ℕ ↪ ↥(Bᶜ : Set ℕ)) (t : Cell k) (j : Fin d) :=
+  Equiv.swap (x j) (vary x e φ t j)
+
+theorem motion_omits (hx : ∀ i, x i ∉ B) (e : I ≃ Fin k) (φ : ℕ ↪ ↥(Bᶜ : Set ℕ))
+    (i : Fin k) {t u : Cell k} (h : ∀ j, j ≠ i → t j = u j)
+    {a : Addr d} (ha : a ∈ block B x (I.erase (e.symm i).val)) :
+    rename (motion x e φ t) a = rename (motion x e φ u) a := by
+  refine Prod.ext (funext fun j => ?_) rfl
+  by_cases hi : j ∈ I
+  · by_cases hji : e ⟨j,hi⟩ = i
+    · have hj : j = (e.symm i).val := by rw [← hji,e.symm_apply_apply]
+      have hb := (ha j).resolve_right fun p => (Finset.mem_erase.mp p.1).1 hj
+      change Equiv.swap _ _ (a.1 j) = Equiv.swap _ _ (a.1 j)
+      rw [Equiv.swap_apply_of_ne_of_ne (ne_of_mem_of_not_mem hb (hx j))
+        (ne_of_mem_of_not_mem hb (vary_fresh hx e φ t j)),
+        Equiv.swap_apply_of_ne_of_ne (ne_of_mem_of_not_mem hb (hx j))
+        (ne_of_mem_of_not_mem hb (vary_fresh hx e φ u j))]
+    simp only [rename,motion,vary,dite_eq_left hi,h _ hji]
+  simp only [rename,motion,vary,dite_eq_right hi]
+
+variable [m₀ : MeasurableSpace Ω] {μ : Measure Ω} [IsProbabilityMeasure μ]
+
+/-- One replicated type of the exposed process. A copy at a different
+index tuple lies in the exterior field. Permutations also act on F. -/
+structure Copies (μ : Measure Ω) (F : Bits d Ω) (I : Finset (Fin d))
+    (m p : Cell d → MeasurableSpace Ω) where
+  le : ∀ x, m x ≤ m₀
+  parent : ∀ x, p x ≤ m x
+  exterior : Cell d → MeasurableSpace Ω
+  bound : ∀ x, exterior x ≤ m₀
+  other : ∀ x y, (∃ i ∈ I, y i ≠ x i) → m y ≤ exterior x
+  relative : ∀ x, RelativeTo μ (m x) (exterior x) (p x)
+  swap : ∀ x y, ∃ T : Ω → Ω, MeasurePreserving T μ μ ∧ (m x).comap T = m y ∧
+    (p x).comap T = p y ∧ ∀ a, T ⁻¹' F a = F (rename (fun j => Equiv.swap (x j) (y j)) a)
+
+variable {m p : Cell d → MeasurableSpace Ω}
+
+theorem Copies.local (C : Copies μ F I m p) (hB : Bᶜ.Infinite)
+    (hx : ∀ i, x i ∉ B) (hF : ∀ a, MeasurableSet (F a))
+    (hp : p x ≤ strict F B x I) : RelativeTo μ (m x) (strict F B x I) (p x) := by
+  let e := Fintype.equivFin I
+  by_cases h : Fintype.card I = 0
+  · have he : strict F B x I = ⊥ := by
+      have := Fintype.card_eq_zero_iff.mp h
+      exact le_antisymm (iSup_le fun i => isEmptyElim i) bot_le
+    rw [le_antisymm hp (he.le.trans bot_le)]
+    exact fun _ _ => EventuallyEq.rfl
+  let φ := Set.Infinite.natEmbedding _ hB
+  let y := vary x e φ
+  choose T ht hm hpar hf using fun t => C.swap x (y t)
+  let H : Replicated μ (Fintype.card I) :=
+    { T := T
+      mp := ht
+      node := m x
+      parent := p x
+      node_le := C.le _
+      parent_le := C.parent _
+      outside := fun t => C.exterior (y t)
+      outside_le := fun t => C.bound _
+      other_le := fun t u h => (hm u).le.trans (C.other _ _ (vary_ne x e φ h))
+      relative := fun t => by rw [hm,hpar]; exact C.relative _ }
+  let R := fun i => scope F B x (I.erase (e.symm i).val)
+  have ho : OmitsField H R := by
+    intro i t u hu
+    apply equal_preimages
+    intro a ha
+    change T t ⁻¹' F a = T u ⁻¹' F a
+    rw [hf,hf]
+    exact congrArg _ (motion_omits hx e φ i hu ha)
+  have he : strict F B x I = ⨆ i, R i := by
+    apply le_antisymm
+    · refine iSup_le fun i => le_iSup_of_le (e i) ?_
+      simp [R]
+    · exact iSup_le fun i => le_iSup (fun j : I => scope F B x (I.erase j.val)) (e.symm i)
+  rw [he] at hp ⊢
+  exact local_sampling H R h (fun _ => field_le hF _) ho hp
+
+end Szemeredi.Seeds.Array
+end
+end
+
+/-! ## ArrayRaw -/
+
+/-! # Residual sampling from raw replicated observations -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace
+
+namespace Szemeredi.Graph
+
+variable {Ω J X Y : Type} [MeasurableSpace Ω] [PartialOrder J]
+  [MeasurableSpace X] [MeasurableSpace Y] {μ : Measure Ω}
+
+theorem Split.conditional {a : Ω → Cell J X} {b : Ω → Cell J Y}
+    (h : Split μ (Lift.obs b) (Lift.obs a)) (ha : Measurable a) (hb : Measurable b) :
+    Lift.Conditional μ a b :=
+  ⟨ha,hb,h.sub,Split.below_self _ h.mono,h.separate,h.labels⟩
+
+end Szemeredi.Graph
+
+namespace Szemeredi.Seeds.Array
+
+open Graph (Face)
+
+variable {Ω : Type} {d : ℕ} {B : Set ℕ} {x : Cell d} {F : Bits d Ω}
+
+abbrev faceField (F : Bits d Ω) (B : Set ℕ) (x : Cell d) (i : Face d) :=
+  scope F B x i.val
+
+theorem face_lower (F : Bits d Ω) (B : Set ℕ) (x : Cell d) (i : Face d) :
+    Graph.lower (faceField F B x) i = strict F B x i.val := by
+  rw [strict_eq_lower]
+  apply le_antisymm
+  · exact iSup_le fun j => iSup_le fun hj =>
+      le_localField _ (show j.val ∈ Iio i.val from hj)
+  refine iSup_le fun j => iSup_le fun hj => ?_
+  have ht : j < i.val := hj
+  have hn : j ≠ Finset.univ := ne_of_lt (ht.trans_le (Finset.subset_univ _))
+  exact le_localField (faceField F B x) (show (⟨j,hn⟩ : Face d) ∈ Iio i from ht)
+
+def record (F : Bits d Ω) (B : Set ℕ) (x : Cell d) (w : Ω) (i : Face d) : Code d :=
+  mask F (block B x i.val) w
+
+theorem record_field (F : Bits d Ω) (B : Set ℕ) (x : Cell d) :
+    Graph.Lift.obs (record F B x) = faceField F B x :=
+  funext fun i => observed_mask F (block B x i.val)
+
+variable [m₀ : MeasurableSpace Ω] {μ : Measure Ω} [IsProbabilityMeasure μ]
+  {M : Cell d → Face d → MeasurableSpace Ω}
+
+theorem record_meas (hF : ∀ a, MeasurableSet (F a)) : Measurable (record F B x) := by
+  apply Measurable.of_eval
+  intro i
+  apply measurable_iff_comap_le.mpr
+  exact (observed_mask F (block B x i.val)).le.trans (field_le hF _)
+
+theorem split_copies (hB : B.Infinite) (hB' : Bᶜ.Infinite) (hx : ∀ i, x i ∉ B)
+    (hF : ∀ a, MeasurableSet (F a)) (he : Exchangeable μ F)
+    (hc : ∀ j : Face d, Nonempty (Copies μ F j.val (fun y => M y j)
+      (fun y => Graph.lower (M y) j)))
+    (hs : ∀ j, M x j ≤ faceField F B x j) (hm : Monotone (M x)) :
+    Graph.Split μ (faceField F B x) (M x) := by
+  refine ⟨fun _ => field_le hF _,hs,fun _ _ h => scope_mono h,hm,?_,?_⟩
+  · intro i
+    rw [face_lower]
+    apply (subgrid_scope hB hx hF he i.val).shrink (field_le hF _) (field_le hF _)
+    · refine iSup_le fun j => iSup_le fun hj => scope_outside hx ?_
+      obtain ⟨k,hk,hn⟩ := Finset.not_subset.mp (show ¬ i.val ⊆ j.val from hj)
+      exact ⟨k,hk,Or.inl hn⟩
+    rw [← face_lower]
+    exact Graph.Split.past _ _
+  intro i
+  rw [face_lower]
+  obtain ⟨C⟩ := hc i
+  apply C.local hB' hx hF
+  rw [← face_lower]
+  exact iSup_mono fun _ => iSup_mono fun _ => hs _
+
+theorem local_copies {X : Type} [MeasurableSpace X] {a : Ω → Graph.Cell (Face d) X}
+    (hB : B.Infinite) (hB' : Bᶜ.Infinite) (hx : ∀ i, x i ∉ B)
+    (hF : ∀ z, MeasurableSet (F z)) (he : Exchangeable μ F)
+    (hc : ∀ j : Face d, Nonempty (Copies μ F j.val (fun y => M y j)
+      (fun y => Graph.lower (M y) j)))
+    (hs : ∀ j, M x j ≤ faceField F B x j) (hm : Monotone (M x))
+    (ha : Measurable a) (ha' : Graph.Lift.obs a = M x) :
+    Graph.Lift.Conditional μ a (record F B x) := by
+  refine Graph.Split.conditional ?_ ha (record_meas hF)
+  rw [ha',record_field]
+  exact split_copies hB hB' hx hF he hc hs hm
+
+end Szemeredi.Seeds.Array
+end
+end
+
+/-! ## ArrayTensor -/
+
+/-! # Tensor products of the local projection identity -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace
+
+namespace Szemeredi.Seeds
+
+variable {Ω U : Type} {a r p : MeasurableSpace Ω} {b s q : MeasurableSpace U}
+  [mo : MeasurableSpace Ω] [mu : MeasurableSpace U]
+  {μ : Measure Ω} {ν : Measure U} [IsProbabilityMeasure μ] [IsProbabilityMeasure ν]
+  {A : Set Ω} {B : Set U}
+
+omit mo mu in
+theorem rectangles_space (a : MeasurableSpace Ω) (b : MeasurableSpace U) :
+    a.prod b = generateFrom (Set.image2 (· ×ˢ ·)
+      {E | MeasurableSet[a] E} {D | MeasurableSet[b] D}) := by
+  let _ := a
+  let _ := b
+  exact (generateFrom_eq_prod generateFrom_measurableSet generateFrom_measurableSet
+    isCountablySpanning_measurableSet isCountablySpanning_measurableSet).symm
+
+theorem paired_le (ha : a ≤ mo) (hb : b ≤ mu) :
+    a.prod b ≤ (inferInstance : MeasurableSpace (Ω × U)) :=
+  sup_le_sup (comap_mono ha) (comap_mono hb)
+
+theorem cond_product (hp : p ≤ mo) (hq : q ≤ mu)
+    (ha : MeasurableSet A) (hb : MeasurableSet B) :
+    (μ.prod ν)[bit (A ×ˢ B) | p.prod q] =ᵐ[μ.prod ν]
+      fun z => μ[bit A | p] z.1 * ν[bit B | q] z.2 := by
+  let g := fun z : Ω × U => μ[bit A | p] z.1 * ν[bit B | q] z.2
+  have hm : Measurable[p.prod q] g := by
+    have hf : Measurable[p.prod q,p] Prod.fst := Measurable.of_comap_le le_sup_left
+    have hs : Measurable[p.prod q,q] Prod.snd := Measurable.of_comap_le le_sup_right
+    exact (stronglyMeasurable_condExp.measurable.comp hf).mul
+      (stronglyMeasurable_condExp.measurable.comp hs)
+  have hi : Integrable g (μ.prod ν) := integrable_condExp.mul_prod integrable_condExp
+  have ht := integrable_bit (μ := μ.prod ν) (ha.prod hb)
+  refine (ae_eq_condExp_of_forall_setIntegral_eq (paired_le hp hq) ht
+    (fun _ _ _ => hi.integrableOn) ?_ hm.aestronglyMeasurable).symm
+  intro D hd _
+  have he : bit (A ×ˢ B) = fun z : Ω × U => bit A z.1 * bit B z.2 := by
+    ext z
+    by_cases h₁ : z.1 ∈ A <;> by_cases h₂ : z.2 ∈ B <;> simp [bit,h₁,h₂]
+  have step : ∀ E F, MeasurableSet[p] E → MeasurableSet[q] F →
+      (∫ z in E ×ˢ F, (g - bit (A ×ˢ B)) z ∂μ.prod ν) = 0 := by
+    intro E F hE hF
+    rw [integral_sub' hi.integrableOn ht.integrableOn,he]
+    unfold g
+    rw [setIntegral_prod_mul,setIntegral_prod_mul,setIntegral_condExp hp (integrable_bit ha) hE,
+      setIntegral_condExp hq (integrable_bit hb) hF,sub_self]
+  have hz := step univ univ .univ .univ
+  rw [univ_prod_univ,setIntegral_univ] at hz
+  have hpi : IsPiSystem (Set.image2 (· ×ˢ ·)
+      {E | MeasurableSet[p] E} {D | MeasurableSet[q] D}) := by
+    let _ := p
+    let _ := q
+    exact isPiSystem_measurableSet.prod isPiSystem_measurableSet
+  have hh := extend_zero (paired_le hp hq) (rectangles_space p q) hpi
+    (hi.sub ht) hz (by rintro _ ⟨E,hE,F,hF,rfl⟩; exact step E F hE hF) D hd
+  rw [integral_sub' hi.integrableOn ht.integrableOn,sub_eq_zero] at hh
+  exact hh
+
+theorem RelativeTo.tensor (h : RelativeTo μ a r p) (g : RelativeTo ν b s q)
+    (ha : a ≤ mo) (hb : b ≤ mu) (hr : r ≤ mo) (hs : s ≤ mu) (hp : p ≤ r) (hq : q ≤ s) :
+    RelativeTo (μ.prod ν) (a.prod b) (r.prod s) (p.prod q) := by
+  have rect : ∀ (u : MeasurableSpace Ω) (v : MeasurableSpace U),
+      IsPiSystem (Set.image2 (· ×ˢ ·) {E | MeasurableSet[u] E} {D | MeasurableSet[v] D}) := by
+    intro u v
+    exact isPiSystem_measurableSet.prod isPiSystem_measurableSet
+  refine relative_of_generators (paired_le ha hb) (paired_le hr hs)
+    (sup_le_sup (comap_mono hp) (comap_mono hq))
+    (rectangles_space a b) (rect _ _) (rectangles_space r s) (rect _ _) ?_
+  rintro _ ⟨A,hA,B,hB,rfl⟩ _ ⟨E,hE,F,hF,rfl⟩
+  have ha' := ha _ hA
+  have hb' := hb _ hB
+  have ht := cond_product (μ := μ) (ν := ν) (hp.trans hr) (hq.trans hs) ha' hb'
+  rw [residual,integral_sub' (integrable_bit (ha'.prod hb')).integrableOn
+    integrable_condExp.integrableOn,sub_eq_zero,integral_congr_ae (ae_restrict_of_ae ht)]
+  have he : bit (A ×ˢ B) = fun z : Ω × U => bit A z.1 * bit B z.2 := by
+    ext z
+    by_cases h₁ : z.1 ∈ A <;> by_cases h₂ : z.2 ∈ B <;> simp [bit,h₁,h₂]
+  rw [he,setIntegral_prod_mul,setIntegral_prod_mul,
+    ← integral_congr_ae (ae_restrict_of_ae (h A hA)),
+    ← integral_congr_ae (ae_restrict_of_ae (g B hB)),
+    setIntegral_condExp hr (integrable_bit ha') hE,setIntegral_condExp hs (integrable_bit hb') hF]
+
+end Szemeredi.Seeds
+end
+end
+
+/-! ## ArrayBranch -/
+
+/-!
+# Two countable index supplies
+
+Even entries are the replicated distinguished locations. Odd entries
+are auxiliary locations. A branch at y keeps the distinguished location
+y in every direction and all auxiliary locations there.
+-/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace
+
+namespace Szemeredi.Seeds.Grid
+
+open Graph (Face Cell Hierarchy coordinate field)
+
+variable {d : ℕ}
+
+def reindex (f : Fin d → ℕ → ℕ) (u : Node d) : Node d := by
+  refine ⟨fun i => (u.val i).map (f i),?_⟩
+  obtain ⟨i,hi⟩ := u.prop
+  exact ⟨i,by simp [hi]⟩
+
+@[simp] theorem reindex_val (f : Fin d → ℕ → ℕ) (u : Node d) (i : Fin d) :
+    (reindex f u).val i = (u.val i).map (f i) := rfl
+
+theorem reindex_cell (f : Fin d → ℕ → ℕ) (s : Fin d → ℕ) (j : Face d) :
+    reindex f (cell s j) = cell (fun i => f i (s i)) j := by
+  refine Subtype.ext (funext fun i => ?_)
+  by_cases h : i ∈ j.val <;> simp [h]
+
+theorem reindex_injective {f : Fin d → ℕ → ℕ} (h : ∀ i, Function.Injective (f i)) :
+    Function.Injective (reindex f) := by
+  intro u v he
+  refine Subtype.ext (funext fun i => ?_)
+  have ht : (u.val i).map (f i) = (v.val i).map (f i) := congrFun (congrArg Subtype.val he) i
+  cases hu : u.val i <;> cases hv : v.val i <;> simp [hu,hv] at ht ⊢
+  exact h i ht
+
+def evenPerm (σ : Equiv.Perm ℕ) : Equiv.Perm ℕ where
+  toFun n := if n % 2 = 0 then 2 * σ (n/2) else n
+  invFun n := if n % 2 = 0 then 2 * σ.symm (n/2) else n
+  left_inv n := by
+    by_cases h : n % 2 = 0
+    · simp [h]
+      omega
+    simp [h]
+  right_inv n := by
+    by_cases h : n % 2 = 0
+    · simp [h]
+      omega
+    simp [h]
+
+def evenAt (σ : Fin d → Equiv.Perm ℕ) (i : Fin d) := evenPerm (σ i)
+
+def shell (x : ℕ) (n : ℕ) : ℕ := if n = 0 then 2 * x else 2 * n - 1
+
+theorem shell_inj (x : ℕ) : Function.Injective (shell x) := by
+  intro a b h
+  unfold shell at h
+  split at h <;> split at h <;> omega
+
+theorem shell_perm (σ : Equiv.Perm ℕ) (x n : ℕ) : evenPerm σ (shell x n) = shell (σ x) n := by
+  by_cases h : n = 0
+  · simp [shell,h,evenPerm]
+  have ho : (2*n-1) % 2 ≠ 0 := by omega
+  simp [shell,h,evenPerm,ho]
+
+def branch (s : Fin d → ℕ) := reindex (fun i => shell (s i))
+
+theorem branch_inj (s : Fin d → ℕ) : Function.Injective (branch s) :=
+  reindex_injective fun _ => shell_inj _
+
+theorem branch_perm (σ : Fin d → Equiv.Perm ℕ) (s : Fin d → ℕ) (u : Node d) :
+    rename (evenAt σ) (branch s u) = branch (fun i => σ i (s i)) u := by
+  refine Subtype.ext (funext fun i => ?_)
+  cases h : u.val i <;> simp [rename,evenAt,branch,h,shell_perm]
+
+def active (u : Node d) : Node d := by
+  refine ⟨fun i => (u.val i).bind (fun n => if n%2=0 then some (n/2) else none),?_⟩
+  obtain ⟨i,hi⟩ := u.prop
+  exact ⟨i,by simp [hi]⟩
+
+theorem active_some (u : Node d) (i : Fin d) (n : ℕ) :
+    (active u).val i = some n ↔ u.val i = some (2*n) := by
+  cases h : u.val i with
+  | none => simp [active,h]
+  | some t =>
+    by_cases he : t % 2 = 0 <;> simp [active,h,he] <;> omega
+
+def zeroSupport (u : Node d) : Face d := by
+  refine ⟨Finset.univ.filter (fun i => u.val i = some 0),?_⟩
+  obtain ⟨i,hi⟩ := u.prop
+  intro h
+  have hh : i ∈ Finset.univ.filter (fun j => u.val j = some 0) :=
+    h.symm ▸ Finset.mem_univ i
+  have he := (Finset.mem_filter.mp hh).2
+  simp [hi] at he
+
+@[simp] theorem mem_zeroSupport (u : Node d) (i : Fin d) :
+    i ∈ (zeroSupport u).val ↔ u.val i = some 0 := by simp [zeroSupport]
+
+theorem active_branch (s : Fin d → ℕ) (u : Node d) :
+    active (branch s u) = cell s (zeroSupport u) := by
+  refine Subtype.ext (funext fun i => ?_)
+  cases h : u.val i with
+  | none => simp [active,branch,h]
+  | some t =>
+    by_cases ht : t = 0
+    · simp [active,branch,h,ht,shell]
+    have he : (2*t-1)%2 ≠ 0 := by omega
+    simp [active,branch,h,ht,shell,he]
+
+def collapse (u : Node d) := reindex (fun _ n => if n%2=0 then 0 else (n+1)/2) u
+
+theorem branch_collapse (s : Fin d → ℕ) (u : Node d) (j : Face d)
+    (h : active u ≤ cell s j) : branch s (collapse u) = u := by
+  refine Subtype.ext (funext fun i => ?_)
+  cases he : u.val i with
+  | none => simp [branch,collapse,he]
+  | some t =>
+    by_cases ht : t%2=0
+    · have hi := h i (t/2) ((active_some _ _ _).mpr (by rw [he]; congr 1; omega))
+      simp only [cell_val] at hi
+      split at hi
+      · have h' := Option.some.inj hi
+        simp [branch,collapse,he,ht,shell,h']
+        omega
+      contradiction
+    have hn : (t+1)/2 ≠ 0 := by omega
+    simp [branch,collapse,he,ht,shell,hn]
+    omega
+
+theorem active_le_iff (s : Fin d → ℕ) (u : Node d) (j : Face d) :
+    active u ≤ cell s j ↔ ∃ v : Node d, zeroSupport v ≤ j ∧ branch s v = u := by
+  constructor
+  · intro h
+    have he := branch_collapse s u j h
+    refine ⟨collapse u,?_,he⟩
+    have hi := support_mono (show active (branch s (collapse u)) ≤ cell s j by rw [he]; exact h)
+    simpa [active_branch] using hi
+  rintro ⟨v,hv,rfl⟩
+  rw [active_branch]
+  exact cell_mono _ hv
+
+end Szemeredi.Seeds.Grid
+end
+end
+
+/-! ## ArraySlab -/
+
+/-! # Grouping independent auxiliaries by their distinguished support -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace ProbabilityTheory
+
+namespace Szemeredi.Seeds.Grid
+
+open Graph (Face Cell Hierarchy coordinate field)
+open Graph.Hierarchy (Aux Keys uniform World extended)
+
+variable {d : ℕ} {X : Type} [MeasurableSpace X]
+
+def Base (μ : Measure (Full d X)) : Prop :=
+  ∀ u : Node d, RelativeTo μ (coordinate X u) (field X {v | ¬ u ≤ v}) (field X (Iio u))
+
+abbrev slab {I : Type} (Y : Type) [MeasurableSpace Y]
+    (p : I → Node d) (u : Node d) := field Y {v | p v ≤ u}
+
+abbrev past {I : Type} (Y : Type) [MeasurableSpace Y]
+    (p : I → Node d) (u : Node d) := field Y {v | p v < u}
+
+abbrev rest {I : Type} (Y : Type) [MeasurableSpace Y]
+    (p : I → Node d) (u : Node d) := field Y {v | ¬ u ≤ p v}
+
+section
+variable {I Y : Type} [MeasurableSpace Y] {u v : Node d} {p : I → Node d}
+
+theorem slab_mono (h : u ≤ v) : slab Y p u ≤ slab Y p v :=
+  iSup_le fun i => iSup_le fun hi => le_localField _ (show p i ≤ v from le_trans hi h)
+
+theorem slab_below : past Y p u ≤ slab Y p u :=
+  iSup_le fun i => iSup_le fun hi => le_localField _ (show p i ≤ u from (show p i < u from hi).le)
+
+theorem past_rest : past Y p u ≤ rest Y p u :=
+  iSup_le fun i => iSup_le fun hi =>
+    le_localField _ (show ¬ u ≤ p i from (show p i < u from hi).not_ge)
+
+theorem slab_rest (h : ¬ u ≤ v) : slab Y p v ≤ rest Y p u :=
+  iSup_le fun i => iSup_le fun hi =>
+    le_localField _ (show ¬ u ≤ p i from fun he => h (le_trans he hi))
+
+theorem slab_lower (Y : Type) [MeasurableSpace Y] (p : I → Node d)
+    (x : Fin d → ℕ) (j : Face d) :
+    Graph.lower (fun i => slab Y p (cell x i)) j = past Y p (cell x j) := by
+  apply le_antisymm
+  · exact iSup_le fun i => iSup_le fun hi => iSup_le fun v => iSup_le fun hv =>
+      le_localField (coordinate Y) (show v ∈ {v | p v < cell x j} from
+        lt_of_le_of_lt hv (cell_lt hi))
+  refine iSup_le fun v => iSup_le fun hv => ?_
+  have ht : p v < cell x j := hv
+  have hi : support (p v) < j := by
+    have he := support_strict ht
+    rwa [support_cell] at he
+  refine le_iSup₂_of_le (support (p v)) hi ?_
+  exact le_localField (coordinate Y)
+    (show v ∈ {i | p i ≤ cell x (support (p v))} from (cell_of_le ht.le).ge)
+
+end
+
+theorem slab_split {I : Type} (Y : Type) [MeasurableSpace Y] (p : I → Node d) (u : Node d) :
+    slab Y p u = field Y {v | p v = u} ⊔ past Y p u := by
+  apply le_antisymm
+  · refine iSup_le fun i => iSup_le fun hi => ?_
+    rcases (show p i ≤ u from hi).eq_or_lt with h|h
+    · exact (le_localField (coordinate Y) (show i ∈ {v | p v = u} from h)).trans le_sup_left
+    exact (le_localField (coordinate Y) (show i ∈ {v | p v < u} from h)).trans le_sup_right
+  · exact sup_le (iSup_le fun i => iSup_le fun hi =>
+      le_localField (coordinate Y) (show i ∈ {v | p v ≤ u} from (show p i = u from hi).le)) slab_below
+
+theorem auxiliary_slab (u : Node d) :
+    RelativeTo (noise (Node d)) (slab unitInterval active u)
+      (rest unitInterval active u) (past unitInterval active u) := by
+  have hd : Disjoint {i | active i = u} {i | ¬ u ≤ active i} :=
+    disjoint_left.mpr fun _ he hh => hh (show u = active _ from Eq.symm he).le
+  exact relative_of_innovation (Graph.Hierarchy.field_le _ _) (Graph.Hierarchy.field_le _ _)
+    past_rest (indep_iSup_of_disjoint Independent.factor_le (independent_fields _) hd)
+    (slab_split _ _ _).le
+
+variable {μ : Measure (Full d X)} [IsProbabilityMeasure μ]
+
+theorem Base.slab_relative (h : Base μ) (u : Node d) :
+    RelativeTo μ (slab X id u) (rest X id u) (past X id u) := by
+  have ht : slab X id u = coordinate X u ⊔ past X id u := by
+    rw [slab_split]
+    simp [field,localField]
+  have hm := Graph.Hierarchy.field_le X {i | ¬ u ≤ i}
+  have he := (h u).expose_from hm (measurable_pi_apply u).comap_le
+    (past_rest (p := id) (u := u)) le_sup_right (past_rest (p := id) (u := u))
+  rw [sup_idem] at he
+  rw [ht]
+  exact he.symm hm (sup_le (measurable_pi_apply u).comap_le (Graph.Hierarchy.field_le _ _))
+    (past_rest (p := id) (u := u))
+
+end Szemeredi.Seeds.Grid
+end
+end
+
+/-! ## ArrayPacket -/
+
+/-! # Packaging the marked node and the auxiliary seeds on its lower faces -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace
+open scoped Classical
+
+namespace Szemeredi.Seeds.Grid
+
+open Graph (Face Cell Hierarchy coordinate field)
+open Graph.Hierarchy (Aux Keys uniform World extended)
+
+variable {d : ℕ} {X : Type} [MeasurableSpace X]
+
+def pad {J I : Type} (base : X) (e : I → J) (C : Set I) (z : J → X) (i : I) : X :=
+  if i ∈ C then z (e i) else base
+
+theorem pad_field {J I : Type} (base : X) (e : I → J) (C : Set I) :
+    observed (pad base e C) = field X (e '' C) := by
+  rw [observed_pi]
+  apply le_antisymm
+  · refine iSup_le fun i => ?_
+    by_cases h : i ∈ C
+    · simp only [pad,ite_eq_left h]
+      exact le_localField (coordinate X) (mem_image_of_mem _ h)
+    simp [pad,h,observed]
+  · refine iSup_le fun j => iSup_le fun hj => ?_
+    obtain ⟨i,hi,rfl⟩ := hj
+    refine le_iSup_of_le i ?_
+    simp only [pad,ite_eq_left hi]
+    exact le_rfl
+
+theorem below_image (s : Fin d → ℕ) (j : Face d) :
+    cell s '' Iic j = Iic (cell s j) := by
+  apply subset_antisymm
+  · rintro _ ⟨i,hi,rfl⟩
+    exact cell_mono s hi
+  · intro u hu
+    have ht := support_mono (show u ≤ cell s j from hu)
+    rw [support_cell] at ht
+    exact ⟨_,ht,cell_of_le hu⟩
+
+abbrev Pack (d : ℕ) (X : Type) := Cell (Face d) X × Noise d
+abbrev Source (d : ℕ) (X : Type) := Full d X × Noise d
+
+def view (base : X) (s : Fin d → ℕ) (z : Source d X) (j : Face d) : Pack d X :=
+  (pad base (cell s) (Iic j) z.1,pad 0 (branch s) {v | zeroSupport v ≤ j} z.2)
+
+abbrev info (X : Type) [MeasurableSpace X] (u : Node d) :=
+  (slab X id u).prod (slab unitInterval active u)
+
+abbrev exterior (X : Type) [MeasurableSpace X] (u : Node d) :=
+  (rest X id u).prod (rest unitInterval active u)
+
+abbrev priorInfo (X : Type) [MeasurableSpace X] (u : Node d) :=
+  (past X id u).prod (past unitInterval active u)
+
+theorem view_field (base : X) (s : Fin d → ℕ) (j : Face d) :
+    Graph.Lift.obs (view base s) j = info X (cell s j) := by
+  let a := pad base (cell s) (Iic j)
+  let b := pad (0 : unitInterval) (branch s) {v | zeroSupport v ≤ j}
+  have ha : observed a = slab X id (cell s j) := by
+    unfold a
+    rw [pad_field,below_image]
+    rfl
+  have hb : observed b = slab unitInterval active (cell s j) := by
+    have he : branch s '' {v | zeroSupport v ≤ j} = {u | active u ≤ cell s j} :=
+      Set.ext fun u => (active_le_iff s u j).symm
+    unfold b
+    rw [pad_field,he]
+  change observed (fun z : Source d X => (a z.1,b z.2)) = _
+  rw [observed_pair]
+  change observed (a ∘ Prod.fst) ⊔ observed (b ∘ Prod.snd) = _
+  rw [observed,observed,← MeasurableSpace.comap_comp,← MeasurableSpace.comap_comp]
+  unfold observed at ha hb
+  rw [ha,hb]
+  rfl
+
+theorem info_le (X : Type) [MeasurableSpace X] (u : Node d) :
+    info X u ≤ (inferInstance : MeasurableSpace (Source d X)) :=
+  paired_le (Graph.Hierarchy.field_le _ _) (Graph.Hierarchy.field_le _ _)
+
+theorem view_meas (base : X) (s : Fin d → ℕ) : Measurable (view base s) :=
+  Measurable.of_eval fun j => measurable_iff_comap_le.mpr
+    ((view_field base s j).le.trans (info_le _ _))
+
+theorem info_mono (X : Type) [MeasurableSpace X] : Monotone (info (d := d) X) :=
+  fun _ _ h => sup_le_sup (comap_mono (slab_mono h)) (comap_mono (slab_mono h))
+
+theorem info_exterior (X : Type) [MeasurableSpace X] {u v : Node d}
+    (h : ¬ u ≤ v) : info X v ≤ exterior X u :=
+  sup_le_sup (comap_mono (slab_rest h)) (comap_mono (slab_rest h))
+
+omit [MeasurableSpace X] in
+theorem view_permute (base : X) (s : Fin d → ℕ) (σ : Fin d → Equiv.Perm ℕ)
+    (z : Source d X) :
+    view base s (z.1 ∘ rename σ,z.2 ∘ rename (evenAt σ)) = view base (fun i => σ i (s i)) z := by
+  funext i
+  refine Prod.ext (funext fun j => ?_) (funext fun v => ?_)
+  · by_cases h : j ∈ Iic i <;> simp [view,pad,rename_cell,h]
+  · by_cases h : zeroSupport v ≤ i <;> simp [view,pad,branch_perm,h]
+
+end Szemeredi.Seeds.Grid
+end
+end
+
+/-! ## ArrayGrow -/
+
+/-! # Extending the even-indexed grid by independent auxiliary draws -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace
+open scoped Classical
+
+namespace Szemeredi.Seeds.Grid
+
+open Graph (Face Cell Hierarchy coordinate field)
+open Graph.Hierarchy (Aux Keys uniform)
+
+variable {d : ℕ} {X : Type} [MeasurableSpace X]
+  {ρ : ProbabilityMeasure (Cell (Face d) X)} (K : Keys ρ)
+
+def elevate (v : Node d) := reindex (fun _ n => 2*n) v
+
+def onlyA (v : Node d) : Prop := elevate (active v) = v
+
+theorem onlyA_iff (u : Node d) : onlyA u ↔ ∀ i n, u.val i = some n → n%2 = 0 := by
+  constructor
+  · intro h i n hn
+    rw [← (show elevate (active u) = u from h)] at hn
+    unfold elevate at hn
+    rw [reindex_val] at hn
+    cases he : (active u).val i with
+    | none => simp [he] at hn
+    | some t =>
+      simp [he] at hn
+      omega
+  intro h
+  refine Subtype.ext (funext fun i => ?_)
+  cases he : u.val i with
+  | none => simp [elevate,active,he]
+  | some n =>
+    have he' := h i n he
+    simp [elevate,active,he,he']
+    omega
+
+@[simp] theorem active_elevate (u : Node d) : active (elevate u) = u := by
+  refine Subtype.ext (funext fun i => ?_)
+  cases he : u.val i <;> simp [elevate,active,he]
+
+@[simp] theorem onlyA_elevate (u : Node d) : onlyA (elevate u) := by simp [onlyA]
+
+theorem elevate_inj : Function.Injective (elevate (d := d)) :=
+  fun _ _ he => by simpa using congrArg active he
+
+abbrev node_wf (d : ℕ) : WellFounded ((· < ·) : Node d → Node d → Prop) :=
+  Subrelation.wf (fun h => support_strict h)
+    (InvImage.wf support (Graph.Hierarchy.wfOrder (Face d)))
+
+def child (u : Node d) (i : Iio (support u)) : Node d := cell (address u) i.val
+
+theorem child_lt (u : Node d) (i : Iio (support u)) : child u i < u :=
+  (cell_lt (x := address u) (show i.val < support u from i.prop)).trans_eq (cell_address u)
+
+def grow (z : Source d X) : Full d X :=
+  (node_wf d).fix (C := fun _ => X) fun u f =>
+    if onlyA u then z.1 (active u) else
+      K.draw (support u) ((fun i => f (child u i) (child_lt u i)),z.2 u)
+
+theorem grow_apply (z : Source d X) (u : Node d) :
+    grow K z u = if onlyA u then z.1 (active u) else
+      K.draw (support u) ((fun i => grow K z (child u i)),z.2 u) := by
+  unfold grow
+  rw [WellFounded.fix_eq]
+
+theorem grow_elevate (z : Source d X) (u : Node d) : grow K z (elevate u) = z.1 u := by
+  rw [grow_apply,ite_eq_left (onlyA_elevate u),active_elevate]
+
+theorem grow_meas : Measurable (grow K) := by
+  apply Measurable.of_eval
+  intro u
+  induction u using (node_wf d).induction with
+  | h u ih =>
+    by_cases h : onlyA u
+    · simp only [grow_apply K _ u,ite_eq_left h]
+      exact (measurable_pi_apply _).comp measurable_fst
+    simp only [grow_apply K _ u,ite_eq_right h]
+    exact (K.md _).comp ((Measurable.of_eval fun i => ih _ (child_lt u i)).prodMk
+      ((measurable_pi_apply _).comp measurable_snd))
+
+end Szemeredi.Seeds.Grid
+end
+end
+
+/-! ## ArrayGrowLaw -/
+
+/-! # The law of the grid after adding fresh auxiliary nodes -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace
+open scoped Classical
+
+namespace Szemeredi.Seeds.Grid
+
+open Graph (Face Cell Hierarchy coordinate field)
+open Graph.Hierarchy (Aux Keys uniform)
+
+variable {d : ℕ} {X : Type} [MeasurableSpace X]
+  {ρ : ProbabilityMeasure (Cell (Face d) X)} (K : Keys ρ)
+
+theorem roll_reindex {f : Fin d → ℕ → ℕ} (u : Noise d) :
+    roll K (u ∘ reindex f) = roll K u ∘ reindex f := by
+  funext j
+  obtain ⟨s,i,hj⟩ : ∃ s i, j = cell s i := ⟨_,_,(cell_address j).symm⟩
+  rw [hj]
+  let t := fun r => f r (s r)
+  change (roll K (u ∘ reindex f) ∘ cell s) i = roll K u (reindex f (cell s i))
+  rw [roll_cell,reindex_cell]
+  have he : (u ∘ reindex f) ∘ cell s = u ∘ cell t := funext fun k =>
+    congrArg u (reindex_cell f s k)
+  rw [he,← roll_cell]
+  rfl
+
+theorem grow_cut (z : Noise d × Noise d) :
+    grow K (roll K (z.1 ∘ elevate),z.2) =
+      roll K (Independent.cut {j | onlyA j} z) := by
+  let u := Independent.cut {j | onlyA j} z
+  have he : u ∘ elevate = z.1 ∘ elevate := by
+    funext j
+    simp [u,Independent.cut]
+  funext j
+  induction j using (node_wf d).induction with
+  | h j ih =>
+    rw [grow_apply]
+    by_cases h : onlyA j
+    · rw [ite_eq_left h,← he]
+      have hr : roll K (u ∘ elevate) = roll K u ∘ elevate := roll_reindex K u
+      simp only [hr, Function.comp_apply,show elevate (active j) = j from h]
+      rfl
+    rw [ite_eq_right h,roll_draw K _ j]
+    have hh : u j = z.2 j := by simp [u,Independent.cut,h]
+    exact congrArg (K.draw (support j)) (Prod.ext
+      (funext fun i => ih _ (child_lt j i)) hh.symm)
+
+theorem grow_mp :
+    MeasurePreserving (grow K) ((gridRef K : Measure (Full d X)).prod (noise (Node d)))
+      (gridRef K : Measure (Full d X)) := by
+  have ht := ((gridRef_mp K).comp (noise_on elevate_inj)).prod (MeasurePreserving.id (noise (Node d)))
+  apply push_mp ht (grow_meas K)
+  have he : grow K ∘ Prod.map (roll K ∘ fun u => u ∘ elevate) id =
+      roll K ∘ Independent.cut {u | onlyA u} := funext (grow_cut K)
+  rw [he]
+  exact (gridRef_mp K).comp (Independent.cut_mp (independent_fields _) _)
+
+theorem even_elevate (σ : Fin d → Equiv.Perm ℕ) (u : Node d) :
+    rename (evenAt σ) (elevate u) = elevate (rename σ u) := by
+  refine Subtype.ext (funext fun i => ?_)
+  cases h : u.val i <;> simp [rename,evenAt,evenPerm,elevate,h]
+
+theorem even_active (σ : Fin d → Equiv.Perm ℕ) (u : Node d) :
+    active (rename (evenAt σ) u) = rename σ (active u) := by
+  refine Subtype.ext (funext fun i => ?_)
+  cases h : u.val i with
+  | none => simp [active,rename,h]
+  | some n =>
+    by_cases he : n%2 = 0 <;> simp [active,rename,h,evenAt,evenPerm,he]
+
+theorem onlyA_perm (σ : Fin d → Equiv.Perm ℕ) (u : Node d) :
+    onlyA (rename (evenAt σ) u) ↔ onlyA u := by
+  rw [onlyA,even_active,← even_elevate,(rename_inj _).eq_iff]
+  rfl
+
+theorem child_cell (s : Fin d → ℕ) (i j : Face d) (hi : i < j) :
+    cell (address (cell s j)) i = cell s i := by
+  have ht := cell_of_le (u := cell s i) (x := address (cell s j))
+    (i := support (cell s j)) (by rw [cell_address]; exact (cell_lt hi).le)
+  rwa [support_cell] at ht
+
+theorem grow_cell (z : Source d X) (s : Fin d → ℕ) (j : Face d)
+    (h : ¬ onlyA (cell s j)) :
+    grow K z (cell s j) = K.draw j ((fun i => grow K z (cell s i.val)),z.2 (cell s j)) := by
+  rw [grow_apply,ite_eq_right h]
+  have aux (u : Node d) (h1 : support u = j) (h2 : ∀ i, i < j → cell (address u) i = cell s i) :
+      K.draw (support u) ((fun i => grow K z (child u i)),z.2 u) =
+        K.draw j ((fun i => grow K z (cell s i.val)),z.2 u) := by
+    subst j
+    exact congrArg _ (Prod.ext (funext fun i => congrArg (grow K z) (h2 _ i.prop)) rfl)
+  exact aux _ (support_cell _ _) fun i hi => child_cell _ _ _ hi
+
+end Szemeredi.Seeds.Grid
+end
+end
+
+/-! ## GraphReindex -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+/-! # Passing from a co-infinite reservoir to every positive index -/
+open Seeds.Grid MeasurableSpace
+namespace Replicas
+variable {d : ℕ} {Y Z : Type} [MeasurableSpace Y] [MeasurableSpace Z]
+    [CountablyGenerated Z]
+
+def allPos := {n : ℕ | n ≠ 0}
+def sparse := {n : ℕ | ∃ i, n = 2 * (i+1)}
+
+theorem allPos_inf : allPos.Infinite :=
+  Set.infinite_range_of_injective Nat.succ_injective |>.mono (by rintro _ ⟨n,rfl⟩; exact Nat.succ_ne_zero _)
+
+theorem sparse_inf : sparse.Infinite := by
+  have h : Function.Injective fun n : ℕ => 2 * (n+1) := by intro i j hij; dsimp at hij; omega
+  exact (Set.infinite_range_of_injective h).mono (by rintro _ ⟨n,rfl⟩; exact ⟨n,rfl⟩)
+
+theorem spare_inf : sparseᶜ.Infinite := by
+  have h : Function.Injective fun n : ℕ => 2 * n + 1 := by intro i j hij; dsimp at hij; omega
+  apply (Set.infinite_range_of_injective h).mono
+  rintro _ ⟨n,rfl⟩ ⟨i,hi⟩
+  change 2*n + 1 = 2*(i+1) at hi
+  omega
+
+def twice (z : space d Y) := z ∘ reindex (fun _ n => 2 * n)
+
+theorem twice_mp {ρ : ProbabilityMeasure (Cell (Face d) Y)} (K : Hierarchy.Keys ρ) :
+    MeasurePreserving twice (gridRef K : Measure (space d Y)) (gridRef K : Measure _) := by
+  apply push_mp (g := twice) (gridRef_mp K) (Measurable.of_eval fun _ => measurable_pi_apply _)
+  let f : Fin d → ℕ → ℕ := fun _ n => 2 * n
+  have h : ∀ i, Function.Injective (f i) := by intro i r s hrs; unfold f at hrs; omega
+  rw [show twice ∘ roll K = roll K ∘ (fun u => u ∘ reindex f) from
+    funext fun u => (roll_reindex K u).symm]
+  exact (gridRef_mp K).comp (noise_on (reindex_injective h))
+
+omit [MeasurableSpace Y] in
+theorem double_code (L : Cell (Face d) Y → Z) (s : Fin d → ℕ) (n : ℕ) :
+    twice ⁻¹' codes L (s,n) = codes L (fun i => 2 * s i,n) := by
+  have he : view s ∘ twice = view (X := Y) (fun i => 2 * s i) :=
+    funext fun z => funext fun i => congrArg z (reindex_cell (fun _ n => 2*n) s i)
+  unfold codes
+  exact congrArg (fun f => (L ∘ f) ⁻¹' natGeneratingSequence Z n) he
+
+omit [MeasurableSpace Y] in
+theorem double_scope (L : Cell (Face d) Y → Z) (I : Finset (Fin d)) :
+    (scope L allPos I).comap twice = scope L sparse I := by
+  unfold scope Seeds.Array.scope Seeds.Array.field
+  rw [MeasurableSpace.comap_generateFrom]
+  congr 1
+  apply Set.Subset.antisymm
+  · rintro _ ⟨_,⟨⟨s,n⟩,hs,rfl⟩,rfl⟩
+    refine ⟨(fun i => 2*s i,n),?_,(double_code L s n).symm⟩
+    intro i
+    change 2 * s i ∈ sparse ∨ (i ∈ I ∧ 2 * s i = 0)
+    rcases hs i with hi|⟨hi,he⟩
+    · change s i ≠ 0 at hi
+      exact Or.inl ⟨s i - 1,by omega⟩
+    · exact Or.inr ⟨hi,by change s i = 0 at he; rw [he,mul_zero]⟩
+  · rintro _ ⟨⟨s,n⟩,hs,rfl⟩
+    let t := fun i => s i / 2
+    have h (i) : (t i ∈ allPos ∨ i ∈ I ∧ t i = 0) ∧ 2*t i = s i := by
+      unfold t
+      rcases hs i with ⟨j,hj⟩|⟨hi,he⟩
+      · change s i = 2*(j+1) at hj
+        exact ⟨Or.inl (show s i / 2 ≠ 0 by omega),by omega⟩
+      · change s i = 0 at he
+        exact ⟨Or.inr ⟨hi,by omega⟩,by omega⟩
+    refine ⟨_,⟨(t,n),fun i => (h i).1,rfl⟩,?_⟩
+    rw [double_code,show (fun i => 2 * t i) = s from funext fun i => (h i).2]
+
+end Replicas
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphAllPos -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+/-! # The extension on all positive grid indices -/
+open Seeds.Grid MeasurableSpace
+namespace Replicas
+
+variable {d : ℕ} {Y Z : Type} [MeasurableSpace Y] [MeasurableSpace Z]
+    [CountablyGenerated Z] [CountablyGenerated (Cell (Face d) Y)]
+    {ρ ν : ProbabilityMeasure (Cell (Face d) Y)}
+    {L : Cell (Face d) Y → Z} (K : Hierarchy.Keys ρ)
+
+theorem split_full [MeasurableEq Y] (H : Hierarchy ρ ν) (hL : Measurable L) :
+    Split (gridRef K : Measure _) (scope id allPos) (scope L allPos) := by
+  have hz : 0 ∉ sparse := by rintro ⟨i,hi⟩; omega
+  have G := gridLaw K H
+  have h := Replicas.split G hL sparse_inf spare_inf hz
+  have h0 : 0 ∉ allPos := fun he => he rfl
+  have hf := code_meas (d := d) (measurable_id (α := Cell (Face d) Y))
+  have hf' (I) : scope (id : Cell (Face d) Y → Cell (Face d) Y) allPos I ≤
+      (inferInstance : MeasurableSpace (space d Y)) := Seeds.Array.field_le hf _
+  have ha (I) : scope L allPos I ≤ (inferInstance : MeasurableSpace (space d Y)) :=
+    (subgrid hL _).trans (hf' _)
+  have hj : Seeds.Array.Exchangeable (gridRef K : Measure _) (codes (id : Cell (Face d) Y → _)) :=
+    fun σ _ => ⟨_,G.exchange σ,code_rename σ⟩
+  refine ⟨hf',subgrid hL,fun _ _ h => Seeds.Array.scope_mono h,
+    fun _ _ h => Seeds.Array.scope_mono h,Seeds.Array.separate_scope allPos_inf (fun _ => h0) hf hj,?_⟩
+  intro i
+  apply relative_map (twice_mp K) (ha _) (Seeds.localField_le _ hf' _) (Seeds.localField_le _ ha _)
+  rw [double_scope,local_comap,local_comap]
+  simp only [double_scope]
+  exact h.labels i
+
+end Replicas
+end Szemeredi.Graph
+end
+end
+
+/-! ## ArrayCopyFields -/
+
+/-! # The exposed process in the enlarged coupling is replicated -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace
+
+namespace Szemeredi.Seeds.Grid
+
+open Graph (Face Cell Hierarchy coordinate field)
+
+variable {d : ℕ} {X Ω : Type} [MeasurableSpace X] [m₀ : MeasurableSpace Ω]
+  {x y : Fin d → ℕ} {π : Measure (Full d X)} {μ : Measure Ω}
+
+theorem info_lower (X : Type) [MeasurableSpace X] (s : Fin d → ℕ) (j : Face d) :
+    Graph.lower (fun i => info X (cell s i)) j = priorInfo X (cell s j) := by
+  unfold priorInfo
+  rw [← slab_lower X id s j,← slab_lower unitInterval active s j]
+  simp only [Graph.lower,localField,info,MeasurableSpace.prod,
+    MeasurableSpace.comap_iSup,iSup_sup_eq]
+
+abbrev visible (z : Ω → Source d X) (s : Fin d → ℕ) (j : Face d) :=
+  (info X (cell s j)).comap z
+
+omit m₀ in
+theorem visible_lower (z : Ω → Source d X) (s : Fin d → ℕ) (j : Face d) :
+    Graph.lower (visible z s) j = (priorInfo X (cell s j)).comap z := by
+  rw [← info_lower]
+  simp only [Graph.lower,localField,visible,MeasurableSpace.comap_iSup]
+
+omit m₀ in
+theorem visible_obs (base : X) (z : Ω → Source d X) (s : Fin d → ℕ) :
+    Graph.Lift.obs (view base s ∘ z) = visible z s := by
+  funext j
+  rw [visible,← view_field base]
+  simp only [Graph.Lift.obs,observed,MeasurableSpace.comap_comp,Function.comp_def]
+
+omit m₀ in
+theorem visible_mono (z : Ω → Source d X) (s : Fin d → ℕ) : Monotone (visible z s) :=
+  fun _ _ h => MeasurableSpace.comap_mono (info_mono X (cell_mono s h))
+
+def permute (σ : Fin d → Equiv.Perm ℕ) (z : Source d X) : Source d X :=
+  (z.1 ∘ rename σ,z.2 ∘ rename (evenAt σ))
+
+def act (σ : Fin d → Equiv.Perm ℕ) (x : Fin d → ℕ) : Fin d → ℕ :=
+  fun i => σ i (x i)
+
+omit m₀ in
+theorem visible_transform (base : X) {z : Ω → Source d X} {T : Ω → Ω}
+    {σ : Fin d → Equiv.Perm ℕ} (ht : ∀ w, z (T w) = permute σ (z w)) (j : Face d) :
+    (visible z x j).comap T = visible z (act σ x) j := by
+  rw [← visible_obs base,← visible_obs base,Graph.Lift.obs,observed,MeasurableSpace.comap_comp]
+  have he : (fun w => (view base x ∘ z) w j) ∘ T =
+      fun w => (view base (act σ x) ∘ z) w j := by
+    funext w
+    simp only [Function.comp_apply,ht,permute,view_permute]
+    rfl
+  rw [he]
+
+variable [IsProbabilityMeasure π] [IsProbabilityMeasure μ]
+
+theorem Base.info_relative (h : Base π) (u : Node d) :
+    RelativeTo (π.prod (noise (Node d))) (info X u) (exterior X u) (priorInfo X u) :=
+  (h.slab_relative u).tensor (auxiliary_slab u) (Graph.Hierarchy.field_le _ _)
+    (Graph.Hierarchy.field_le _ _) (Graph.Hierarchy.field_le _ _)
+    (Graph.Hierarchy.field_le _ _) past_rest past_rest
+
+theorem copies {z : Ω → Source d X} {F : Array.Bits d Ω}
+    (base : X) (h : Base π) (hz : MeasurePreserving z μ (π.prod (noise _)))
+    (hs : ∀ σ : Fin d → Equiv.Perm ℕ, (∀ i, finiteSupport (σ i)) →
+      ∃ T : Ω → Ω, MeasurePreserving T μ μ ∧ (∀ w, z (T w) = permute σ (z w)) ∧
+        ∀ a, T ⁻¹' F a = F (Array.rename σ a)) (j : Face d) :
+    Nonempty (Array.Copies μ F j.val (fun y => visible z y j)
+      (fun y => Graph.lower (visible z y) j)) := by
+  refine ⟨{
+    le := fun x => (MeasurableSpace.comap_mono (info_le _ _)).trans hz.measurable.comap_le
+    parent := fun x => Graph.Split.below_self _ (visible_mono z x) j
+    exterior := fun x => (exterior X (cell x j)).comap z
+    bound := fun x => (MeasurableSpace.comap_mono (paired_le (Graph.Hierarchy.field_le _ _)
+      (Graph.Hierarchy.field_le _ _))).trans hz.measurable.comap_le
+    other := ?_
+    relative := ?_
+    swap := ?_ }⟩
+  · rintro x y ⟨i,hi,hne⟩
+    refine MeasurableSpace.comap_mono (info_exterior X fun hxy => hne ?_)
+    have he := hxy i (x i) (by simp [hi])
+    simpa [hi] using he
+  · intro x
+    rw [visible_lower]
+    exact Graph.lift_relative hz (h.info_relative _) (info_le _ _)
+      (paired_le (Graph.Hierarchy.field_le _ _) (Graph.Hierarchy.field_le _ _))
+      (paired_le (Graph.Hierarchy.field_le _ _) (Graph.Hierarchy.field_le _ _))
+  intro x y
+  let σ := fun i => Equiv.swap (x i) (y i)
+  obtain ⟨T,hT,ht,hf⟩ := hs σ (fun _ => swap_finite _ _)
+  have he : ∀ i, (visible z x i).comap T = visible z y i := by
+    intro i
+    rw [visible_transform base ht, show act σ x = y from funext fun _ => Equiv.swap_apply_left _ _]
+  exact ⟨T,hT,he j,by simp only [Graph.lower,localField,MeasurableSpace.comap_iSup,he],hf⟩
+
+end Szemeredi.Seeds.Grid
+end
+end
+
+/-! ## ArrayExposure -/
+
+/-! # Reading a distinguished process from a subgrid of full cell observations -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace
+
+namespace Szemeredi.Seeds.Grid
+
+open Graph (Cell Face)
+
+variable {d : ℕ} {Ω X Y : Type} {x y : Fin d → ℕ} {j : Face d}
+
+theorem branch_eq {v : Node d} (hv : zeroSupport v ≤ j)
+    (h : ∀ i ∈ j.val, x i = y i) : branch x v = branch y v := by
+  refine Subtype.ext (funext fun i => ?_)
+  cases he : v.val i with
+  | none => simp [branch,he]
+  | some n =>
+    by_cases hn : n = 0
+    · have hi : i ∈ j.val := hv ((mem_zeroSupport _ _).mpr (by rwa [hn] at he))
+      simp [branch,he,h i hi]
+    simp [branch,he,shell,hn]
+
+theorem view_agree (base : X) (h : ∀ i ∈ j.val, x i = y i) (z : Source d X) :
+    view base x z j = view base y z j := by
+  refine Prod.ext (funext fun i => ?_) (funext fun v => ?_)
+  · by_cases hi : i ≤ j
+    · have he := cell_eq x y i (fun k hk => h k (hi hk))
+      simp [view,pad,hi,he]
+    simp [view,pad,hi]
+  · by_cases hv : zeroSupport v ≤ j
+    · simp [view,pad,hv,branch_eq hv h]
+    simp [view,pad,hv]
+
+def Reads (V : (Fin d → ℕ) → Ω → Cell (Face d) X) : Prop :=
+  ∀ (j : Face d) (x y : Fin d → ℕ), (∀ i ∈ j.val, x i = y i) → ∀ z, V x z j = V y z j
+
+variable [MeasurableSpace Y] [CountablyGenerated Y]
+
+def facts (F : (Fin d → ℕ) → Ω → Y) (a : Array.Addr d) :=
+  F a.1 ⁻¹' natGeneratingSequence Y a.2
+
+theorem facts_meas [MeasurableSpace Ω] {F : (Fin d → ℕ) → Ω → Y} (hF : ∀ x, Measurable (F x)) :
+    ∀ a, MeasurableSet (facts F a) := fun _ => hF _ (measurableSet_natGeneratingSequence _)
+
+theorem facts_visible {F : (Fin d → ℕ) → Ω → Y} {B : Set ℕ}
+    (hy : ∀ i, y i ∈ B ∨ (i ∈ j.val ∧ y i = x i)) :
+    Measurable[Array.faceField (facts F) B x j] (F y) := by
+  apply measurable_iff_comap_le.mpr
+  conv_lhs => rw [← generateFrom_natGeneratingSequence Y, comap_generateFrom]
+  apply generateFrom_le
+  rintro _ ⟨_,⟨n,rfl⟩,rfl⟩
+  exact Array.bit_meas (facts F) (show (y,n) ∈ Array.block B x j.val from hy)
+
+theorem Reads.visible [MeasurableSpace X] {V : (Fin d → ℕ) → Ω → Cell (Face d) X}
+    {F : (Fin d → ℕ) → Ω → Y} {B : Set ℕ}
+    (h : Reads V) (hB : B.Nonempty) {f : Y → Cell (Face d) X}
+    (hf : Measurable f) (he : ∀ y, V y = f ∘ F y) :
+    Measurable[Array.faceField (facts F) B x j] (fun z => V x z j) := by
+  obtain ⟨b,hb⟩ := hB
+  let t : Fin d → ℕ := fun i => if i ∈ j.val then x i else b
+  have ht : ∀ i, t i ∈ B ∨ (i ∈ j.val ∧ t i = x i) := by
+    intro i
+    by_cases hi : i ∈ j.val <;> simp [t,hi,hb]
+  have ha : ∀ i ∈ j.val, x i = t i := fun i hi => (ite_eq_left hi).symm
+  have hq : (fun z => V x z j) = fun z => (f (F t z)) j := by
+    funext z
+    rw [h j x t ha,he]
+    rfl
+  rw [hq]
+  exact (measurable_pi_apply j).comp (hf.comp (facts_visible ht))
+
+end Szemeredi.Seeds.Grid
+end
+end
+
+/-! ## ArrayResidual -/
+
+/-! # Local conditional sampling for an equivariant secondary process -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace
+open scoped Classical
+
+namespace Szemeredi.Seeds.Grid
+
+open Graph (Face Cell Hierarchy coordinate field)
+
+theorem countable_grid {I Y : Type} [Countable I] [MeasurableSpace Y] [CountablyGenerated Y] :
+    CountablyGenerated (I → Y) := by
+  let F := fun a : I × ℕ => (fun x : I → Y => x a.1) ⁻¹' natGeneratingSequence Y a.2
+  refine ⟨range F,countable_range _,le_antisymm ?_ ?_⟩
+  · change (⨆ i : I, (inferInstance : MeasurableSpace Y).comap (fun x : I → Y => x i)) ≤ _
+    refine iSup_le fun i => ?_
+    rw [← generateFrom_natGeneratingSequence Y, comap_generateFrom]
+    apply generateFrom_le
+    rintro _ ⟨_,⟨n,rfl⟩,rfl⟩
+    exact measurableSet_generateFrom (mem_range_self (f := F) (i,n))
+  apply generateFrom_le
+  rintro _ ⟨a,rfl⟩
+  exact measurable_pi_apply a.1 (measurableSet_natGeneratingSequence _)
+
+attribute [local instance] countable_grid
+
+def reserve : Set ℕ := {n | n % 2 = 1}
+
+theorem reserve_infinite : reserve.Infinite := by
+  refine (Set.infinite_range_of_injective (f := fun n : ℕ => 2*n+1) ?_).mono ?_
+  · intro a b h
+    dsimp at h
+    omega
+  rintro _ ⟨n,rfl⟩
+  show (2*n+1)%2 = 1
+  omega
+
+theorem reserve_compl : reserveᶜ.Infinite := by
+  refine (Set.infinite_range_of_injective (f := fun n : ℕ => 2*n) ?_).mono ?_
+  · intro a b h
+    dsimp at h
+    omega
+  rintro _ ⟨n,rfl⟩
+  show (2*n)%2 ≠ 1
+  omega
+
+variable {d : ℕ} {Ω X Z : Type} [MeasurableSpace Ω] [MeasurableSpace X] [MeasurableSpace Z]
+  [CountablyGenerated X] [StandardBorelSpace Z] [CountablyGenerated Z] [Nonempty Z]
+  {π : Measure (Full d X)} {μ : Measure Ω} [IsProbabilityMeasure π] [IsProbabilityMeasure μ]
+  {z : Ω → Source d X} {V : (Fin d → ℕ) → Ω → Cell (Face d) Z}
+
+theorem residual (base : X) (h : Base π) (hz : MeasurePreserving z μ (π.prod (noise _)))
+    (hs : ∀ σ : Fin d → Equiv.Perm ℕ, (∀ i, finiteSupport (σ i)) →
+      ∃ T : Ω → Ω, MeasurePreserving T μ μ ∧ (∀ w, z (T w) = permute σ (z w)) ∧
+        ∀ s w, V s (T w) = V (act σ s) w)
+    (hv : ∀ s, Measurable (V s)) (hl : Reads V) :
+    ∃ (b : Ω → Cell (Face d) (Array.Code d))
+      (read : Cell (Face d) (Array.Code d) → Cell (Face d) Z),
+      Graph.Lift.Conditional μ (view base 0 ∘ z) b ∧
+      (∀ j, Measurable[field (Array.Code d) (Iic j)] (fun w => read w j)) ∧
+      V 0 = read ∘ b := by
+  let a := fun s => view base s ∘ z
+  let F := fun s w => (a s w,V s w)
+  have hF : ∀ u, MeasurableSet (facts F u) :=
+    facts_meas fun s => ((view_meas base s).comp hz.measurable).prodMk (hv s)
+  have hs' : ∀ σ : Fin d → Equiv.Perm ℕ, (∀ i, finiteSupport (σ i)) →
+      ∃ T : Ω → Ω, MeasurePreserving T μ μ ∧ (∀ w, z (T w) = permute σ (z w)) ∧
+        ∀ u, T ⁻¹' facts F u = facts F (Array.rename σ u) := by
+    intro σ hσ
+    obtain ⟨T,hT,ht,hf⟩ := hs σ hσ
+    refine ⟨T,hT,ht,fun u => ?_⟩
+    have he : F u.1 ∘ T = F (act σ u.1) := by
+      funext w
+      simp only [F,a,Function.comp_apply,ht,permute,view_permute,hf]
+      rfl
+    rw [facts,← preimage_comp,he]
+    rfl
+  have he : Array.Exchangeable μ (facts F) := by
+    intro σ hσ
+    obtain ⟨T,hT,_,hU⟩ := hs' σ hσ
+    exact ⟨T,hT,hU⟩
+  let b := Array.record (facts F) reserve 0
+  have ha : Reads a := fun _ _ _ he _ => view_agree _ he _
+  have hc : Graph.Lift.Conditional μ (a 0) b := by
+    refine Array.local_copies reserve_infinite reserve_compl (fun _ => ?_) hF he
+      (copies base h hz hs') ?_ (visible_mono z _) ((view_meas _ _).comp hz.measurable)
+      (visible_obs _ _ _)
+    · exact Nat.zero_ne_one
+    intro j
+    rw [← visible_obs base]
+    exact (ha.visible (F := F) reserve_infinite.nonempty measurable_fst (fun _ => rfl)).comap_le
+  have hr : ∀ j : Face d, Measurable[Graph.Lift.obs b j] (fun w => V 0 w j) := by
+    unfold b
+    rw [Array.record_field]
+    exact fun _ => hl.visible (F := F) reserve_infinite.nonempty measurable_snd (fun _ => rfl)
+  choose r mr er using fun j => (hr j).exists_eq_measurable_comp
+  refine ⟨b,fun w j => r j (w j),hc,fun j => ?_,funext fun w => funext fun j => congrFun (er j) w⟩
+  exact (mr j).comp (measurable_iff_comap_le.mpr
+    (le_localField (coordinate (Array.Code d)) (mem_Iic.mpr le_rfl)))
+
+end Szemeredi.Seeds.Grid
+end
+end
+
+/-! ## ArrayGrowFresh -/
+
+/-! # Auxiliary nodes remain fresh over the full marked array -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace ProbabilityTheory
+open scoped Classical
+
+namespace Szemeredi.Seeds.Grid
+
+open Graph (Face Cell Hierarchy coordinate field)
+open Graph.Hierarchy (Aux Keys uniform)
+
+section
+
+variable {X Y : Type*} {p q : MeasurableSpace Y}
+  [mX : MeasurableSpace X] [mY : MeasurableSpace Y]
+
+theorem independent_extra (ρ : Measure X) [IsProbabilityMeasure ρ]
+    {ν : Measure Y} [IsProbabilityMeasure ν]
+    (hp : p ≤ mY) (hq : q ≤ mY) (hi : Indep p q ν) :
+    Indep (mX.comap (Prod.fst : X × Y → X) ⊔ p.comap Prod.snd)
+      (q.comap Prod.snd) (ρ.prod ν) := by
+  apply (Indep_iff _ _ _).mpr
+  intro A B hA hB
+  obtain ⟨D,hD,rfl⟩ := measurableSet_comap.mp hB
+  have hm : MeasurableSet A :=
+    sup_le measurable_fst.comap_le ((MeasurableSpace.comap_mono hp).trans measurable_snd.comap_le)
+      _ hA
+  have hs : ∀ x : X, MeasurableSet[p] (Prod.mk x ⁻¹' A) := by
+    intro x
+    have h : Measurable[p,mX.prod p] (Prod.mk x) := measurable_const.prodMk measurable_id
+    exact h hA
+  rw [Measure.prod_apply (hm.inter (measurable_snd (hq _ hD))), Measure.prod_apply hm,
+    (measurePreserving_snd (μ := ρ) (ν := ν)).measure_preimage (hq _ hD).nullMeasurableSet,
+    ← lintegral_mul_const _ (measurable_measure_prodMk_left hm)]
+  exact lintegral_congr_ae (Eventually.of_forall fun x =>
+    (Indep_iff _ _ _).mp hi _ _ (hs x) hD)
+
+end
+
+variable {d : ℕ} {X L : Type} [MeasurableSpace X] [m : MeasurableSpace L]
+  {ρ : ProbabilityMeasure (Cell (Face d) X)} (K : Keys ρ)
+  {a : L → Full d X}
+
+def augment (a : L → Full d X) : L × Noise d → Full d X := grow K ∘ Prod.map a id
+
+theorem augment_meas (ha : Measurable a) : Measurable (augment K a) :=
+  (grow_meas K).comp (ha.prodMap measurable_id)
+
+theorem augment_local (ha : Measurable a) (u : Node d) :
+    Measurable[m.prod (field unitInterval (Iic u)),_] (fun z => augment K a z u) := by
+  induction u using (node_wf d).induction with
+  | h u ih =>
+    let _ := field unitInterval (Iic u)
+    by_cases h : onlyA u
+    · simp only [augment,Function.comp_apply,grow_apply K _ u,ite_eq_left h]
+      exact ((measurable_pi_apply _).comp ha).comp measurable_fst
+    simp only [augment,Function.comp_apply,grow_apply K _ u,ite_eq_right h]
+    refine (K.md _).comp ((Measurable.of_eval fun i => ?_).prodMk
+      ((measurable_iff_comap_le.mpr (le_localField (coordinate unitInterval) (mem_Iic.mpr le_rfl))).comp measurable_snd))
+    refine (ih _ (child_lt u i)).mono (sup_le_sup_left (MeasurableSpace.comap_mono ?_) _) le_rfl
+    exact iSup_le fun j => iSup_le fun hj => le_localField _ (show j ∈ Iic u from
+      le_trans hj (child_lt u i).le)
+
+abbrev augmented (a : L → Full d X) (u : Node d) :=
+  m.comap (Prod.fst : L × Noise d → L) ⊔ (field X {i | ¬ u ≤ i}).comap (augment K a)
+
+theorem augment_external (ha : Measurable a) (u : Node d) :
+    augmented K a u ≤ m.comap (Prod.fst : L × Noise d → L) ⊔ (otherInfo u).comap Prod.snd := by
+  refine sup_le le_sup_left ?_
+  conv_lhs => simp only [field,localField,MeasurableSpace.comap_iSup]
+  refine iSup_le fun i => iSup_le fun hi => ?_
+  rw [coordinate,MeasurableSpace.comap_comp]
+  refine (augment_local K ha i).comap_le.trans (sup_le_sup_left (MeasurableSpace.comap_mono ?_) _)
+  exact iSup_le fun k => iSup_le fun hk => le_localField (coordinate unitInterval)
+    (show k ∈ {r | r ≠ u} from fun he => hi (he ▸ hk))
+
+omit m in
+theorem augment_attached (u : Node d) (h : ¬ onlyA u) :
+    (coordinate X u).comap (augment K a) ≤ (keyInfo u).comap Prod.snd ⊔
+      (field X (Iio u)).comap (augment K a) := by
+  rw [coordinate,MeasurableSpace.comap_comp]
+  let _ := (keyInfo u).comap Prod.snd ⊔ (field X (Iio u)).comap (augment K a)
+  apply measurable_iff_comap_le.mp
+  have hu : Measurable (fun z : L × Noise d => z.2 u) := by
+    apply measurable_iff_comap_le.mpr
+    exact le_trans (show _ ≤ (keyInfo u).comap Prod.snd by rw [keyInfo,coordinate,comap_comp]; exact le_rfl)
+      le_sup_left
+  have hp : Measurable (fun z => fun i : Iio (support u) => augment K a z (child u i)) := by
+    apply Measurable.of_eval
+    intro i
+    apply measurable_iff_comap_le.mpr
+    have hh := (show (coordinate X (child u i)).comap (augment K a) ≤
+        (keyInfo u).comap Prod.snd ⊔ (field X (Iio u)).comap (augment K a) from
+      (MeasurableSpace.comap_mono (le_localField (coordinate X)
+        (mem_Iio.mpr (child_lt u i)))).trans le_sup_right)
+    rw [coordinate,MeasurableSpace.comap_comp] at hh
+    exact hh
+  simp only [Function.comp_def,augment,grow_apply K _ u,ite_eq_right h]
+  exact (K.md _).comp (hp.prodMk hu)
+
+theorem augment_relative (ξ : Measure L) [IsProbabilityMeasure ξ] (ha : Measurable a)
+    (u : Node d) (h : ¬ onlyA u) :
+    RelativeTo (ξ.prod (noise _)) ((coordinate X u).comap (augment K a)) (augmented K a u)
+      ((field X (Iio u)).comap (augment K a)) := by
+  have hout := Graph.Hierarchy.field_le X {i | ¬ u ≤ i}
+  have hpar : field X (Iio u) ≤ field X {i | ¬ u ≤ i} :=
+    iSup_le fun i => iSup_le fun he => le_localField (coordinate X)
+      (show i ∈ {r | ¬ u ≤ r} from (show i < u from he).not_ge)
+  have hi := independent_extra ξ (Graph.Hierarchy.field_le _ _) (measurable_pi_apply u).comap_le
+    (noise_indep u).symm
+  refine relative_of_innovation
+    (sup_le measurable_fst.comap_le ((MeasurableSpace.comap_mono hout).trans (augment_meas K ha).comap_le))
+    ((MeasurableSpace.comap_mono (measurable_pi_apply u).comap_le).trans measurable_snd.comap_le)
+    ((MeasurableSpace.comap_mono hpar).trans le_sup_right)
+    (indep_of_indep_of_le_right hi.symm (augment_external K ha u)) (augment_attached K u h)
+
+end Szemeredi.Seeds.Grid
+end
+end
+
+/-! ## ArrayGrowEquivariant -/
+
+/-! # Compatibility of fresh-node draws with permutations and restrictions -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace
+open scoped Classical
+
+namespace Szemeredi.Seeds.Grid
+
+open Graph (Face Cell Hierarchy coordinate field)
+open Graph.Hierarchy (Aux Keys uniform)
+
+variable {d : ℕ} {X : Type} [MeasurableSpace X]
+  {ρ : ProbabilityMeasure (Cell (Face d) X)} (K : Keys ρ)
+
+theorem grow_permute (σ : Fin d → Equiv.Perm ℕ) (z : Source d X) :
+    grow K (permute σ z) = grow K z ∘ rename (evenAt σ) := by
+  funext u
+  obtain ⟨s,j,rfl⟩ : ∃ s j, u = cell s j := ⟨_,_,(cell_address u).symm⟩
+  induction j using (Graph.Hierarchy.wfOrder (Face d)).induction with
+  | h j ih =>
+    simp only [Function.comp_apply] at ih ⊢
+    by_cases h : onlyA (cell s j)
+    · rw [grow_apply,ite_eq_left h,grow_apply,ite_eq_left ((onlyA_perm _ _).mpr h),even_active]
+      rfl
+    have hh := mt (onlyA_perm σ _).mp h
+    rw [rename_cell] at hh ⊢
+    rw [grow_cell _ _ _ _ h,grow_cell _ _ _ _ hh]
+    simp only [rename_cell] at ih
+    exact congrArg (K.draw j) (Prod.ext (funext fun i => ih _ i.prop)
+      (congrArg z.2 (rename_cell _ _ _)))
+
+theorem branch_origin (s : Fin d → ℕ) (u : Node d) :
+    onlyA (branch s u) ↔ origin u := by
+  rw [onlyA_iff]
+  constructor
+  · intro h i n hn
+    have he := h i (shell (s i) n) (by simp [branch,hn])
+    unfold shell at he
+    split at he <;> omega
+  intro h i n hn
+  cases hu : u.val i with
+  | none => simp [branch,hu] at hn
+  | some a =>
+    have ha := h i a hu
+    simp [branch,hu,ha,shell] at hn
+    omega
+
+def refresh (z : Pack d X) : Full d X :=
+  (node_wf d).fix (C := fun _ => X) fun u f =>
+    if origin u then z.1 (zeroSupport u) else
+      K.draw (support u) ((fun i => f (child u i) (child_lt u i)),z.2 u)
+
+theorem refresh_apply (z : Pack d X) (u : Node d) :
+    refresh K z u = if origin u then z.1 (zeroSupport u) else
+      K.draw (support u) ((fun i => refresh K z (child u i)),z.2 u) := by
+  unfold refresh
+  rw [WellFounded.fix_eq]
+
+theorem refresh_cell (z : Pack d X) (s : Fin d → ℕ) (j : Face d)
+    (h : ¬ origin (cell s j)) :
+    refresh K z (cell s j) = K.draw j ((fun i => refresh K z (cell s i.val)),z.2 (cell s j)) := by
+  rw [refresh_apply,ite_eq_right h]
+  have aux (u : Node d) (h1 : support u = j) (h2 : ∀ i, i < j → cell (address u) i = cell s i) :
+      K.draw (support u) ((fun i => refresh K z (child u i)),z.2 u) =
+        K.draw j ((fun i => refresh K z (cell s i.val)),z.2 u) := by
+    subst j
+    exact congrArg _ (Prod.ext (funext fun i => congrArg (refresh K z) (h2 _ i.prop)) rfl)
+  exact aux _ (support_cell _ _) fun i hi => child_cell _ _ _ hi
+
+theorem grow_branch (s : Fin d → ℕ) (z : Source d X) :
+    grow K z ∘ branch s = refresh K (z.1 ∘ cell s,z.2 ∘ branch s) := by
+  funext u
+  obtain ⟨t,j,rfl⟩ : ∃ t j, u = cell t j := ⟨_,_,(cell_address u).symm⟩
+  induction j using (Graph.Hierarchy.wfOrder (Face d)).induction with
+  | h j ih =>
+    simp only [Function.comp_apply] at ih ⊢
+    by_cases h : origin (cell t j)
+    · rw [grow_apply,ite_eq_left ((branch_origin _ _).mpr h),active_branch,refresh_apply,ite_eq_left h]
+      rfl
+    have hh := mt (branch_origin s _).mp h
+    simp only [branch,reindex_cell] at hh ih ⊢
+    rw [grow_cell _ _ _ _ hh,refresh_cell _ _ _ _ h]
+    exact congrArg (K.draw j) (Prod.ext (funext fun i => ih _ i.prop)
+      (congrArg z.2 (reindex_cell _ _ _).symm))
+
+end Szemeredi.Seeds.Grid
+end
+end
+
+/-! ## ArrayRefresh -/
+
+/-! # Auxiliary kernel over a single distinguished cell -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace
+open scoped Classical
+
+namespace Szemeredi.Seeds.Grid
+
+open Graph (Face Cell Hierarchy coordinate field)
+open Graph.Hierarchy (Aux Keys uniform World extended)
+open Graph.Lift
+
+variable {d : ℕ} {X : Type} [MeasurableSpace X]
+  {ρ ω : ProbabilityMeasure (Cell (Face d) X)} (K : Keys ρ)
+
+theorem zeroSupport_mono : Monotone (zeroSupport (d := d)) := by
+  intro u v h i hi
+  exact (mem_zeroSupport _ _).mpr (h i 0 ((mem_zeroSupport _ _).mp hi))
+
+@[simp] theorem zeroSupport_cell (j : Face d) : zeroSupport (cell 0 j) = j := by
+  refine Subtype.ext (Finset.ext fun i => ?_)
+  by_cases h : i ∈ j.val <;> simp [h]
+
+theorem refresh_origin (z : Pack d X) : refresh K z ∘ cell 0 = z.1 := by
+  funext j
+  rw [Function.comp_apply, refresh_apply, ite_eq_left (origin_zero j),zeroSupport_cell]
+
+theorem refresh_local : LocalGrid zeroSupport (refresh K) := by
+  intro u
+  induction u using (node_wf d).induction with
+  | h u ih =>
+    let _ := field X (Iic (zeroSupport u))
+    by_cases h : origin u
+    · simp only [refresh_apply _ _ u,ite_eq_left h]
+      exact (measurable_iff_comap_le.mpr (le_localField (coordinate X)
+        (mem_Iic.mpr le_rfl))).comp measurable_fst
+    simp only [refresh_apply _ _ u,ite_eq_right h]
+    refine (K.md _).comp ((Measurable.of_eval fun i => ?_).prodMk
+      ((measurable_pi_apply _).comp measurable_snd))
+    refine (ih _ (child_lt u i)).mono (sup_le_sup_right (MeasurableSpace.comap_mono ?_) _) le_rfl
+    exact iSup_le fun j => iSup_le fun hj => le_localField _ (show j ∈ Iic (zeroSupport u) from
+      le_trans hj (zeroSupport_mono (child_lt u i).le))
+
+theorem refresh_roll (z : Input d X) (he : K.replay (K.bundle z.1) = z.1.1) :
+    refresh K (z.1.1,z.2) = roll K (insertOrigin K z) := by
+  have hr : roll K (insertOrigin K z) ∘ cell 0 = z.1.1 := by
+    rw [roll_cell]
+    exact (congrArg K.replay (put_origin _)).trans he
+  funext u
+  induction u using (node_wf d).induction with
+  | h u ih =>
+    by_cases h : origin u
+    · exact (congrArg _ (origin_eq u h).symm).trans
+        ((congrFun ((refresh_origin K (z.1.1,z.2)).trans hr.symm) (support u)).trans
+          (congrArg _ (origin_eq u h)))
+    rw [refresh_apply,ite_eq_right h,roll_draw _ _ u]
+    exact congrArg (K.draw _) (Prod.ext (funext fun i => ih _ (child_lt u i))
+      (by simp [insertOrigin,put,h]))
+
+theorem refresh_mp [MeasurableEq X] (h : Hierarchy ρ ω) :
+    MeasurePreserving (refresh K) ((ω : Measure (Cell (Face d) X)).prod (noise _))
+      (gridWit K ω : Measure (Full d X)) := by
+  have hm : MeasurePreserving (Prod.map Prod.fst id) (inputLaw ω)
+      ((ω : Measure (Cell (Face d) X)).prod (noise _)) :=
+    measurePreserving_fst.prod (MeasurePreserving.id _)
+  apply push_mp hm (refresh_local K).meas
+  have he : refresh K ∘ Prod.map Prod.fst id =ᵐ[inputLaw ω] roll K ∘ insertOrigin K := by
+    filter_upwards [measurePreserving_fst.quasiMeasurePreserving.ae
+      (K.replay_bundle (K.recovers_witness h))] with z hz
+    exact refresh_roll K z hz
+  refine ⟨(refresh_local K).meas.comp hm.measurable,?_⟩
+  rw [Measure.map_congr he]
+  exact ((gridWit_mp K).comp (replaced_mp K)).map_eq
+
+end Szemeredi.Seeds.Grid
+end
+end
+
+/-! ## ArrayRenew -/
+
+/-! # Reconstruction of hidden auxiliary keys from the visible old grid -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace ProbabilityTheory
+open scoped Classical
+
+namespace Szemeredi.Seeds.Grid
+
+open Graph (Face Cell Hierarchy coordinate field)
+open Graph.Hierarchy (Aux Keys uniform World extended)
+
+variable {d : ℕ} {X L : Type} [MeasurableSpace X] [m : MeasurableSpace L]
+  {ρ ω : ProbabilityMeasure (Cell (Face d) X)} (K : Keys ρ)
+  {a : L → Cell (Face d) X} {ξ : Measure L}
+
+def fresh (a : L → Cell (Face d) X) : L × Noise d → Full d X :=
+  refresh K ∘ Prod.map a id
+
+theorem fresh_meas (ha : Measurable a) : Measurable (fresh K a) :=
+  (refresh_local K).meas.comp (ha.prodMap measurable_id)
+
+theorem fresh_mp [MeasurableEq X] (h : Hierarchy ρ ω)
+    (ha : MeasurePreserving a ξ (ω : Measure (Cell (Face d) X))) [IsProbabilityMeasure ξ] :
+    MeasurePreserving (fresh K a) (ξ.prod (noise _)) (gridWit K ω : Measure (Full d X)) :=
+  (refresh_mp K h).comp (ha.prod (MeasurePreserving.id _))
+
+theorem fresh_node (ha : Measurable a) (u : Node d) :
+    Measurable[m.prod (field unitInterval (Iic u)),_] (fun z => fresh K a z u) := by
+  induction u using (node_wf d).induction with
+  | h u ih =>
+    let _ := field unitInterval (Iic u)
+    by_cases h : origin u
+    · simp only [fresh,Function.comp_apply,refresh_apply K _ u,ite_eq_left h]
+      exact ((measurable_pi_apply _).comp ha).comp measurable_fst
+    simp only [fresh,Function.comp_apply,refresh_apply K _ u,ite_eq_right h]
+    refine (K.md _).comp ((Measurable.of_eval fun i => ?_).prodMk
+      ((measurable_iff_comap_le.mpr (le_localField (coordinate unitInterval) (mem_Iic.mpr le_rfl))).comp measurable_snd))
+    refine (ih _ (child_lt u i)).mono (sup_le_sup_left (MeasurableSpace.comap_mono ?_) _) le_rfl
+    exact iSup_le fun j => iSup_le fun hj => le_localField _ (show j ∈ Iic u from
+      le_trans hj (child_lt u i).le)
+
+def back (u : Node d) (x : Full d X) : Iio (support u) → X := fun i => x (child u i)
+
+theorem back_meas (u : Node d) : Measurable (back (X := X) u) :=
+  Measurable.of_eval fun _ => measurable_pi_apply _
+
+theorem fresh_away (ha : Measurable a) {u v : Node d} (hu : ¬ u ≤ v) :
+    Measurable[m.prod (otherInfo u),_] (fun z => fresh K a z v) :=
+  (fresh_node K ha v).mono (sup_le_sup_left (MeasurableSpace.comap_mono
+    (iSup_le fun i => iSup_le fun hi => le_localField (coordinate unitInterval)
+      (show i ∈ {j | j ≠ u} from fun he => hu (he ▸ hi)))) _) le_rfl
+
+theorem away_le (u : Node d) : m.prod (otherInfo u) ≤
+    (inferInstance : MeasurableSpace (L × Noise d)) :=
+  sup_le measurable_fst.comap_le
+    ((MeasurableSpace.comap_mono (Graph.Hierarchy.field_le _ _)).trans measurable_snd.comap_le)
+
+theorem fresh_relative (ξ : Measure L) [IsProbabilityMeasure ξ]
+    (ha : Measurable a) (u : Node d) (h : ¬ origin u) :
+    RelativeTo (ξ.prod (noise _)) (observed fun z => fresh K a z u) (m.prod (otherInfo u))
+      (observed (back u ∘ fresh K a)) := by
+  have hp : Measurable[m.prod (otherInfo u),_] (back u ∘ fresh K a) := by
+    let _ := otherInfo u
+    exact Measurable.of_eval fun i => fresh_away K ha (child_lt u i).not_ge
+  have hi := independent_extra ξ (Graph.Hierarchy.field_le _ _) (measurable_pi_apply u).comap_le
+    (noise_indep u).symm
+  refine relative_of_innovation (away_le u)
+    ((MeasurableSpace.comap_mono (measurable_pi_apply u).comap_le).trans measurable_snd.comap_le)
+    hp.comap_le hi.symm ?_
+  let _ := (keyInfo u).comap Prod.snd ⊔ observed (back u ∘ fresh K a)
+  have hu : Measurable (fun z : L × Noise d => z.2 u) := by
+    apply measurable_iff_comap_le.mpr
+    exact le_trans (show _ ≤ (keyInfo u).comap Prod.snd by rw [keyInfo,coordinate,comap_comp]; exact le_rfl)
+      le_sup_left
+  have ht : Measurable (back u ∘ fresh K a) := measurable_iff_comap_le.mpr le_sup_right
+  apply measurable_iff_comap_le.mp
+  simp only [fresh,Function.comp_def,refresh_apply K _ u,ite_eq_right h]
+  exact (K.md _).comp (ht.prodMk hu)
+
+def rekey (x : Full d X × Noise d) (u : Node d) : unitInterval :=
+  if origin u then x.2 u else K.inverse (support u) (x.1 u,x.2 u)
+
+omit m in
+theorem rekey_meas : Measurable (rekey K) := by
+  apply Measurable.of_eval
+  intro u
+  by_cases h : origin u
+  · simp only [rekey,ite_eq_left h]
+    exact (measurable_pi_apply _).comp measurable_snd
+  simp only [rekey,ite_eq_right h]
+  exact (K.mi _).comp (((measurable_pi_apply _).comp measurable_fst).prodMk
+    ((measurable_pi_apply _).comp measurable_snd))
+
+abbrev updated (a : L → Cell (Face d) X) :=
+  rekey K ∘ Prod.map (fresh K a) id
+
+theorem updated_meas (ha : Measurable a) : Measurable (updated K a) :=
+  (rekey_meas K).comp ((fresh_meas K ha).prodMap measurable_id)
+
+end Szemeredi.Seeds.Grid
+end
+end
+
+/-! ## ArrayRecover -/
+
+/-! # The regenerated node keys are uniform over the larger past -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace ProbabilityTheory
+open scoped Classical
+
+namespace Szemeredi.Seeds.Grid
+
+open Graph (Face Cell Hierarchy coordinate field)
+open Graph.Hierarchy (Aux Keys uniform World extended)
+
+variable {d : ℕ} {X L : Type} [MeasurableSpace X] [m : MeasurableSpace L]
+  {ρ ω : ProbabilityMeasure (Cell (Face d) X)} (K : Keys ρ)
+  {a : L → Cell (Face d) X} {ξ : Measure L} [IsProbabilityMeasure ξ]
+
+abbrev dataLaw (d : ℕ) (ξ : Measure L) := ξ.prod (noise (Node d))
+abbrev postLaw (d : ℕ) (ξ : Measure L) := (dataLaw d ξ).prod (noise (Node d))
+
+variable [MeasurableEq X] (h : Hierarchy ρ ω)
+    (ha : MeasurePreserving a ξ (ω : Measure (Cell (Face d) X)))
+include h ha
+
+theorem node_cell {u : Node d} (hu : ¬ origin u) :
+    MeasurePreserving (fun z => fresh K a z ∘ cell (address u)) (dataLaw d ξ)
+      (ρ : Measure (Cell (Face d) X)) := by
+  have hh : address u ≠ 0 := by
+    intro he
+    have ht := cell_address u
+    rw [he] at ht
+    exact hu (ht ▸ origin_zero _)
+  exact (projection_off K h _ hh).comp (fresh_mp K h ha)
+
+theorem post_node {u : Node d} (hu : ¬ origin u) :
+    MeasurePreserving (fun z => (back u (fresh K a z.1),updated K a z u)) (postLaw d ξ)
+      (((dataLaw d ξ).map (back u ∘ fresh K a)).prod volume) := by
+  have hc := node_cell K h ha hu
+  have hm := hc.prod (measurePreserving_eval_infinitePi
+    (fun _ : Node d => (volume : Measure unitInterval)) u)
+  have he : (dataLaw d ξ).map (back u ∘ fresh K a) =
+      (ρ : Measure (Cell (Face d) X)).map (Graph.Hierarchy.below (support u)) := by
+    rw [← hc.map_eq,Measure.map_map (Graph.Hierarchy.below_meas _) hc.measurable]
+    rfl
+  rw [he]
+  have hr := (K.uniformity (support u)).comp hm
+  simp only [Function.comp_def,Prod.map,cell_address] at hr
+  simp only [updated,rekey,Function.comp_apply,Prod.map,ite_eq_right hu,id_eq]
+  exact hr
+
+theorem post_factor (u : Node d) {B : Set (L × Noise d)}
+    (hb : MeasurableSet[m.prod (otherInfo u)] B) {D : Set unitInterval} (hd : MeasurableSet D) :
+    postLaw d ξ ((fun z => updated K a z u) ⁻¹' D ∩ Prod.fst ⁻¹' B) =
+      volume D * dataLaw d ξ B := by
+  by_cases hu : origin u
+  · simp only [updated,rekey,Function.comp_apply,Prod.map,ite_eq_left hu,id_eq]
+    let C : Set (Noise d) := (fun v => v u) ⁻¹' D
+    have he : ((fun z : (L × Noise d) × Noise d => z.2 u) ⁻¹' D ∩ Prod.fst ⁻¹' B) = B ×ˢ C :=
+      Set.ext fun _ => and_comm
+    have hc : noise (Node d) C = volume D :=
+      (measurePreserving_eval_infinitePi (fun _ : Node d => (volume : Measure unitInterval)) u).measure_preimage
+        hd.nullMeasurableSet
+    rw [he,postLaw,Measure.prod_prod,hc,mul_comm]
+  have hm := fresh_meas K ha.measurable
+  apply (fresh_relative K ξ ha.measurable u hu).innovation
+    ((measurable_pi_apply u).comp hm).comap_le (away_le u)
+    ((back_meas u).comp hm) _ (post_node K h ha hu) hb hd
+  intro v
+  simp only [updated,rekey,Function.comp_apply,Prod.map,ite_eq_right hu,id_eq]
+  exact (K.mi _).comp ((measurable_iff_comap_le.mpr le_rfl).prodMk measurable_const)
+
+theorem recover_key {u : Node d} (hu : ¬ origin u) :
+    ∀ᵐ z ∂postLaw d ξ, K.draw (support u) (back u (fresh K a z.1),updated K a z u) =
+      fresh K a z.1 u := by
+  have hm := (node_cell K h ha hu).prod (measurePreserving_eval_infinitePi
+    (fun _ : Node d => (volume : Measure unitInterval)) u)
+  filter_upwards [hm.quasiMeasurePreserving.ae (K.reconstruct (support u))] with z hz
+  simp only [Prod.map,Function.comp_apply,cell_address] at hz
+  simp only [updated,rekey,Function.comp_apply,Prod.map,ite_eq_right hu,id_eq]
+  exact hz
+
+theorem recover_grid :
+    ∀ᵐ z ∂postLaw d ξ, fresh K a (z.1.1,updated K a z) = fresh K a z.1 := by
+  have ht : ∀ u : Node d, ∀ᵐ z ∂postLaw d ξ, ¬ origin u →
+      K.draw (support u) (back u (fresh K a z.1),updated K a z u) = fresh K a z.1 u := by
+    intro u
+    by_cases hu : origin u
+    · exact Eventually.of_forall fun _ hn => False.elim (hn hu)
+    exact (recover_key K h ha hu).mono fun _ he _ => he
+  filter_upwards [ae_all_iff.mpr ht] with z hz
+  funext u
+  induction u using (node_wf d).induction with
+  | h u ih =>
+    by_cases hu : origin u
+    · simp only [fresh,Function.comp_apply,refresh_apply K _ u,ite_eq_left hu]
+      rfl
+    refine Eq.trans ?_ (hz u hu)
+    simp only [fresh,Function.comp_apply,refresh_apply K _ u,ite_eq_right hu]
+    exact congrArg (K.draw (support u)) (Prod.ext (funext fun i => ih _ (child_lt u i)) rfl)
+
+end Szemeredi.Seeds.Grid
+end
+end
+
+/-! ## ArrayBundle -/
+
+/-! # Joint preservation of hidden draws over arbitrary retained marks -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace ProbabilityTheory
+open scoped Classical
+
+namespace Szemeredi.Seeds.Grid
+
+open Graph (Face Cell Hierarchy coordinate field)
+open Graph.Hierarchy (Aux Keys uniform World extended)
+
+variable {d : ℕ} {X L : Type} [MeasurableSpace X] [m : MeasurableSpace L]
+  {ρ ω : ProbabilityMeasure (Cell (Face d) X)} (K : Keys ρ)
+  {a : L → Cell (Face d) X} {ξ : Measure L} [IsProbabilityMeasure ξ]
+
+abbrev Post (d : ℕ) (L : Type) := (L × Noise d) × Noise d
+
+def swapDraw (u : Node d) (x : Post d L × Noise d) : Post d L :=
+  (x.1.1,Independent.cut {u} (x.1.2,x.2))
+
+theorem swapDraw_mp (u : Node d) : MeasurePreserving (swapDraw (L := L) u)
+    ((postLaw d ξ).prod (noise _)) (postLaw d ξ) :=
+  ((MeasurePreserving.id _).prod (Independent.cut_mp (independent_fields _) {u})).comp
+    (measurePreserving_prodAssoc _ _ _)
+
+omit m in
+theorem updated_swap (u i : Node d) (x : Post d L) (v : Noise d) :
+    updated K a (swapDraw u (x,v)) i =
+      updated K a (if i = u then x else (x.1,v)) i := by
+  by_cases h : i = u <;> simp [updated,rekey,swapDraw,Independent.cut,h]
+
+theorem updated_section (ha : Measurable a) {u i : Node d} (hne : ¬ u ≤ i) (v : Noise d) :
+    Measurable[m.prod (otherInfo u),_] (fun z => updated K a (z,v) i) := by
+  by_cases h : origin i
+  · simp only [updated,Function.comp_apply,rekey,ite_eq_left h]
+    exact measurable_const
+  simp only [updated,Function.comp_apply,rekey,ite_eq_right h]
+  exact (K.mi _).comp ((fresh_away K ha hne).prodMk measurable_const)
+
+variable [MeasurableEq X] (h : Hierarchy ρ ω)
+    (ha : MeasurePreserving a ξ (ω : Measure (Cell (Face d) X)))
+include h ha
+
+theorem updated_factor (u : Node d) {D : Set unitInterval} {E : Set (Post d L)}
+    (hd : MeasurableSet D) (he : MeasurableSet E)
+    (hsection : ∀ v : Noise d,
+      MeasurableSet[m.prod (otherInfo u)] ((fun z => (z,v)) ⁻¹' E))
+    (hstable : ∀ z v, swapDraw u (z,v) ∈ E ↔ (z.1,v) ∈ E) :
+    postLaw d ξ ((fun z => updated K a z u) ⁻¹' D ∩ E) = volume D * postLaw d ξ E := by
+  have hD : MeasurableSet ((fun z => updated K a z u) ⁻¹' D) := ((measurable_pi_apply u).comp (updated_meas K ha.measurable)) hd
+  have hmp := swapDraw_mp (ξ := ξ) u
+  rw [← hmp.measure_preimage (hD.inter he).nullMeasurableSet,
+    Measure.prod_apply_symm (hmp.measurable (hD.inter he)), Measure.prod_apply_symm he,
+    ← lintegral_const_mul _ (measurable_measure_prodMk_right he)]
+  refine lintegral_congr_ae (Eventually.of_forall fun v => ?_)
+  let B := (fun z => (z,v)) ⁻¹' E
+  let C := (fun z => updated K a z u) ⁻¹' D
+  have heq : (fun z => (z,v)) ⁻¹' (swapDraw u ⁻¹' (C ∩ E)) = C ∩ Prod.fst ⁻¹' B := by
+    ext z
+    refine and_congr ?_ (hstable z v)
+    change updated K a (swapDraw u (z,v)) u ∈ D ↔ updated K a z u ∈ D
+    rw [updated_swap,ite_eq_left rfl]
+  exact (congrArg (postLaw d ξ) heq).trans (post_factor K h ha u (hsection v) hd)
+
+theorem updated_cylinder (s : Finset (Node d)) (D : Node d → Set unitInterval)
+    (hd : ∀ i ∈ s, MeasurableSet (D i)) {B : Set L} (hb : MeasurableSet B) :
+    postLaw d ξ ((⋂ i ∈ s, (fun z => updated K a z i) ⁻¹' D i) ∩
+      (fun z => z.1.1) ⁻¹' B) = (∏ i ∈ s, volume (D i)) * ξ B := by
+  induction s using Finset.eraseInduction with
+  | _ s ih =>
+    rcases s.eq_empty_or_nonempty with rfl|hne
+    · simp
+      exact (measurePreserving_fst.comp measurePreserving_fst).measure_preimage hb.nullMeasurableSet
+    obtain ⟨j,hj,hmax⟩ := s.exists_maximal hne
+    let t := s.erase j
+    have ht : ∀ i ∈ t, MeasurableSet (D i) := fun i hi => hd i (Finset.mem_of_mem_erase hi)
+    have hnot : ∀ i ∈ t, ¬ j ≤ i :=
+      fun i hi hji => (Finset.mem_erase.mp hi).1
+        (le_antisymm (hmax (Finset.mem_of_mem_erase hi) hji) hji)
+    rw [← Finset.insert_erase hj, Finset.set_biInter_insert, Finset.prod_insert (Finset.notMem_erase _ _),
+      inter_assoc,mul_assoc,← ih j hj ht]
+    apply updated_factor K h ha j (hd _ hj)
+    · exact (MeasurableSet.biInter t.countable_toSet (fun i hi =>
+        (measurable_pi_apply i).comp (updated_meas K ha.measurable) (ht _ hi))).inter
+          (measurable_fst.comp measurable_fst hb)
+    · intro v
+      simp only [preimage_inter,preimage_iInter]
+      let _ := otherInfo j
+      exact (MeasurableSet.biInter t.countable_toSet fun i hi =>
+        updated_section K ha.measurable (hnot i hi) v (ht i hi)).inter (measurable_fst hb)
+    intro z v
+    refine and_congr ?_ Iff.rfl
+    simp only [mem_iInter,mem_preimage]
+    refine forall_congr' fun i => forall_congr' fun hi => ?_
+    rw [updated_swap,ite_eq_right (Finset.mem_erase.mp hi).1]
+
+end Szemeredi.Seeds.Grid
+end
+end
+
+/-! ## ArrayRekey -/
+
+/-! # Posterior key law on the countable grid -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace ProbabilityTheory
+open scoped Classical
+
+namespace Szemeredi.Seeds.Grid
+
+open Graph (Face Cell Hierarchy coordinate field cylinders cylinders_gen)
+open Graph.Hierarchy (Aux Keys uniform World extended)
+
+variable {d : ℕ} {X L : Type} [MeasurableSpace X] [m : MeasurableSpace L]
+  {ρ ω : ProbabilityMeasure (Cell (Face d) X)} (K : Keys ρ)
+  {a : L → Cell (Face d) X} {ξ : Measure L} [IsProbabilityMeasure ξ]
+
+theorem noise_cylinder (s : Finset (Node d)) (D : Node d → Set unitInterval)
+    (hd : ∀ i ∈ s, MeasurableSet (D i)) :
+    noise (Node d) (⋂ i ∈ s, (fun z => z i) ⁻¹' D i) = ∏ i ∈ s, volume (D i) := by
+  have h := (iIndep_iff _ _).mp (independent_fields (Node d)) s
+    (f := fun i => (fun z : Noise d => z i) ⁻¹' D i) (fun i hi =>
+      measurableSet_comap.mpr ⟨D i,hd i hi,rfl⟩)
+  exact h.trans (Finset.prod_congr rfl fun i hi => (measurePreserving_eval_infinitePi
+    (fun _ : Node d => (volume : Measure unitInterval)) i).measure_preimage (hd i hi).nullMeasurableSet)
+
+def refreshKeys (a : L → Cell (Face d) X) (z : Post d L) := (z.1.1,updated K a z)
+
+theorem refreshKeys_mp [MeasurableEq X] (h : Hierarchy ρ ω)
+    (ha : MeasurePreserving a ξ (ω : Measure (Cell (Face d) X))) :
+    MeasurePreserving (refreshKeys K a) (postLaw d ξ) (dataLaw d ξ) := by
+  have hm : Measurable (refreshKeys K a) :=
+    (measurable_fst.comp measurable_fst).prodMk (updated_meas K ha.measurable)
+  have hp := (Measure.isProbabilityMeasure_map_iff hm.aemeasurable (μ := postLaw d ξ)).mpr
+    (inferInstance : IsProbabilityMeasure (postLaw d ξ))
+  refine ⟨hm,?_⟩
+  let C := cylinders (Node d) unitInterval
+  let H := Set.image2 (· ×ˢ ·) {s : Set L | MeasurableSet s} C
+  have hc : Graph.Generator C := cylinders_gen
+  have hg : generateFrom H = Prod.instMeasurableSpace :=
+    generateFrom_eq_prod generateFrom_measurableSet hc.generate.symm
+      isCountablySpanning_measurableSet ⟨fun _ => univ,fun _ => hc.univ_mem,by ext; simp⟩
+  refine ext_of_generate_finite H hg.symm (isPiSystem_measurableSet.prod hc.pi) ?_ (by simp)
+  rintro _ ⟨B,hb,D,hd,rfl⟩
+  rw [Measure.map_apply hm ((show MeasurableSet B from hb).prod (hc.meas hd)),dataLaw,
+    Measure.prod_prod,mul_comm]
+  obtain ⟨s,A,hA,rfl⟩ := hd
+  let U := fun i => if hi : i ∈ s then A ⟨i,hi⟩ else univ
+  have hu : ∀ i ∈ s, MeasurableSet (U i) := by
+    intro i hi
+    simp [U,hi,hA]
+  have he : {x : Noise d | ∀ i : s, x i.val ∈ A i} =
+      ⋂ i ∈ s, (fun x => x i) ⁻¹' U i := by
+    ext x
+    simp only [mem_ofPred_eq,mem_iInter,mem_preimage]
+    constructor
+    · intro f i hi
+      simpa [U,hi] using f ⟨i,hi⟩
+    intro f i
+    simpa [U,i.prop] using f i i.prop
+  rw [he,noise_cylinder _ _ hu,← updated_cylinder K h ha s U hu hb]
+  congr 1
+  ext z
+  simp [refreshKeys,and_comm]
+
+end Szemeredi.Seeds.Grid
+end
+end
+
+/-! ## ArrayPanel -/
+
+/-! # Collecting each proper support from the distinguished observation -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace
+open scoped Classical
+
+namespace Szemeredi.Seeds.Grid
+
+open Graph (Face Cell Hierarchy coordinate field)
+open Graph.Hierarchy (Aux Keys uniform World extended)
+open Graph.Lift
+
+variable {d : ℕ} {X M : Type} [MeasurableSpace X] [MeasurableSpace M]
+
+def originAt (s : Fin d → ℕ) (z : Source d M) : Pack d M :=
+  (z.1 ∘ cell s,z.2 ∘ branch s)
+
+def segment (j : Face d) : Set (Node d) := {u | zeroSupport u ≤ j}
+
+def separate (base : M) (z : Pack d M) (j : Face d) : Pack d M :=
+  (pad base id (Iic j) z.1,pad 0 id (segment j) z.2)
+
+omit [MeasurableSpace M] in
+theorem view_eq (base : M) (s : Fin d → ℕ) : view base s = separate base ∘ originAt s := rfl
+
+def diagonal (z : Cell (Face d) (Pack d M)) : Cell (Face d) M := fun j => (z j).1 j
+
+theorem diagonal_meas : Measurable (diagonal (d := d) (M := M)) :=
+  Measurable.of_eval fun j => (measurable_pi_apply _).comp
+    (measurable_fst.comp (measurable_pi_apply j))
+
+omit [MeasurableSpace M] in
+theorem diagonal_eq (base : M) (z : Pack d M) : diagonal (separate base z) = z.1 := by
+  funext j
+  simp [diagonal,separate,pad]
+
+def flatten (y : Cell (Face d) (Full d X)) : Full d X := fun u => y (zeroSupport u) u
+
+def panel (b : X) (y : Full d X) (j : Face d) : Full d X := pad b id (segment j) y
+
+theorem flatten_meas : Measurable (flatten (d := d) (X := X)) :=
+  Measurable.of_eval fun u => (measurable_pi_apply u).comp (measurable_pi_apply (zeroSupport u))
+
+omit [MeasurableSpace X] in
+theorem flatten_panel (b : X) (y : Full d X) : flatten (panel b y) = y := by
+  funext u
+  simp [flatten,panel,pad,segment]
+
+theorem pad_meas {J I : Type} (base : X) (e : I → J) (C : Set I) :
+    Measurable (pad base e C) :=
+  measurable_iff_comap_le.mpr ((pad_field base e C).le.trans (Graph.Hierarchy.field_le _ _))
+
+theorem panel_meas (b : X) : Measurable (panel (d := d) b) :=
+  Measurable.of_eval fun _ => pad_meas _ _ _
+
+omit [MeasurableSpace X] in
+theorem panel_reads (b : X) {Ω : Type} (y : Ω → Full d X) :
+    Reads (fun s w => panel b (y w ∘ branch s)) := by
+  intro j x y' he w
+  funext v
+  by_cases hv : zeroSupport v ≤ j
+  · simp [panel,pad,segment,hv,branch_eq hv he]
+  simp [panel,pad,segment,hv]
+
+abbrev information (M : Type) [MeasurableSpace M] (j : Face d) :=
+  (field M (Iic j)).prod (field unitInterval (segment j))
+
+theorem separate_local (base : M) (j : Face d) :
+    Measurable[information M j,field (Pack d M) (Iic j)] (separate base) := by
+  apply measurable_iff_comap_le.mpr
+  conv_lhs => simp only [field,localField,MeasurableSpace.comap_iSup]
+  refine iSup_le fun i => iSup_le fun hi => ?_
+  rw [coordinate,MeasurableSpace.comap_comp]
+  apply measurable_iff_comap_le.mp
+  have hp : Measurable[field M (Iic j),_] (pad base id (Iic i)) := by
+    apply measurable_iff_comap_le.mpr
+    change observed _ ≤ _
+    rw [pad_field,image_id]
+    exact iSup_le fun k => iSup_le fun hk => le_localField (coordinate M) (show k ∈ Iic j from le_trans (show k ≤ i from hk) (show i ≤ j from hi))
+  have hq : Measurable[field unitInterval (segment j),_] (pad (0 : unitInterval) id (segment i)) := by
+    apply measurable_iff_comap_le.mpr
+    change observed _ ≤ _
+    rw [pad_field,image_id]
+    exact iSup_le fun k => iSup_le fun hk => le_localField (coordinate unitInterval) (show k ∈ segment j from le_trans (show zeroSupport k ≤ i from hk) (show i ≤ j from hi))
+  let _ := field M (Iic j)
+  let _ := field unitInterval (segment j)
+  exact (hp.comp measurable_fst).prodMk (hq.comp measurable_snd)
+
+theorem separate_grid (base : M) : LocalGrid id (separate (d := d) base) := by
+  intro j
+  have hh : Measurable[field (Pack d M) (Iic j),_] (fun z : Cell (Face d) (Pack d M) => z j) :=
+    measurable_iff_comap_le.mpr (le_localField (coordinate (Pack d M)) (mem_Iic.mpr le_rfl))
+  exact (hh.comp (separate_local base j)).mono (sup_le_sup_left
+    (MeasurableSpace.comap_mono (Graph.Hierarchy.field_le _ _)) _) le_rfl
+
+def each {J : Type} (o : M → X) (z : J → M) := o ∘ z
+
+theorem each_meas {J : Type} {o : M → X} (ho : Measurable o) :
+    Measurable (each (J := J) o) := Measurable.of_eval fun _ => ho.comp (measurable_pi_apply _)
+
+theorem each_field {J : Type} {o : M → X} (ho : Measurable o) (S : Set J) :
+    Measurable[field M S,field X S] (each o) := by
+  apply measurable_iff_comap_le.mpr
+  conv_lhs => simp only [field,localField,MeasurableSpace.comap_iSup]
+  refine iSup_le fun i => iSup_le fun hi => ?_
+  rw [coordinate,MeasurableSpace.comap_comp]
+  exact (ho.comp (show Measurable[field M S] (fun z : J → M => z i) from
+    measurable_iff_comap_le.mpr (le_localField (coordinate M) hi))).comap_le
+
+end Szemeredi.Seeds.Grid
+end
+end
+
+/-! ## ArrayProduce -/
+
+/-! # Local rule reproducing the reference coupling at one distinguished copy -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace
+open scoped Classical
+
+namespace Szemeredi.Seeds.Grid
+
+open Graph (Face Cell Hierarchy coordinate field)
+open Graph.Lift
+
+variable {d : ℕ} {X M Ω : Type} [MeasurableSpace X] [MeasurableSpace M] [MeasurableSpace Ω]
+
+def unpad (z : Cell (Face d) (Pack d M)) : Pack d M :=
+  (diagonal z,fun u => (z (zeroSupport u)).2 u)
+
+theorem unpad_meas : Measurable (unpad (d := d) (M := M)) :=
+  diagonal_meas.prodMk (Measurable.of_eval fun _ => (measurable_pi_apply _).comp
+    (measurable_snd.comp (measurable_pi_apply _)))
+
+omit [MeasurableSpace M] in
+theorem unpad_eq (base : M) (z : Pack d M) : unpad (separate base z) = z := by
+  refine Prod.ext (diagonal_eq base z) (funext fun u => ?_)
+  simp [unpad,separate,pad,segment]
+
+theorem originAt_mp {π : Measure (Full d M)} [IsProbabilityMeasure π]
+    {ξ : Measure (Cell (Face d) M)} {s : Fin d → ℕ}
+    (h : MeasurePreserving (fun x => x ∘ cell s) π ξ) :
+    MeasurePreserving (originAt s) (π.prod (noise (Node d))) (dataLaw d ξ) :=
+  h.prod (noise_on (branch_inj _))
+
+abbrev Residual (d : ℕ) := Draws (Face d)
+abbrev Trial (d : ℕ) (M : Type) := Cell (Face d) M × Noise d × Residual d
+abbrev trialLaw (d : ℕ) (ξ : Measure (Cell (Face d) M)) :=
+  ξ.prod ((noise (Node d)).prod (draws (Face d)))
+
+def uses (W : Trial d M → Full d X) : Prop :=
+  ∀ u, Measurable[(field M (Iic (zeroSupport u))).prod
+    ((field unitInterval (segment (zeroSupport u))).prod (inferInstance : MeasurableSpace (Residual d))),_]
+    (fun z => W z u)
+
+theorem uses.grid {W : Trial d M → Full d X} (h : uses W) : LocalGrid zeroSupport W := by
+  intro u
+  exact (h u).mono (sup_le_sup_left (MeasurableSpace.comap_mono (sup_le_sup_right
+    (MeasurableSpace.comap_mono (Graph.Hierarchy.field_le _ _)) _)) _) le_rfl
+
+def onTrial (z : Trial d M) : Pack d M := (z.1,z.2.1)
+
+theorem onTrial_mp (ξ : Measure (Cell (Face d) M)) [IsProbabilityMeasure ξ] :
+    MeasurePreserving onTrial (trialLaw d ξ) (dataLaw d ξ) := repeat_mp
+
+theorem produced {Z : Type} [MeasurableSpace Z] {R : Cell (Face d) (Pack d M) × Residual d →
+    Cell (Face d) Z} {r : Cell (Face d) Z → Cell (Face d) (Full d X)}
+    (hr : ∀ j, Measurable[field Z (Iic j)] (fun z => r z j))
+    (hR : LocalGrid id R) (base : M) : uses (flatten ∘ r ∘ feed (separate base) R) := by
+  intro u
+  let j := zeroSupport u
+  have ht := (measurable_pi_apply u).comp ((hr j).comp (hR.subfield j))
+  have hP := separate_local base j
+  let _ := field (Pack d M) (Iic j)
+  let _ := field M (Iic j)
+  let _ := field unitInterval (segment j)
+  exact measurable_feed hP ht
+
+variable [CountablyGenerated M] [StandardBorelSpace X] [CountablyGenerated X] [Nonempty X]
+  {π : Measure (Full d M)} {μ : Measure Ω} [IsProbabilityMeasure π] [IsProbabilityMeasure μ]
+  {z : Ω → Source d M} {y : Ω → Full d X}
+  {ξ : Measure (Cell (Face d) M)} [IsProbabilityMeasure ξ]
+
+attribute [local instance] countable_grid
+
+theorem produce (base : M) (h : Base π) (hz : MeasurePreserving z μ (π.prod (noise _)))
+    (hp : MeasurePreserving (fun x => x ∘ cell 0) π ξ)
+    (hs : ∀ σ : Fin d → Equiv.Perm ℕ, (∀ i, finiteSupport (σ i)) →
+      ∃ T : Ω → Ω, MeasurePreserving T μ μ ∧ (∀ w, z (T w) = permute σ (z w)) ∧
+        ∀ w, y (T w) = y w ∘ rename (evenAt σ))
+    (hy : Measurable y) :
+    ∃ W : Trial d M → Full d X, uses W ∧
+      MeasurePreserving (fun t => (onTrial t,W t)) (trialLaw d ξ)
+        (μ.map fun w => (originAt 0 (z w),y w ∘ branch 0)) := by
+  let b := Classical.arbitrary X
+  let V := fun (s : Fin d → ℕ) (w : Ω) => panel b (y w ∘ branch s)
+  have hv : ∀ s, Measurable (V s) := fun s => (panel_meas b).comp
+    (Measurable.of_eval fun i => (measurable_pi_apply (branch s i)).comp hy)
+  have ht : ∀ σ : Fin d → Equiv.Perm ℕ, (∀ i, finiteSupport (σ i)) →
+      ∃ T : Ω → Ω, MeasurePreserving T μ μ ∧ (∀ w, z (T w) = permute σ (z w)) ∧
+        ∀ s w, V s (T w) = V (act σ s) w := by
+    intro σ hσ
+    obtain ⟨T,hT,he,hv'⟩ := hs σ hσ
+    refine ⟨T,hT,he,fun s w => ?_⟩
+    exact congrArg (panel b) (funext fun i => by simp [hv',branch_perm]; rfl)
+  obtain ⟨c,r,hc,hr,he⟩ := residual base h hz ht hv (panel_reads b y)
+  obtain ⟨R,hR,hS⟩ := hc.sample
+  have h0 := (originAt_mp hp).comp hz
+  have h1 : MeasurePreserving (separate base) (dataLaw d ξ) (μ.map (view base 0 ∘ z)) := by
+    refine ⟨(separate_grid _).meas,?_⟩
+    rw [← h0.map_eq,Measure.map_map (separate_grid _).meas h0.measurable]
+    rfl
+  have h2 := feed_law h1 hR.meas hS
+  have hm : Measurable r := Measurable.of_eval fun i => (hr i).mono
+    (Graph.Hierarchy.field_le _ _) le_rfl
+  let f := Prod.map (unpad (d := d) (M := M)) (flatten ∘ r)
+  have hf : Measurable f := unpad_meas.prodMap (flatten_meas.comp hm)
+  let W := flatten ∘ r ∘ feed (separate base) R
+  have hu : uses W := produced hr hR base
+  refine ⟨W,hu,(onTrial_mp ξ).measurable.prodMk hu.grid.meas,?_⟩
+  have ht' := congrArg (fun ν => Measure.map f ν) h2.map_eq
+  rw [Measure.map_map hf h2.measurable, Measure.map_map hf (hc.ma.prodMk hc.mb)] at ht'
+  have heel : ∀ w, flatten (r (c w)) = y w ∘ branch 0 := by
+    intro w
+    exact (congrArg flatten (congrFun he.symm w)).trans (flatten_panel _ _)
+  simp only [Function.comp_def, f, Prod.map,view_eq,repeatDraw,unpad_eq,heel] at ht'
+  exact ht'
+
+end Szemeredi.Seeds.Grid
+end
+end
+
+/-! ## ArraySymmetry -/
+
+/-! # Posterior coupling equivariant for the distinguished index permutations -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace
+open scoped Classical
+
+namespace Szemeredi.Seeds.Grid
+
+open Graph (Face Cell Hierarchy coordinate field)
+open Graph.Hierarchy (Keys)
+open Graph.Lift
+
+variable {d : ℕ} {X M Z : Type} [MeasurableSpace X] [MeasurableSpace M] [MeasurableSpace Z]
+  {ρ : ProbabilityMeasure (Cell (Face d) X)} (K : Keys ρ)
+
+def nodePerm (σ : Fin d → Equiv.Perm ℕ) : Full d M ≃ᵐ Full d M where
+  toFun z := z ∘ rename σ
+  invFun z := z ∘ rename (fun i => (σ i).symm)
+  left_inv z := by
+    funext u
+    refine congrArg z (Subtype.ext (funext fun i => ?_))
+    cases h : u.val i <;> simp [rename,h]
+  right_inv z := by
+    funext u
+    refine congrArg z (Subtype.ext (funext fun i => ?_))
+    cases h : u.val i <;> simp [rename,h]
+  measurable_toFun := Measurable.of_eval fun _ => measurable_pi_apply _
+  measurable_invFun := Measurable.of_eval fun _ => measurable_pi_apply _
+
+abbrev LabelSpace (d : ℕ) (Z : Type) := (Fin d → ℕ) → Z
+
+def labelPerm (σ : Fin d → Equiv.Perm ℕ) : LabelSpace d Z ≃ᵐ LabelSpace d Z where
+  toFun z := z ∘ act σ
+  invFun z := z ∘ act (fun i => (σ i).symm)
+  left_inv z := by funext s; refine congrArg z (funext fun i => ?_); simp [act]
+  right_inv z := by funext s; refine congrArg z (funext fun i => ?_); simp [act]
+  measurable_toFun := Measurable.of_eval fun _ => measurable_pi_apply _
+  measurable_invFun := Measurable.of_eval fun _ => measurable_pi_apply _
+
+def labelsOf (ℓ : Cell (Face d) X → Z) (o : M → X) (z : Source d M) : LabelSpace d Z :=
+  fun s => ℓ (augment K (each o) z ∘ cell s)
+
+variable {o v : M → X} {ℓ : Cell (Face d) X → Z}
+
+theorem labelsOf_meas (hℓ : Measurable ℓ) (ho : Measurable o) : Measurable (labelsOf K ℓ o) :=
+  Measurable.of_eval fun _ => hℓ.comp (Measurable.of_eval fun _ =>
+    (measurable_pi_apply _).comp (augment_meas K (each_meas ho)))
+
+omit [MeasurableSpace M] in
+theorem augment_permute (o : M → X) (σ : Fin d → Equiv.Perm ℕ) (z : Source d M) :
+    augment K (each o) (permute σ z) = augment K (each o) z ∘ rename (evenAt σ) :=
+  grow_permute K σ (each o z.1,z.2)
+
+omit [MeasurableSpace M] in
+theorem labelsOf_permute (ℓ : Cell (Face d) X → Z) (o : M → X) (σ : Fin d → Equiv.Perm ℕ)
+    (z : Source d M) :
+    labelsOf K ℓ o (permute σ z) = labelPerm (evenAt σ) (labelsOf K ℓ o z) := by
+  funext s
+  change ℓ (augment K (each o) (permute σ z) ∘ cell s) =
+    ℓ (augment K (each o) z ∘ cell (act (evenAt σ) s))
+  rw [augment_permute]
+  exact congrArg ℓ (funext fun i => congrArg (augment K (each o) z) (rename_cell _ _ _))
+
+def Symmetric (π : Measure (Full d M)) : Prop :=
+  ∀ σ : Fin d → Equiv.Perm ℕ, (∀ i, finiteSupport (σ i)) →
+    MeasurePreserving (fun x => x ∘ rename σ) π π
+
+abbrev Paired (d : ℕ) (M : Type) := Source d M × Noise d
+
+abbrev Coupled (π : Measure (Full d M)) (ℓ : Cell (Face d) X → Z) (o v : M → X)
+    (μ : Measure (Paired d M)) :=
+  Graph.Posterior.Coupling (dataLaw d π) (dataLaw d π) Prod.fst (labelsOf K ℓ o)
+    (labelsOf K ℓ v) μ
+
+def outcome (v : M → X) (z : Paired d M) : Full d X :=
+  augment K (each v) (z.1.1,z.2)
+
+variable {π : Measure (Full d M)} {μ : Measure (Paired d M)}
+
+theorem coupled_symmetry [IsProbabilityMeasure π] (hs : Symmetric π) (hc : Coupled K π ℓ o v μ)
+    (σ : Fin d → Equiv.Perm ℕ) (hσ : ∀ i, finiteSupport (σ i)) :
+    ∃ T : Paired d M → Paired d M, MeasurePreserving T μ μ ∧
+      (∀ z, (T z).1 = permute σ z.1) ∧ ∀ z, outcome K v (T z) =
+        outcome K v z ∘ rename (evenAt σ) := by
+  let u := fun r : Noise d => r ∘ rename (evenAt σ)
+  have hu : MeasurePreserving u (noise _) (noise _) := noise_on (rename_inj _)
+  have ht : MeasurePreserving (permute σ) (dataLaw d π) (dataLaw d π) := (hs σ hσ).prod hu
+  refine ⟨Prod.map (permute σ) u,?_,fun _ => rfl,fun z => augment_permute K v σ (z.1.1,z.2)⟩
+  exact hc.invariant ht (nodePerm σ) (labelPerm (evenAt σ)) hu.measurable
+    (fun _ => rfl) (labelsOf_permute K ℓ o σ) ht
+    (Eventually.of_forall (labelsOf_permute K ℓ v σ))
+
+theorem couple [StandardBorelSpace Z] [IsProbabilityMeasure π]
+    (hℓ : Measurable ℓ) (ho : Measurable o) (hv : Measurable v)
+    (he : marked π (noise _) (labelsOf K ℓ o) = marked π (noise _) (labelsOf K ℓ v)) :
+    ∃ μ : ProbabilityMeasure (Paired d M), Coupled K π ℓ o v (μ : Measure (Paired d M)) :=
+  Graph.Posterior.coupling measurable_fst (labelsOf_meas K hℓ ho) (labelsOf_meas K hℓ hv) he
+
+end Szemeredi.Seeds.Grid
+end
+end
+
+/-! ## ArrayMatched -/
+
+/-! # The two samplers have identical labels and the target conditional law -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace
+open scoped Classical
+
+namespace Szemeredi.Seeds.Grid
+
+open Graph (Face Cell Hierarchy coordinate field)
+open Graph.Hierarchy (Keys)
+open Graph.Lift
+
+variable {d : ℕ} {X M Z : Type} [MeasurableSpace X] [MeasurableSpace M] [MeasurableSpace Z]
+  {ρ : ProbabilityMeasure (Cell (Face d) X)} (K : Keys ρ)
+  {o v : M → X} {ℓ : Cell (Face d) X → Z}
+  {π : Measure (Full d M)} {μ : Measure (Paired d M)}
+  {ξ : Measure (Cell (Face d) M)} {W : Trial d M → Full d X}
+
+abbrev chosen (K : Keys ρ) (v : M → X) (z : Paired d M) := outcome K v z ∘ branch 0
+abbrev setup (z : Paired d M) := originAt 0 z.1
+
+omit [MeasurableSpace M] in
+theorem on_branch (o : M → X) (z : Source d M) :
+    augment K (each o) z ∘ branch 0 = fresh K (each o) (originAt 0 z) :=
+  grow_branch K 0 (each o z.1,z.2)
+
+theorem selected_label (hc : Coupled K π ℓ o v μ) (s : Fin d → ℕ) :
+    ∀ᵐ z ∂μ, ℓ (chosen K v z ∘ cell s) = ℓ (fresh K (each o) (setup z) ∘ cell s) := by
+  let t := fun i => shell 0 (s i)
+  have hh : branch (0 : Fin d → ℕ) ∘ cell s = cell t := funext fun i => reindex_cell _ _ _
+  filter_upwards [hc.labels] with z hz
+  rw [setup,← on_branch]
+  unfold chosen
+  rw [Function.comp_assoc,Function.comp_assoc,hh]
+  exact congrFun hz t
+
+variable [IsProbabilityMeasure π]
+  (hp : MeasurePreserving (fun x => x ∘ cell 0) π ξ)
+  (hc : Coupled K π ℓ o v μ)
+
+include hp hc in
+theorem selected_fresh (hv : Measurable v) :
+    μ.map (fun z => ((setup z).1,chosen K v z)) = marked ξ (noise _) (fresh K (each v)) := by
+  have hm := (originAt_mp hp).comp hc.second
+  have he : (fun z => ((setup z).1,chosen K v z)) =
+      (fun t => (t.1,fresh K (each v) t)) ∘ (originAt 0 ∘ Prod.map Prod.fst id) := by
+    funext z
+    exact Prod.ext rfl (on_branch K v (z.1.1,z.2))
+  rw [he,← Measure.map_map (measurable_fst.prodMk (fresh_meas K (each_meas hv))) hm.measurable,
+    hm.map_eq]
+  rfl
+
+theorem chosen_meas (hv : Measurable v) : Measurable (chosen K v (M := M)) := by
+  apply Measurable.of_eval
+  intro u
+  exact (measurable_pi_apply _).comp ((augment_meas K (each_meas hv)).comp (measurable_fst.prodMap measurable_id))
+
+abbrev recasts (μ : Measure (Paired d M)) (v : M → X)
+    (ξ : Measure (Cell (Face d) M)) (W : Trial d M → Full d X) : Prop :=
+  MeasurePreserving (fun z => (onTrial z,W z)) (trialLaw d ξ)
+    (μ.map fun w => (setup w,chosen K v w))
+
+include hp hc in
+theorem recasts_fresh (hv : Measurable v) (hr : recasts K μ v ξ W) :
+    marked ξ ((noise (Node d)).prod (draws (Face d))) W = marked ξ (noise _) (fresh K (each v)) := by
+  have ht := congrArg (fun θ => Measure.map (fun w : Pack d M × Full d X => (w.1.1,w.2)) θ) hr.map_eq
+  have hm : Measurable (fun w : Pack d M × Full d X => (w.1.1,w.2)) :=
+    (measurable_fst.comp measurable_fst).prodMk measurable_snd
+  have hk : Measurable (fun z => (setup z,chosen K v z)) :=
+    ((originAt_mp hp).comp hc.first).measurable.prodMk (chosen_meas K hv)
+  rw [Measure.map_map hm hr.measurable, Measure.map_map hm hk] at ht
+  exact ht.trans (selected_fresh K hp hc hv)
+
+include hp hc in
+theorem recasts_label [MeasurableEq Z] (ho : Measurable o) (hv : Measurable v) (hℓ : Measurable ℓ)
+    (hr : recasts K μ v ξ W) (s : Fin d → ℕ) :
+    ∀ᵐ z ∂trialLaw d ξ, ℓ (W z ∘ cell s) = ℓ (fresh K (each o) (onTrial z) ∘ cell s) := by
+  let E := {w : Pack d M × Full d X | ℓ (w.2 ∘ cell s) = ℓ (fresh K (each o) w.1 ∘ cell s)}
+  have he : MeasurableSet E :=
+    measurableSet_eq_fun (hℓ.comp (Measurable.of_eval fun _ => (measurable_pi_apply _).comp measurable_snd))
+      (hℓ.comp (Measurable.of_eval fun _ => (measurable_pi_apply _).comp
+        ((fresh_meas K (each_meas ho)).comp measurable_fst)))
+  have hm : Measurable (fun z => (setup z,chosen K v z)) :=
+    ((originAt_mp hp).comp hc.first).measurable.prodMk (chosen_meas K hv)
+  have hg : ∀ᵐ w ∂μ.map (fun z => (setup z,chosen K v z)), w ∈ E :=
+    (ae_map_iff hm.aemeasurable he).mpr (selected_label K hc s)
+  exact hr.quasiMeasurePreserving.ae hg
+
+end Szemeredi.Seeds.Grid
+end
+end
+
+/-! ## ArrayMove -/
+
+/-! # Transferring fresh-grid law and local identities to witness input -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace
+open scoped Classical
+
+namespace Szemeredi.Seeds.Grid
+
+open Graph (Face Cell Hierarchy coordinate field)
+open Graph.Hierarchy (Keys)
+open Graph.Lift
+
+variable {d : ℕ} {X M T Z : Type} [MeasurableSpace X] [MeasurableSpace M]
+  [mT : MeasurableSpace T] [MeasurableSpace Z]
+  {ξ η : ProbabilityMeasure (Cell (Face d) M)}
+  {ρ : ProbabilityMeasure (Cell (Face d) X)} (K : Keys ρ)
+  {τ : Measure T} [IsProbabilityMeasure τ] {o : M → X}
+  {P Q : Cell (Face d) M × T → Full d X}
+
+theorem fresh_local (ho : Measurable o) : LocalGrid zeroSupport (fresh K (each o)) := by
+  intro u
+  let j := zeroSupport u
+  have hm := (refresh_local K u)
+  have he := each_field ho (Iic j)
+  let _ := field X (Iic j)
+  let _ := field M (Iic j)
+  exact hm.comp (he.prodMap measurable_id)
+
+theorem panel_local (b : X) (hp : LocalGrid zeroSupport P) : LocalGrid id (panel b ∘ P) := by
+  intro j
+  let _ := field M (Iic j)
+  apply Measurable.of_eval
+  intro u
+  by_cases h : u ∈ segment j
+  · simp only [Function.comp_apply,panel,pad,ite_eq_left h,id_eq]
+    exact (hp u).mono (sup_le_sup_right (MeasurableSpace.comap_mono
+      (show field M (Iic (zeroSupport u)) ≤ field M (Iic j) from iSup_le fun i =>
+        iSup_le fun hi => le_localField (coordinate M) (show i ∈ Iic j from
+          le_trans (show i ≤ zeroSupport u from hi) (show zeroSupport u ≤ j from h)))) _) le_rfl
+  simp only [Function.comp_apply,panel,pad,ite_eq_right h]
+  exact measurable_const
+
+theorem marked_post {L : Type} [MeasurableSpace L] {g : X → Z} {f : L × T → X}
+    (μ : Measure L) (τ : Measure T) (hf : Measurable f) (hg : Measurable g) :
+    (marked μ τ f).map (Prod.map id g) = marked μ τ (g ∘ f) := by
+  unfold marked
+  rw [Measure.map_map (measurable_id.prodMap hg) (measurable_fst.prodMk hf)]
+  rfl
+
+theorem move_law [Nonempty X] [StandardBorelSpace M] [CountablyGenerated T]
+    (h : Hierarchy ξ η) (hp : LocalGrid zeroSupport P) (hq : LocalGrid zeroSupport Q)
+    (he : marked (ξ : Measure _) τ P = marked (ξ : Measure _) τ Q) :
+    marked (η : Measure _) τ P = marked (η : Measure _) τ Q := by
+  let b := Classical.arbitrary X
+  have he' : marked (ξ : Measure _) τ (panel b ∘ P) = marked (ξ : Measure _) τ (panel b ∘ Q) := by
+    rw [← marked_post _ _ hp.meas (panel_meas b),← marked_post _ _ hq.meas (panel_meas b),he]
+  have ht := h.transfer_lift (panel_local b hp) (panel_local b hq) he'
+  have hr := congrArg (fun ν => Measure.map (Prod.map id (flatten (d := d) (X := X))) ν) ht
+  rw [marked_post _ _ (panel_local b hp).meas flatten_meas,
+    marked_post _ _ (panel_local b hq).meas flatten_meas] at hr
+  simpa only [Function.comp_def,flatten_panel] using hr
+
+theorem field_cell {s : Fin d → ℕ} {i : Fin d} (hs : s i ≠ 0) (j : Face d) :
+    zeroSupport (cell s j) ≤ Graph.opposite i := by
+  intro k hk
+  refine Finset.mem_erase.mpr ⟨fun he => ?_, Finset.mem_univ _⟩
+  subst k
+  simp only [mem_zeroSupport,cell_val] at hk
+  split at hk
+  · exact hs (Option.some.inj hk)
+  contradiction
+
+theorem local_read {s : Fin d → ℕ} {i : Fin d} (hs : s i ≠ 0) (hp : LocalGrid zeroSupport P) :
+    Measurable[(field M (Iic (Graph.opposite i))).prod mT,_] (fun z => P z ∘ cell s) := by
+  let _ := field M (Iic (Graph.opposite i))
+  apply Measurable.of_eval
+  intro j
+  exact (hp (cell s j)).mono (sup_le_sup_right (MeasurableSpace.comap_mono
+    (iSup_le fun k => iSup_le fun hk => le_localField _ (show k ∈ Iic (Graph.opposite i) from
+      le_trans (show k ≤ zeroSupport (cell s j) from hk) (field_cell hs j)))) _) le_rfl
+
+theorem move_label [MeasurableEq Z] (h : Hierarchy ξ η)
+    (hp : LocalGrid zeroSupport P) (hq : LocalGrid zeroSupport Q)
+    {ℓ : Cell (Face d) X → Z} (hℓ : Measurable ℓ) {s : Fin d → ℕ} (hs : s ≠ 0)
+    (he : ∀ᵐ z ∂((ξ : Measure _).prod τ), ℓ (P z ∘ cell s) = ℓ (Q z ∘ cell s)) :
+    ∀ᵐ z ∂((η : Measure _).prod τ), ℓ (P z ∘ cell s) = ℓ (Q z ∘ cell s) := by
+  obtain ⟨i,hi⟩ := not_forall.mp (mt funext hs)
+  let E := {z | ℓ (P z ∘ cell s) ≠ ℓ (Q z ∘ cell s)}
+  have ha : MeasurableSet[(field M (Iic (Graph.opposite i))).prod mT] E :=
+    (measurableSet_eq_fun (hℓ.comp (local_read hi hp)) (hℓ.comp (local_read hi hq))).compl
+  have hm : MeasurableSet E :=
+    sup_le ((MeasurableSpace.comap_mono (Graph.Hierarchy.field_le _ _)).trans measurable_fst.comap_le)
+      measurable_snd.comap_le _ ha
+  rw [ae_iff] at he ⊢
+  refine Eq.trans ?_ he
+  rw [Measure.prod_apply_symm hm,Measure.prod_apply_symm hm]
+  refine lintegral_congr_ae (Eventually.of_forall fun v => h.agree_lower (Graph.opposite i) _ ?_)
+  have ht : Measurable[field M (Iic (Graph.opposite i)),(field M (Iic (Graph.opposite i))).prod mT]
+      (fun x : Cell (Face d) M => (x,v)) := measurable_id.prodMk measurable_const
+  exact ht ha
+
+end Szemeredi.Seeds.Grid
+end
+end
+
+/-! ## ArraySolution -/
+
+/-! # A simultaneous local rule on reference and witness inputs -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace
+open scoped Classical
+
+namespace Szemeredi.Seeds.Grid
+
+open Graph (Face Cell Hierarchy coordinate field)
+open Graph.Hierarchy (Keys)
+open Graph.Lift
+
+variable {d : ℕ} {X M Z : Type} [MeasurableSpace X] [MeasurableSpace M]
+  [MeasurableSpace Z]
+  {ρ : ProbabilityMeasure (Cell (Face d) X)} (K : Keys ρ)
+  {o v : M → X} {ℓ : Cell (Face d) X → Z}
+  {π : Measure (Full d M)} [IsProbabilityMeasure π]
+  {ξ η : ProbabilityMeasure (Cell (Face d) M)}
+  {W : Trial d M → Full d X}
+
+abbrev total (d : ℕ) := (noise (Node d)).prod (draws (Face d))
+
+
+theorem noise_repeat {P : Pack d M → Full d X}
+    (hp : LocalGrid zeroSupport P) : LocalGrid zeroSupport (repeatDraw (U := Residual d) P) := by
+  intro j
+  let _ := field M (Iic (zeroSupport j))
+  exact measurable_repeat (hp j)
+
+structure Solution (ξ : ProbabilityMeasure (Cell (Face d) M)) (ℓ : Cell (Face d) X → Z)
+    (o v : M → X) (W : Trial d M → Full d X) : Prop where
+  fresh_law : marked (ξ : Measure _) (total d) W =
+    marked (ξ : Measure _) (noise _) (fresh K (each v))
+  agreements : ∀ s : Fin d → ℕ, s ≠ 0 →
+    ∀ᵐ z ∂trialLaw d (ξ : Measure _), ℓ (W z ∘ cell s) =
+      ℓ (fresh K (each o) (onTrial z) ∘ cell s)
+
+omit [MeasurableSpace Z] in
+theorem Solution.at_origin [StandardBorelSpace X] (hv : Measurable v)
+    (hu : uses W) (h : Solution K ξ ℓ o v W) :
+    ∀ᵐ z ∂trialLaw d (ξ : Measure _), W z ∘ cell 0 = each v z.1 := by
+  let E := {w : Cell (Face d) M × Full d X | w.2 ∘ cell 0 = each v w.1}
+  have he : MeasurableSet E := measurableSet_eq_fun
+    (Measurable.of_eval fun _ => (measurable_pi_apply _).comp measurable_snd)
+    ((each_meas hv).comp measurable_fst)
+  have hh : ∀ᵐ w ∂marked (ξ : Measure _) (total d) W, w ∈ E := by
+    rw [h.fresh_law]
+    exact (ae_map_iff (measurable_fst.prodMk (fresh_meas K (each_meas hv))).aemeasurable he).mpr
+      (Eventually.of_forall fun z => refresh_origin K (each v z.1,z.2))
+  exact (ae_map_iff (measurable_fst.prodMk hu.grid.meas).aemeasurable he).mp hh
+
+attribute [local instance] countable_grid
+
+theorem Solution.transfer [StandardBorelSpace M] [Nonempty X] [MeasurableEq Z]
+    (ho : Measurable o) (hv : Measurable v) (hℓ : Measurable ℓ)
+    (h : Hierarchy ξ η) (hu : uses W) (hr : Solution K ξ ℓ o v W) : Solution K η ℓ o v W := by
+  constructor
+  · have hx := fresh_local K hv
+    have he := move_law h hu.grid (noise_repeat hx)
+      (hr.fresh_law.trans (marked_repeat hx.meas).symm)
+    exact he.trans (marked_repeat hx.meas)
+  exact fun s hs => move_label h hu.grid (noise_repeat (fresh_local K ho)) hℓ hs
+    (hr.agreements s hs)
+
+theorem local_realization [StandardBorelSpace M] [CountablyGenerated M] [Nonempty M]
+    [StandardBorelSpace X] [CountablyGenerated X] [Nonempty X] [StandardBorelSpace Z]
+    (ho : Measurable o) (hv : Measurable v) (hℓ : Measurable ℓ)
+    (hp : MeasurePreserving (fun x => x ∘ cell 0) π (ξ : Measure _))
+    (h : Hierarchy ξ η) (hb : Base π) (hs : Symmetric π)
+    (he : marked π (noise _) (labelsOf K ℓ o) = marked π (noise _) (labelsOf K ℓ v)) :
+    ∃ W : Trial d M → Full d X, uses W ∧ Solution K ξ ℓ o v W ∧ Solution K η ℓ o v W ∧
+      ∀ s : Fin d → ℕ, ∀ᵐ z ∂trialLaw d (ξ : Measure _),
+        ℓ (W z ∘ cell s) = ℓ (fresh K (each o) (onTrial z) ∘ cell s) := by
+  obtain ⟨μ,hc⟩ := couple K hℓ ho hv he
+  have hy : Measurable (outcome K v) :=
+    (augment_meas K (each_meas hv)).comp (measurable_fst.prodMap measurable_id)
+  obtain ⟨W,hu,hr⟩ := produce (Classical.arbitrary M) hb hc.first hp (coupled_symmetry K hs hc) hy
+  have hL := recasts_label K hp hc ho hv hℓ hr
+  have hR : Solution K ξ ℓ o v W := ⟨recasts_fresh K hp hc hv hr,fun s _ => hL s⟩
+  exact ⟨W,hu,hR,hR.transfer K ho hv hℓ h hu,hL⟩
+
+end Szemeredi.Seeds.Grid
+end
+end
+
+/-! ## ArrayVisible -/
+
+/-! # Replacing the hidden uniforms by a rule on the actually visible grid -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace
+open scoped Classical
+
+namespace Szemeredi.Seeds.Grid
+
+open Graph (Face Cell Hierarchy coordinate field)
+open Graph.Hierarchy (Keys)
+open Graph.Lift
+
+variable {d : ℕ} {X M Z : Type} [MeasurableSpace X] [MeasurableSpace M] [MeasurableSpace Z]
+  {ρ ω : ProbabilityMeasure (Cell (Face d) X)} (K : Keys ρ)
+  {o v : M → X} {ℓ : Cell (Face d) X → Z}
+  {ξ η : ProbabilityMeasure (Cell (Face d) M)}
+  {W : Trial d M → Full d X}
+
+abbrev Extra (d : ℕ) := Noise d × Residual d
+abbrev Scene (d : ℕ) (X M : Type) := Full d X × Cell (Face d) M
+abbrev sceneInfo (X M : Type) [MeasurableSpace X] [MeasurableSpace M] (j : Face d) :=
+  (field X (segment j)).prod (field M (Iic j))
+
+def visibleRule (W : Trial d M → Full d X) (z : Scene d X M × Extra d) : Full d X :=
+  W (z.1.2,rekey K (z.1.1,z.2.1),z.2.2)
+
+theorem rekey_local (S : Set (Node d)) :
+    Measurable[(field X S).prod inferInstance,field unitInterval S] (rekey K) := by
+  apply measurable_iff_comap_le.mpr
+  conv_lhs => simp only [field,localField,MeasurableSpace.comap_iSup]
+  refine iSup_le fun i => iSup_le fun hi => ?_
+  rw [coordinate,MeasurableSpace.comap_comp]
+  let _ := field X S
+  apply measurable_iff_comap_le.mp
+  by_cases h : origin i
+  · simp only [Function.comp_def,rekey,ite_eq_left h]
+    exact (measurable_pi_apply _).comp measurable_snd
+  simp only [Function.comp_def,rekey,ite_eq_right h]
+  have hm : Measurable (fun x : Full d X => x i) :=
+    measurable_iff_comap_le.mpr (le_localField (coordinate X) hi)
+  exact (K.mi _).comp ((hm.comp measurable_fst).prodMk
+    ((measurable_pi_apply _).comp measurable_snd))
+
+theorem uses.visible (hu : uses W) (u : Node d) :
+    Measurable[(sceneInfo X M (zeroSupport u)).prod inferInstance]
+      (fun z => visibleRule K W z u) := by
+  let j := zeroSupport u
+  have hr := rekey_local K (segment j)
+  let _ := field X (segment j)
+  let _ := field M (Iic j)
+  exact (hu u).comp ((measurable_snd.comp measurable_fst).prodMk
+    ((hr.comp ((measurable_fst.comp measurable_fst).prodMk
+      (measurable_fst.comp measurable_snd))).prodMk (measurable_snd.comp measurable_snd)))
+
+theorem uses.visible_meas (hu : uses W) : Measurable (visibleRule K W) :=
+  hu.grid.meas.comp ((measurable_snd.comp measurable_fst).prodMk
+    (((rekey_meas K).comp ((measurable_fst.comp measurable_fst).prodMk
+      (measurable_fst.comp measurable_snd))).prodMk (measurable_snd.comp measurable_snd)))
+
+def scene (o : M → X) (z : Pack d M) : Scene d X M :=
+  (fresh K (each o) z,z.1)
+
+def visibleLaw (o : M → X) (ξ : ProbabilityMeasure (Cell (Face d) M)) : Measure (Scene d X M) :=
+  (dataLaw d (ξ : Measure _)).map (scene K o)
+
+theorem scene_mp (ξ : ProbabilityMeasure (Cell (Face d) M)) (ho : Measurable o) :
+    MeasurePreserving (scene K o) (dataLaw d (ξ : Measure _)) (visibleLaw K o ξ) :=
+  ⟨(fresh_meas K (each_meas ho)).prodMk measurable_fst,rfl⟩
+
+theorem visibleLaw_prob (ξ : ProbabilityMeasure (Cell (Face d) M)) (ho : Measurable o) :
+    IsProbabilityMeasure (visibleLaw K o ξ) :=
+  (Measure.isProbabilityMeasure_map_iff (scene_mp K ξ ho).measurable.aemeasurable).mpr inferInstance
+
+theorem visibleLaw_marks (ξ : ProbabilityMeasure (Cell (Face d) M)) (ho : Measurable o) :
+    MeasurePreserving Prod.snd (visibleLaw K o ξ) (ξ : Measure (Cell (Face d) M)) :=
+  push_mp (scene_mp K ξ ho) measurable_snd measurePreserving_fst
+
+theorem visibleLaw_grid [MeasurableEq X] (h : Hierarchy ρ ω)
+    (ha : MeasurePreserving (each o) (ξ : Measure (Cell (Face d) M)) (ω : Measure (Cell (Face d) X))) (ho : Measurable o) :
+    MeasurePreserving Prod.fst (visibleLaw K o ξ) (gridWit K ω : Measure (Full d X)) :=
+  push_mp (scene_mp K ξ ho) measurable_fst (fresh_mp K h ha)
+
+abbrev scenario (o : M → X) (ξ : ProbabilityMeasure (Cell (Face d) M)) :=
+  (visibleLaw K o ξ).prod (total d)
+
+structure Success (ξ : ProbabilityMeasure (Cell (Face d) M)) (ℓ : Cell (Face d) X → Z)
+    (o v : M → X) (R : Scene d X M × Extra d → Full d X) : Prop where
+  output : MeasurePreserving (fun z => (R z,z.1.2)) (scenario K o ξ) (visibleLaw K v ξ)
+  center : ∀ᵐ z ∂scenario K o ξ, R z ∘ cell 0 = each v z.1.2
+  labels : ∀ s : Fin d → ℕ, s ≠ 0 → ∀ᵐ z ∂scenario K o ξ,
+    ℓ (R z ∘ cell s) = ℓ (z.1.1 ∘ cell s)
+
+end Szemeredi.Seeds.Grid
+end
+end
+
+/-! ## MomentsVersions -/
+
+section
+noncomputable section
+open MeasureTheory Filter Szemeredi.Backward
+open scoped Topology RealInnerProductSpace
+open Set MeasurableSpace
+open TopologicalSpace
+namespace Szemeredi.Moments.Grid
+open Szemeredi.Graph (Cell FaceAction coordinate field Hierarchy Motion)
+open Szemeredi.Seeds (RelativeTo localField le_localField)
+
+variable {J X S : Type} [mx : MeasurableSpace X] [Semigroup S]
+  {ρ ν ω β : ProbabilityMeasure (Cell J X)}
+  {D : FaceAction S J X} {q : Ultrafilter S}
+
+
+attribute [local instance] Ultrafilter.mul
+open Sections (block Local)
+open Szemeredi.Graph (field_le)
+
+
+/-! ## Uniqueness of local integrated versions at singular output laws -/
+
+variable [PartialOrder J] [StandardBorelSpace X] [Nonempty X]
+    {I T R : Type} [Fintype I] [MeasurableSpace T] [CountablyGenerated T]
+    [MeasurableSpace R] [CountablyGenerated R]
+    {τ : Measure T} [IsProbabilityMeasure τ] {σ : Measure R} [IsProbabilityMeasure σ]
+    {K : I → Set J} {H : Cell J X → ℝ} {A : Finset J}
+
+omit [PartialOrder J] [StandardBorelSpace X] [Nonempty X] [CountablyGenerated T] in
+theorem local_on_kept {f : I → Cell J X × T → ℝ} (h : Local (keep A K) f) :
+    Measurable[field X (A : Set J)] (block τ f) := by
+  let _ : MeasurableSpace (Cell J X) := field X (A : Set J)
+  refine Sections.block_meas τ fun i => ?_
+  refine (h.1 i).comp (show Measurable[_, (field X (keep A K i)).prod inferInstance]
+    (@id (Cell J X × T)) from ?_)
+  exact (measurable_fst.mono le_rfl (field_mono inter_subset_right)).prodMk measurable_snd
+
+set_option maxHeartbeats 1100000 in
+theorem version_transfer {f : I → Cell J X × T → ℝ} {g : I → Cell J X × R → ℝ}
+    (h : Hierarchy ρ ω) (hl : IsLowerSet (A : Set J))
+    (hk : ∀ i, IsLowerSet (K i)) (ha : SameOn ρ ω K)
+    (hf : Local (keep A K) f) (hg : Local (keep A K) g)
+    (he : block τ f =ᵐ[(ρ : Measure _)] block σ g) :
+    block τ f =ᵐ[(ω : Measure _)] block σ g := by
+  classical
+  let b := Classical.choice (inferInstance : Nonempty X)
+  let f' : I → Cell J X × (T × R) → ℝ := fun i z => f i (z.1,z.2.1)
+  let g' : I → Cell J X × (T × R) → ℝ := fun i z => g i (z.1,z.2.2)
+  have hf' : Local (keep A K) f' := by
+    refine ⟨fun i => ?_,fun i z => hf.2 i _⟩
+    let _ : MeasurableSpace (Cell J X) := field X (keep A K i)
+    exact (hf.1 i).comp (measurable_id.prodMap measurable_fst)
+  have hg' : Local (keep A K) g' := by
+    refine ⟨fun i => ?_,fun i z => hg.2 i _⟩
+    let _ : MeasurableSpace (Cell J X) := field X (keep A K i)
+    exact (hg.1 i).comp (measurable_id.prodMap measurable_snd)
+  have e₁ : block (τ.prod σ) (compress A b f') ∘ cut A = block τ f := by
+    funext x
+    rw [Function.comp_apply,compress_block b hf']
+    exact (integral_fun_fst (μ := τ) (ν := σ) (fun t => ∏ i, f i (x,t))).trans (by simp [block])
+  have e₂ : block (τ.prod σ) (compress A b g') ∘ cut A = block σ g := by
+    funext x
+    rw [Function.comp_apply,compress_block b hg']
+    exact (integral_fun_snd (μ := τ) (ν := σ) (fun t => ∏ i, g i (x,t))).trans (by simp [block])
+  rw [← e₁,← e₂] at he ⊢
+  refine (cut_mp ω A).quasiMeasurePreserving.ae_eq_comp ?_
+  refine Sections.hierarchical_transfer (hierarchy_cut h hl).strongRealization
+    (kept_lower A hk) (kept_agree A ha) (compress_local b hf') (compress_local b hg') ?_
+  rw [← (cut_mp ρ A).map_eq]
+  exact (ae_map_iff (cut_meas A).aemeasurable (measurableSet_eq_fun
+    (Sections.block_meas _ (compress_local b hf').meas)
+    (Sections.block_meas _ (compress_local b hg').meas))).mpr he
+
+variable [Countable J] [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X]
+  [SecondCountableTopology X] [BorelSpace X]
+
+theorem Reduced.version (ha : Assumptions D q ρ ν K) (h : Reduced D q ρ ν K H A)
+    (hl : IsLowerSet (A : Set J)) {f : I → Cell J X × T → ℝ}
+    (hf : Local (keep A K) f) (hc : Conditional ρ A H (block τ f)) :
+    Stationary D q ρ (block τ f) := by
+  cases h with
+  | @witness _ _ _ _ _ _ hg sr _ cr _ =>
+    unfold Conditional at cr hc
+    have he := cr.symm.trans hc
+    have he' := version_transfer ha.ref hl ha.lower ha.refLaw hg hf he
+    filter_upwards [sr, (inputs_mp (D := D) (q := q)).quasiMeasurePreserving.ae_eq_comp he,
+        (outputs_mp (D := D) (q := q)).quasiMeasurePreserving.ae_eq_comp he'] with z hz h₁ h₂
+    exact h₁.symm.trans (hz.trans h₂)
+
+end Szemeredi.Moments.Grid
+end
+end
+
+/-! ## MomentsEven -/
+
+section
+noncomputable section
+open MeasureTheory Filter Szemeredi.Backward
+open scoped Topology RealInnerProductSpace
+open Set MeasurableSpace TopologicalSpace
+namespace Szemeredi.Moments.Grid
+open Szemeredi.Graph (Cell Face FaceAction coordinate field Hierarchy Motion field_le)
+open Szemeredi.Seeds (RelativeTo localField le_localField observed observed_pi)
+open Szemeredi.Seeds.Grid (Node support cell address origin support_cell cell_address cell_of_le)
+
+variable {d : ℕ} {X S : Type} [mx : MeasurableSpace X] [Semigroup S]
+  {ρ ν : ProbabilityMeasure (Cell (Face d) X)} {α β : ProbabilityMeasure (Cell (Node d) X)}
+  {D : FaceAction S (Face d) X} {q : Ultrafilter S}
+  {I : Type} [Fintype I]
+
+attribute [local instance] Ultrafilter.mul
+
+open Szemeredi.Seeds.Grid (Noise noise Full Source gridRef grow grow_meas grow_apply grow_elevate
+  elevate onlyA onlyA_iff active node_wf child child_lt reindex reindex_val)
+open Szemeredi.Graph.Hierarchy (Keys)
+open Sections (block Local)
+
+variable {K : Keys ρ} {A : Finset (Node d)}
+
+
+/-! ## Replicated distinguished indices are even
+
+An auxiliary node contains an odd index. The old grid restricted to even
+nodes supplies the distinguished variables when extending by fresh uniforms. -/
+
+def baseGrid (y : Full d X) : Full d X := y ∘ elevate
+
+theorem baseGrid_meas : Measurable (baseGrid (d := d) (X := X)) :=
+  Measurable.of_eval fun i => measurable_pi_apply (elevate i)
+
+theorem baseGrid_grow (K : Keys ρ) (z : Source d X) : baseGrid (grow K z) = z.1 :=
+  funext fun j => grow_elevate K z j
+
+def evenPart (A : Finset (Node d)) : Finset (Node d) := by
+  classical
+  exact A.filter onlyA
+
+theorem mem_evenPart {j : Node d} : j ∈ evenPart A ↔ j ∈ A ∧ onlyA j := by
+  classical
+  exact Finset.mem_filter
+
+theorem evenPart_lower (h : IsLowerSet (A : Set (Node d))) :
+    IsLowerSet (evenPart A : Set (Node d)) := by
+  intro i j hj hi
+  obtain ⟨ha,he⟩ := mem_evenPart.mp hi
+  exact mem_evenPart.mpr ⟨h hj ha,(onlyA_iff j).mpr (fun a n hn =>
+    (onlyA_iff i).mp he a n (hj a n hn))⟩
+
+theorem evenPart_sub (A : Finset (Node d)) : evenPart A ⊆ A :=
+  fun _ h => (mem_evenPart.mp h).1
+
+theorem evenPart_info (X : Type) [MeasurableSpace X] (A : Finset (Node d)) :
+    field X (evenPart A : Set (Node d)) ≤ observed (baseGrid (X := X) (d := d)) := by
+  rw [show observed (baseGrid (X := X) (d := d)) = field X (range elevate) from
+    (field_range X elevate).symm]
+  exact field_mono (fun j hj => ⟨active j,(mem_evenPart.mp hj).2⟩)
+
+theorem support_elevate (j : Node d) : support (elevate j) = support j := by
+  refine Subtype.ext (Finset.ext fun i => ?_)
+  cases he : j.val i <;> simp [elevate,he]
+
+def redrawGrid (K : Keys ρ) (z : Source d X) : Full d X :=
+  grow K (baseGrid z.1,z.2)
+
+theorem redrawGrid_node (K : Keys ρ) {E : Set (Node d)} (hl : IsLowerSet E)
+    (ha : E ⊆ (A : Set (Node d))) {u : Node d} (hu : u ∈ E) :
+    Measurable[(field X (E ∩ (evenPart A : Set (Node d)))).prod inferInstance]
+      (fun z => redrawGrid K z u) := by
+  let _ : MeasurableSpace (Full d X) := field X (E ∩ (evenPart A : Set (Node d)))
+  induction u using (node_wf d).induction with
+  | h u ih =>
+    by_cases he : onlyA u
+    · have he' : (fun z => redrawGrid K z u) = fun z : Source d X => z.1 u := by
+        funext z
+        rw [redrawGrid,grow_apply,ite_eq_left he]
+        exact congrArg z.1 (show elevate (active u) = u from he)
+      rw [he']
+      have hm : Measurable (fun x : Full d X => x u) :=
+        measurable_iff_comap_le.mpr (le_localField (coordinate X)
+          (show u ∈ E ∩ (evenPart A : Set (Node d)) from ⟨hu,mem_evenPart.mpr ⟨ha hu,he⟩⟩))
+      exact hm.comp measurable_fst
+    have he' : (fun z => redrawGrid K z u) = fun z : Source d X =>
+        K.draw (support u) ((fun i => redrawGrid K z (child u i)),z.2 u) := by
+      funext z
+      unfold redrawGrid
+      rw [grow_apply,ite_eq_right he]
+    rw [he']
+    exact (K.md _).comp ((Measurable.of_eval fun i => ih _ (child_lt u i)
+      (hl (child_lt u i).le hu)).prodMk ((measurable_pi_apply _).comp measurable_snd))
+
+def growing (K : Keys ρ) (s : I → Fin d → ℕ) (g : I → Cell (Face d) X → ℝ)
+    (i : I) (z : Source d X) := g i (view (s i) (redrawGrid K z))
+
+omit [Fintype I] in
+theorem growing_local (K : Keys ρ) {s : I → Fin d → ℕ} {g : I → Cell (Face d) X → ℝ}
+    (ha : ∀ i, inside (s i) ⊆ (A : Set (Node d)))
+    (hm : ∀ i, Measurable (g i)) (hb : ∀ i x, ‖g i x‖ ≤ 1) :
+    Local (keep (evenPart A) (fun i => inside (s i))) (growing K s g) := by
+  refine ⟨fun i => ?_,fun i _ => hb i _⟩
+  let _ : MeasurableSpace (Full d X) :=
+    field X (inside (s i) ∩ (evenPart A : Set (Node d)))
+  exact (hm i).comp (Measurable.of_eval fun j =>
+    redrawGrid_node K (inside_lower _) (ha i) (mem_range_self j))
+
+end Szemeredi.Moments.Grid
+end
+end
+
+/-! ## MomentsKernel -/
+
+section
+noncomputable section
+open MeasureTheory Filter Szemeredi.Backward
+open scoped Topology RealInnerProductSpace
+open Set MeasurableSpace
+open TopologicalSpace
+namespace Szemeredi.Moments.Grid
+open Szemeredi.Graph (Cell FaceAction coordinate field Hierarchy Motion)
+open Szemeredi.Seeds (RelativeTo localField le_localField)
+
+
+/-! ## Conditional expectation from a fresh extension -/
+
+variable {Ω T : Type} {m : MeasurableSpace Ω}
+  [mo : MeasurableSpace Ω] [MeasurableSpace T]
+  {μ : Measure Ω} {τ : Measure T} [IsProbabilityMeasure μ] [IsProbabilityMeasure τ]
+  {a : Ω → Ω} {g : Ω × T → Ω}
+
+omit [IsProbabilityMeasure μ] in
+theorem base_preserving (hg : MeasurePreserving g (μ.prod τ) μ)
+    (ha : Measurable a) (he : ∀ z, a (g z) = z.1) :
+    MeasurePreserving a μ μ := by
+  refine ⟨ha,?_⟩
+  calc
+    _ = (μ.prod τ).map (a ∘ g) := (congrArg (Measure.map a) hg.map_eq.symm).trans
+      (Measure.map_map ha hg.measurable)
+    _ = _ := by rw [show a ∘ g = Prod.fst from funext he]; exact measurePreserving_fst.map_eq
+
+theorem conditional_extension (hg : MeasurePreserving g (μ.prod τ) μ)
+    (ha : Measurable a) (he : ∀ z, a (g z) = z.1)
+    {P F : Ω → ℝ} (hp : Measurable P) (hi : Integrable P μ)
+    (hm : m ≤ mo.comap a) (hf : Measurable[m] (F ∘ a))
+    (he' : ∀ x, F x = ∫ t, P (g (x,t)) ∂τ) :
+    μ[P | m] =ᵐ[μ] F ∘ a := by
+  have hr := base_preserving hg ha he
+  have hi' : Integrable (fun y => P (g y)) (μ.prod τ) := hg.integrable_comp_of_integrable hi
+  have hF : Measurable F := by
+    rw [show F = _ from funext he']
+    exact (hp.comp hg.measurable).stronglyMeasurable.integral_prod_right'.measurable
+  have hFi : Integrable F μ := by
+    rw [show F = _ from funext he']
+    exact hi'.integral_prod_left
+  refine (ae_eq_condExp_of_forall_setIntegral_eq (hm.trans ha.comap_le) hi
+    (fun _ _ _ => (hr.integrable_comp_of_integrable hFi).integrableOn)
+    ?_ hf.stronglyMeasurable.aestronglyMeasurable).symm
+  intro C hc _
+  obtain ⟨B,hb,rfl⟩ := measurableSet_comap.mp (hm C hc)
+  rw [show (∫ x in a ⁻¹' B, (F ∘ a) x ∂μ) = ∫ x in B, F x ∂μ from
+    Szemeredi.Graph.integral_pull hr hF hb,
+    ← Szemeredi.Graph.integral_pull hg hp (ha hb)]
+  have hpre : g ⁻¹' (a ⁻¹' B) = B ×ˢ univ := by
+    ext z
+    simp only [mem_preimage,he,mem_prod,mem_univ,and_true]
+  rw [hpre, setIntegral_prod _ hi'.integrableOn]
+  simp only [setIntegral_univ,he']
+
+end Szemeredi.Moments.Grid
+end
+end
+
+/-! ## MomentsGrowth -/
+
+section
+noncomputable section
+open MeasureTheory Filter Szemeredi.Backward
+open scoped Topology RealInnerProductSpace
+open Set MeasurableSpace TopologicalSpace
+namespace Szemeredi.Moments.Grid
+open Szemeredi.Graph (Cell Face FaceAction coordinate field Hierarchy Motion field_le)
+open Szemeredi.Seeds (RelativeTo localField le_localField observed observed_pi)
+open Szemeredi.Seeds.Grid (Node support cell address origin support_cell cell_address cell_of_le)
+
+variable {d : ℕ} {X S : Type} [mx : MeasurableSpace X] [Semigroup S]
+  {ρ ν : ProbabilityMeasure (Cell (Face d) X)} {α β : ProbabilityMeasure (Cell (Node d) X)}
+  {D : FaceAction S (Face d) X} {q : Ultrafilter S}
+  {I : Type} [Fintype I]
+
+attribute [local instance] Ultrafilter.mul
+
+open Szemeredi.Seeds.Grid (Noise noise Full Source gridRef grow grow_meas grow_apply grow_elevate
+  elevate onlyA onlyA_iff active node_wf child child_lt reindex reindex_val)
+open Szemeredi.Graph.Hierarchy (Keys)
+open Sections (block Local)
+
+variable {K : Keys ρ} {A : Finset (Node d)}
+
+
+/-! ## Integrating the auxiliary nodes on the countable array -/
+
+theorem GridLaw.self (H : GridLaw ρ ν α β) : GridLaw ρ ρ α α :=
+  ⟨H.reference,H.reference 0,fun s _ => H.reference s,H.reference_fresh,
+    fun j _ => H.reference_fresh j,H.exchange⟩
+
+theorem hierarchy_reference (h : Hierarchy ρ ν) : Hierarchy ρ ρ := by
+  refine ⟨h.relative,?_,fun _ => rfl⟩
+  intro j i hi
+  obtain ⟨f,hf,hr,_⟩ := h.restrict j i hi
+  exact ⟨f,hf,hr,hr⟩
+
+variable (hp : MeasurePreserving (grow K)
+    ((α : Measure (Full d X)).prod (noise (Node d))) (α : Measure (Full d X)))
+
+def growMean (K : Keys ρ) (P : Full d X → ℝ) (x : Full d X) :=
+  ∫ t, P (grow K (x,t)) ∂noise (Node d)
+
+theorem growMean_meas (K : Keys ρ) {P : Full d X → ℝ} (hP : Measurable P) :
+    Measurable (growMean K P) :=
+  (hP.comp (grow_meas K)).stronglyMeasurable.integral_prod_right'.measurable
+
+theorem block_growing (K : Keys ρ) (s : I → Fin d → ℕ)
+    (g : I → Cell (Face d) X → ℝ) :
+    block (noise (Node d)) (growing K s g) =
+      growMean K (fun x => ∏ i, g i (view (s i) x)) ∘ baseGrid := rfl
+
+include hp in
+theorem growth_conditional {s : I → Fin d → ℕ} {g : I → Cell (Face d) X → ℝ}
+    (ha : ∀ i, inside (s i) ⊆ (A : Set (Node d)))
+    (hm : ∀ i, Measurable (g i)) (hb : ∀ i x, ‖g i x‖ ≤ 1) :
+    Conditional α (evenPart A) (fun x => ∏ i, g i (view (s i) x))
+      (block (noise (Node d)) (growing K s g)) := by
+  have hP : Measurable (fun x => ∏ i, g i (view (s i) x)) :=
+    Sections.prod_meas _ (fun i => (hm i).comp (view_meas _))
+  have hi : Integrable (fun x => ∏ i, g i (view (s i) x)) (α : Measure (Full d X)) :=
+    Integrable.of_bound hP.aestronglyMeasurable 1
+      (Eventually.of_forall fun _ => Sections.prod_bound _ fun i => hb i _)
+  exact conditional_extension hp baseGrid_meas (baseGrid_grow K) (F := growMean K (fun x => ∏ i, g i (view (s i) x))) hP hi
+    (evenPart_info X A) (local_on_kept (τ := noise (Node d)) (growing_local K ha hm hb))
+    (fun _ => rfl)
+
+variable [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X]
+  [SecondCountableTopology X] [BorelSpace X]
+
+include hp in
+theorem baseGrid_graph (D : FaceAction S (Face d) X) (q : Ultrafilter S) :
+    MeasurePreserving (Prod.map baseGrid baseGrid) (measureGraph (replicate D) q α)
+      (measureGraph (replicate D) q α) := by
+  refine Motion.project (D := whole (replicate D)) (E := whole (replicate D)) q
+    (continuous_pi fun i => continuous_apply (elevate i))
+    (base_preserving hp baseGrid_meas (baseGrid_grow K)) ?_
+  intro s x
+  funext i
+  change D.act s (support (elevate i)) _ = D.act s (support i) _
+  rw [support_elevate]
+  rfl
+
+include hp in
+theorem stationary_base {f : Full d X → ℝ} (hf : Measurable f)
+    (h : Stationary (replicate D) q α (f ∘ baseGrid)) :
+    Stationary (replicate D) q α f := by
+  have hm := baseGrid_graph hp D q
+  have he := (ae_map_iff hm.measurable.aemeasurable
+    (measurableSet_eq_fun (hf.comp measurable_fst) (hf.comp measurable_snd))).mpr h
+  rwa [hm.map_eq] at he
+
+variable [StandardBorelSpace X] [Nonempty X]
+    (hr : D.consistent ρ) (ht : D.motion.Sends ρ ρ q)
+
+set_option maxHeartbeats 1600000 in
+include hp in
+/-- The conditional moment of an arbitrary finite product on the full
+array, retaining all distinguished indices and refreshing exactly the
+auxiliary nodes, is stationary on the distinguished graph. -/
+theorem growth_stationary (H : GridLaw ρ ν α β) (h : Hierarchy ρ ν)
+    (hi : q * q = q) (s : I → Fin d → ℕ) {g : I → Cell (Face d) X → ℝ}
+    (hg : ∀ i, Measurable[((D.proper hr).join ht).factor] (g i)) (hb : ∀ i x, ‖g i x‖ ≤ 1) :
+    Stationary (replicate D) q α (growMean K (fun x => ∏ i, g i (view (s i) x))) := by
+  classical
+  obtain ⟨A,hA,_,ha⟩ := window_exists s
+  have ht' := H.self.assumptions (hierarchy_reference h) hr hr ht ht hi s
+  have hm (i : I) := (hg i).mono ((D.proper hr).join ht).factor_le le_rfl
+  have hloc (i : I) : Measurable[field X (inside (s i))] (g i ∘ view (s i)) := by
+    rw [field_view]
+    exact (hm i).comp (measurable_iff_comap_le.mpr le_rfl)
+  have sr := stationary_views hr ht s (fun i => H.reference (s i)) hg
+  have h₀ := Reduced.start hloc (fun i x => hb i _) ha rfl sr sr
+  have h₁ := h₀.run ht' hA (evenPart_lower hA) (evenPart_sub A)
+    (fun j _ _ => H.reference_fresh j)
+  have h₂ := h₁.version ht' (evenPart_lower hA) (growing_local K ha hm hb)
+    (growth_conditional hp ha hm hb)
+  exact stationary_base hp (growMean_meas K (Sections.prod_meas _
+    (fun i => (hm i).comp (view_meas _)))) h₂
+
+end Szemeredi.Moments.Grid
+end
+end
+
+/-! ## MomentsMarked -/
+
+section
+noncomputable section
+open MeasureTheory Filter Szemeredi.Backward
+open scoped Topology RealInnerProductSpace
+open Set MeasurableSpace TopologicalSpace
+namespace Szemeredi.Moments.Grid
+open Szemeredi.Graph (Cell Face FaceAction coordinate field Hierarchy Motion field_le)
+open Szemeredi.Seeds (RelativeTo localField le_localField observed observed_pi)
+open Szemeredi.Seeds.Grid (Node support cell address origin support_cell cell_address cell_of_le)
+
+variable {d : ℕ} {X S : Type} [mx : MeasurableSpace X] [Semigroup S]
+  {ρ ν : ProbabilityMeasure (Cell (Face d) X)} {α β : ProbabilityMeasure (Cell (Node d) X)}
+  {D : FaceAction S (Face d) X} {q : Ultrafilter S}
+  {Z M : Type} [MeasurableSpace Z] [MeasurableSpace M]
+  {L : Cell (Face d) X → Z} {Λ : Measure M} {O V : M → Cell (Node d) X}
+
+attribute [local instance] Ultrafilter.mul
+
+open Szemeredi.Seeds.Grid (Noise noise Full Source gridRef grow grow_meas grow_apply grow_elevate
+  elevate onlyA onlyA_iff active node_wf child child_lt reindex reindex_val)
+open Szemeredi.Graph.Hierarchy (Keys)
+open Sections (block Local)
+
+variable (K : Keys ρ)
+open Szemeredi.Graph (cylinders cylinders_gen)
+open Szemeredi.Graph.Lift (marked mass marked_eq)
+open Szemeredi.Seeds.Grid (grow_mp gridLaw)
+open Szemeredi.Seeds (bit)
+
+
+/-! ## The full marked law of stationary labels -/
+
+def allLabels (L : Cell (Face d) X → Z) (x : Full d X) (s : Fin d → ℕ) := L (view s x)
+
+theorem allLabels_meas (hl : Measurable L) : Measurable (allLabels L) :=
+  Measurable.of_eval fun s => hl.comp (view_meas s)
+
+def grownLabels (L : Cell (Face d) X → Z) (O : M → Full d X) (z : M × Noise d) :=
+  allLabels L (grow K (O z.1,z.2))
+
+theorem grownLabels_meas (hl : Measurable L) (ho : Measurable O) :
+    Measurable (grownLabels K L O) :=
+  (allLabels_meas hl).comp ((grow_meas K).comp (ho.prodMap measurable_id))
+
+omit [MeasurableSpace M] [MeasurableSpace Z] in
+theorem growth_mass (L : Cell (Face d) X → Z) (O : M → Full d X) (C : Set ((Fin d → ℕ) → Z)) :
+    mass (noise (Node d)) (grownLabels K L O) C =
+      growMean K (bit (allLabels L ⁻¹' C)) ∘ O := by
+  funext z
+  refine integral_congr_ae (Eventually.of_forall fun t => ?_)
+  change bit (grownLabels K L O ⁻¹' C) (z,t) = bit (allLabels L ⁻¹' C) (grow K (O z,t))
+  by_cases h : allLabels L (grow K (O z,t)) ∈ C
+  · rw [bit,bit,indicator_of_mem (show (z,t) ∈ grownLabels K L O ⁻¹' C from h),
+      indicator_of_mem (show grow K (O z,t) ∈ allLabels L ⁻¹' C from h)]
+    rfl
+  rw [bit,bit,indicator_of_notMem (show (z,t) ∉ grownLabels K L O ⁻¹' C from h),
+    indicator_of_notMem (show grow K (O z,t) ∉ allLabels L ⁻¹' C from h)]
+
+variable [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X]
+  [SecondCountableTopology X] [BorelSpace X]
+variable [StandardBorelSpace X] [Nonempty X]
+    (hr : D.consistent ρ) (ht : D.motion.Sends ρ ρ q)
+
+theorem cylinder_stationary (h : Hierarchy ρ ν) (hi : q * q = q)
+    (hl : Measurable[((D.proper hr).join ht).factor] L)
+    {C : Set ((Fin d → ℕ) → Z)} (he : C ∈ cylinders (Fin d → ℕ) Z) :
+    Stationary (replicate D) q (gridRef K) (growMean K (bit (allLabels L ⁻¹' C))) := by
+  classical
+  obtain ⟨I,A,hA,rfl⟩ := he
+  let s : I → Fin d → ℕ := fun i => i.val
+  let g (i : I) := bit (L ⁻¹' A i)
+  have hg (i : I) : Measurable[((D.proper hr).join ht).factor] (g i) := by
+    let _ : MeasurableSpace (Cell (Face d) X) := ((D.proper hr).join ht).factor
+    exact measurable_const.indicator (hl (hA i))
+  have hb (i : I) (x : Cell (Face d) X) : ‖g i x‖ ≤ 1 := by
+    by_cases he : x ∈ L ⁻¹' A i <;> simp [g,bit,he]
+  have he : bit (allLabels L ⁻¹' {z | ∀ i : I, z i.val ∈ A i}) =
+      fun x => ∏ i, g i (view (s i) x) := by
+    funext x
+    by_cases hu : ∀ i : I, view (s i) x ∈ L ⁻¹' A i
+    · rw [bit,indicator_of_mem hu]
+      exact (Finset.prod_eq_one (fun i _ => indicator_of_mem (hu i) _)).symm
+    · rw [bit,indicator_of_notMem hu]
+      obtain ⟨i,hi'⟩ := not_forall.mp hu
+      exact (Finset.prod_eq_zero (Finset.mem_univ i) (indicator_of_notMem hi' _)).symm
+  rw [he]
+  exact growth_stationary (grow_mp K) hr ht (gridLaw K h) h hi s hg hb
+
+variable [IsProbabilityMeasure Λ]
+
+/-- The distinguished marks may contain arbitrarily many extra coordinates.
+It suffices that their readouts have the distinguished graph law. All
+distinguished and all auxiliary indices remain in the resulting array. -/
+theorem marked_labels (h : Hierarchy ρ ν) (hi : q * q = q)
+    (hl : Measurable[((D.proper hr).join ht).factor] L)
+    (hm : MeasurePreserving (fun z => (O z,V z)) Λ
+      (measureGraph (replicate D) q (gridRef K))) :
+    marked Λ (noise (Node d)) (grownLabels K L O) =
+      marked Λ (noise (Node d)) (grownLabels K L V) := by
+  have hL := hl.mono ((D.proper hr).join ht).factor_le le_rfl
+  refine marked_eq cylinders_gen (grownLabels_meas K hL (measurable_fst.comp hm.measurable))
+    (grownLabels_meas K hL (measurable_snd.comp hm.measurable)) ?_
+  intro C hC
+  rw [growth_mass, growth_mass]
+  exact hm.quasiMeasurePreserving.ae (cylinder_stationary K hr ht h hi hl hC)
+
+end Szemeredi.Moments.Grid
+end
+end
+
+/-! ## MomentsLocalize -/
+
+section
+noncomputable section
+open MeasureTheory Filter Set MeasurableSpace TopologicalSpace
+open scoped Topology Classical
+namespace Szemeredi.Moments.Listing
+
+open Szemeredi.Graph (Cell Face FaceAction coordinate field Hierarchy Motion field_le)
+open Szemeredi.Seeds (RelativeTo localField le_localField observed observed_pi Obs readBit Lists)
+open Szemeredi.Seeds.Grid (Node support cell address origin support_cell cell_address cell_of_le
+  Noise noise Full roll gridRef rename rename_cell proper independent_fields)
+open Szemeredi.Graph.Hierarchy (Keys Aux)
+
+variable {d : ℕ} {S X : Type}
+
+
+/-! ## Closing the enlarged lists under all copies
+
+A single local template for a bit at a given face is used at every node
+of that support. Restricting a template that already uses only the
+chosen face leaves it literally unchanged. -/
+
+abbrev lawSeeds (d : ℕ) : ProbabilityMeasure (Noise d) := ⟨noise _,inferInstance⟩
+
+abbrev shape (d : ℕ) := (proper d).independent (independent_fields (Node d))
+
+def retain (j : Face d) (u : Aux (Face d)) (v : Node d) : unitInterval :=
+  if support v ≤ j then u (support v) else 0
+
+def localNoise (u : Node d) (x : Noise d) : Noise d :=
+  retain (support u) (x ∘ cell (address u))
+
+theorem retain_meas (j : Face d) : Measurable (retain j) := by
+  apply Measurable.of_eval
+  intro v
+  by_cases h : support v ≤ j
+  · simp only [retain,ite_eq_left h]
+    exact measurable_pi_apply _
+  simp only [retain,ite_eq_right h]
+  exact measurable_const
+
+theorem localNoise_meas (u : Node d) :
+    Measurable[field unitInterval (Iic u)] (localNoise u) := by
+  let _ : MeasurableSpace (Noise d) := field unitInterval (Iic u)
+  apply Measurable.of_eval
+  intro v
+  by_cases h : support v ≤ support u
+  · simp only [localNoise,retain,ite_eq_left h,Function.comp_apply]
+    have h' : cell (address u) (support v) ≤ u :=
+      (Szemeredi.Seeds.Grid.cell_mono _ h).trans_eq (cell_address u)
+    exact measurable_iff_comap_le.mpr
+      (le_localField (coordinate unitInterval) (show cell (address u) (support v) ∈ Iic u from h'))
+  simp only [localNoise,retain,ite_eq_right h]
+  exact measurable_const
+
+theorem localNoise_fixed (u : Node d) (x : Noise d) {v : Node d} (h : v ≤ u) :
+    localNoise u x v = x v := by
+  have h' := Szemeredi.Seeds.Grid.support_mono h
+  rw [localNoise,retain,ite_eq_left h',Function.comp_apply]
+  exact congrArg x (cell_of_le (u := v) (x := address u) (i := support u) (by rwa [cell_address]))
+
+theorem localNoise_cell (s : Fin d → ℕ) (i : Face d) (x : Noise d) :
+    localNoise (cell s i) x = retain i (x ∘ cell s) := by
+  funext v
+  rw [localNoise,support_cell,retain,retain]
+  by_cases h : support v ≤ i
+  · rw [ite_eq_left h,ite_eq_left h]
+    have e := cell_of_le (u := cell s (support v)) (x := address (cell s i))
+      (i := support (cell s i)) (by rw [cell_address]; exact Szemeredi.Seeds.Grid.cell_mono s h)
+    rw [support_cell] at e
+    exact congrArg x e
+  simp [h]
+
+theorem localNoise_rename (σ : Fin d → Equiv.Perm ℕ) (u : Node d) (x : Noise d) :
+    localNoise u (x ∘ rename σ) = localNoise (rename σ u) x := by
+  obtain ⟨s,i,rfl⟩ : ∃ s i, u = cell s i := ⟨_,_,(cell_address u).symm⟩
+  rw [localNoise_cell,rename_cell,localNoise_cell]
+  exact congrArg (retain i) (funext fun v => congrArg x (rename_cell σ s v))
+
+def localize (a : Obs S (Noise d)) (u : Node d) : Obs S (Noise d) :=
+  ⟨fun s => localNoise u ⁻¹' a.val s,fun s =>
+    field_le _ _ (localNoise_meas u (a.prop s))⟩
+
+theorem localize_at (a : Obs S (Noise d)) (u : Node d) :
+    localize a u ∈ (shape d).observations u := fun s => localNoise_meas u (a.prop s)
+
+theorem localize_id {a : Obs S (Noise d)} {u : Node d} (ha : a ∈ (shape d).observations u) :
+    localize a u = a := by
+  refine Subtype.ext (funext fun s => Set.ext fun x => ?_)
+  exact Szemeredi.Seeds.Independent.fixed (X := fun _ : Node d => unitInterval)
+    (S := Iic u) (x := localNoise u x) (y := x) (fun _ h => localNoise_fixed u x h) (ha s)
+
+theorem localize_read (a : Obs S (Noise d)) (u : Node d) (s : S) :
+    readBit s (localize a u) = readBit s a ∘ localNoise u := by
+  funext x
+  simp [readBit,localize]
+
+end Szemeredi.Moments.Listing
+end
+end
+
+/-! ## MomentsFamily -/
+
+section
+noncomputable section
+open MeasureTheory Filter Set MeasurableSpace TopologicalSpace
+open scoped Topology Classical
+namespace Szemeredi.Moments.Listing
+
+open Szemeredi.Graph (Cell Face FaceAction coordinate field Hierarchy Motion field_le)
+open Szemeredi.Seeds (RelativeTo localField le_localField observed observed_pi Obs readBit Lists)
+open Szemeredi.Seeds.Grid (Node support cell address origin support_cell cell_address cell_of_le
+  Noise noise Full roll gridRef rename rename_cell proper independent_fields)
+open Szemeredi.Graph.Hierarchy (Keys Aux)
+
+variable {d : ℕ} {S X : Type}
+
+open Szemeredi.Seeds.Table (event event_meas)
+
+
+/-! ## A common sequence of bits at every entire face -/
+
+structure Family (d : ℕ) (S : Type) where
+  lists : Lists S (Noise d)
+  enumerate : ℕ → lists.tests
+  full : Function.Surjective enumerate
+  closed : ∀ a ∈ lists.tests, ∀ u, localize a u ∈ lists.tests
+  hierarchy : ∀ q : Ultrafilter S, lists.Hierarchy (μ := lawSeeds d) (shape d) q
+
+theorem choose_family {C : Set (Obs S (Noise d))} (h : C.Countable) :
+    ∃ F : Family d S, C ⊆ F.lists.tests := by
+  let b : Obs S (Noise d) := ⟨fun _ => ∅,fun _ => MeasurableSet.empty⟩
+  obtain ⟨L,hb,hc,hh⟩ := Szemeredi.Seeds.enlargement (μ := lawSeeds d) (shape d)
+    (fun a : Obs S (Noise d) => range (localize a)) (fun _ => countable_range _) (h.insert b)
+  have : Nonempty L.tests := ⟨⟨b,hb (mem_insert _ _)⟩⟩
+  obtain ⟨e,he⟩ := exists_surjective_nat L.tests
+  exact ⟨⟨L,e,he,fun a ha u => hc a ha (mem_range_self u),hh⟩,fun _ ha => hb (mem_insert_of_mem _ ha)⟩
+
+namespace Family
+
+variable (F : Family d S)
+
+abbrev Space := F.lists.Space
+
+abbrev node (u : Node d) := F.lists.node (μ := lawSeeds d) (shape d) u
+
+theorem monotone : Monotone F.node := by
+  intro i j h
+  refine F.lists.visible_mono fun ⦃a⦄ ha s => ?_
+  exact Grid.field_mono (Iic_subset_Iic.mpr h) _ (ha s)
+
+def bits (y : F.Space) (u : Node d) (n : ℕ) : Bool :=
+  F.lists.coord (localize (F.enumerate n).val u) y
+
+theorem bits_continuous : Continuous F.bits :=
+  continuous_pi fun _ => continuous_pi fun _ => F.lists.continuous_coord _
+
+theorem bits_index {u : Node d} {a : Obs S (Noise d)}
+    (ha : a ∈ F.lists.tests) (hu : a ∈ (shape d).observations u) :
+    ∃ n, (fun y => F.bits y u n) = F.lists.coord a := by
+  obtain ⟨n,hn⟩ := F.full ⟨a,ha⟩
+  exact ⟨n,by simp only [bits,hn,localize_id hu]⟩
+
+theorem bits_meas (u : Node d) : Measurable[F.node u] (fun y => F.bits y u) := by
+  let _ := F.node u
+  apply Measurable.of_eval
+  intro n
+  apply measurable_to_bool
+  exact event_meas F.lists.coord (G := F.lists.tests ∩ (shape d).observations u) (i := localize (F.enumerate n).val u)
+    ⟨F.closed _ (F.enumerate n).prop u,localize_at _ u⟩
+
+theorem bits_field (u : Node d) : observed (fun y => F.bits y u) = F.node u := by
+  refine le_antisymm (F.bits_meas u).comap_le (generateFrom_le ?_)
+  rintro _ ⟨a,⟨ha,hu⟩,rfl⟩
+  obtain ⟨n,h⟩ := F.bits_index ha hu
+  let a₀ := fun y => F.bits y u
+  have he : event F.lists.coord a = a₀ ⁻¹' {z | z n = true} := by
+    ext y
+    exact iff_of_eq (congrArg (· = true) (congrFun h y).symm)
+  rw [he]
+  exact ⟨_,(measurable_pi_apply n) (measurableSet_singleton true),rfl⟩
+
+def code (s : S) (i : Face d) (u : Aux (Face d)) (n : ℕ) :=
+  readBit s (F.enumerate n).val (retain i u)
+
+theorem code_meas (s : S) (i : Face d) : Measurable (F.code s i) :=
+  Measurable.of_eval fun n =>
+    (Szemeredi.Seeds.measurable_readBit _ (F.enumerate n).val).comp (retain_meas i)
+
+theorem bits_eval (s : S) (x : Noise d) (u : Node d) (n : ℕ) :
+    F.bits (F.lists.encode s x) u n = readBit s (F.enumerate n).val (localNoise u x) := by
+  have he := F.lists.coord_encode (F.closed _ (F.enumerate n).prop u) s
+  rw [localize_read] at he
+  exact congrFun he x
+
+theorem bits_cell (s : S) (x : Noise d) (a : Fin d → ℕ) (i : Face d) :
+    F.bits (F.lists.encode s x) (cell a i) = F.code s i (x ∘ cell a) := by
+  funext n
+  rw [F.bits_eval,localNoise_cell]
+  rfl
+
+theorem bits_rename (s : S) (x : Noise d) (σ : Fin d → Equiv.Perm ℕ) :
+    F.bits (F.lists.encode s (x ∘ rename σ)) = F.bits (F.lists.encode s x) ∘ rename σ := by
+  funext u n
+  simp only [Function.comp_apply,bits_eval,localNoise_rename]
+
+end Family
+end Szemeredi.Moments.Listing
+end
+end
+
+/-! ## MomentsRecording -/
+
+section
+noncomputable section
+open MeasureTheory Filter Set MeasurableSpace TopologicalSpace
+open scoped Topology Classical
+namespace Szemeredi.Moments.Listing
+
+open Szemeredi.Graph (Cell Face FaceAction coordinate field Hierarchy Motion field_le)
+open Szemeredi.Seeds (RelativeTo localField le_localField observed observed_pi Obs readBit Lists)
+open Szemeredi.Seeds.Grid (Node support cell address origin support_cell cell_address cell_of_le
+  Noise noise Full roll gridRef rename rename_cell proper independent_fields)
+open Szemeredi.Graph.Hierarchy (Keys Aux)
+
+variable {d : ℕ} {S X : Type}
+
+open Szemeredi.Seeds.Table (event event_meas)
+
+open Szemeredi.Seeds.Grid (activeAt erase erase_below not_below_erase common_below)
+open Szemeredi.Graph (comap_field coord_le relative_map)
+
+
+/-! ## The entire masked record is a hierarchy -/
+
+abbrev Record (X : Type) := X × X × (ℕ → Bool)
+
+def old (z : Full d (Record X)) : Full d X := fun u => (z u).1
+
+def newGrid (z : Full d (Record X)) : Full d X := fun u => (z u).2.1
+
+theorem old_meas [MeasurableSpace X] : Measurable (old (d := d) (X := X)) :=
+  Measurable.of_eval fun i => measurable_fst.comp (measurable_pi_apply i)
+
+theorem newGrid_meas [MeasurableSpace X] : Measurable (newGrid (d := d) (X := X)) :=
+  Measurable.of_eval fun i => measurable_fst.comp (measurable_snd.comp (measurable_pi_apply i))
+
+namespace Family
+
+variable (F : Family d S)
+
+theorem parents (u : Node d) :
+    (⨆ i, F.node ((shape d).lower u i)) = localField F.node (Iio u) := by
+  apply le_antisymm
+  · refine iSup_le fun i => le_localField F.node (show (shape d).lower u i ∈ Iio u from ?_)
+    exact lt_of_le_not_ge (show erase u (activeAt u i).val ≤ u from erase_below u _) (not_below_erase _ (activeAt u i).prop)
+  refine iSup_le fun j => iSup_le fun hj => ?_
+  have hv : j < u := hj
+  obtain ⟨i,hi⟩ := common_below (u := u) (v := j) hv.not_ge
+  exact le_iSup_of_le i (F.monotone (hi j (Szemeredi.Seeds.Grid.below_refl j) hv.le))
+
+theorem relative (q : Ultrafilter S) (u : Node d) :
+    RelativeTo (F.lists.law (lawSeeds d) q : Measure F.Space) (F.node u)
+      (localField F.node {v | ¬ u ≤ v}) (localField F.node (Iio u)) := by
+  rw [← F.parents]
+  exact F.hierarchy q u
+
+variable [mx : MeasurableSpace X] {x y : Node d → F.Space → X}
+
+def assemble (x y : Node d → F.Space → X) (z : F.Space) (u : Node d) : Record X :=
+  (x u z,y u z,F.bits z u)
+
+theorem assemble_field (hx : ∀ u, Measurable[F.node u] (x u))
+    (hy : ∀ u, Measurable[F.node u] (y u)) (u : Node d) :
+    observed (fun z => F.assemble x y z u) = F.node u := by
+  rw [show (fun z => F.assemble x y z u) = (fun z => (x u z,y u z,F.bits z u)) from rfl,
+    Szemeredi.Seeds.observed_pair,Szemeredi.Seeds.observed_pair,F.bits_field]
+  rw [sup_eq_right.mpr (hy u).comap_le,sup_eq_right.mpr (hx u).comap_le]
+
+theorem assemble_meas (hx : ∀ u, Measurable[F.node u] (x u))
+    (hy : ∀ u, Measurable[F.node u] (y u)) : Measurable (F.assemble x y) :=
+  Measurable.of_eval fun u => measurable_iff_comap_le.mpr
+    ((F.assemble_field hx hy u).le.trans (F.lists.visible_le _))
+
+theorem hierarchy_image [StandardBorelSpace X] [Nonempty X]
+    {σ : ProbabilityMeasure (Noise d)} {q : Ultrafilter S}
+    {π τ : ProbabilityMeasure (Full d (Record X))}
+    (hx : ∀ u, Measurable[F.node u] (x u)) (hy : ∀ u, Measurable[F.node u] (y u))
+    (hp : MeasurePreserving (F.assemble x y) (F.lists.law (lawSeeds d) q : Measure F.Space)
+      (π : Measure (Full d (Record X))))
+    (ht : MeasurePreserving (F.assemble x y) (F.lists.law σ q : Measure F.Space)
+      (τ : Measure (Full d (Record X))))
+    (he : ∀ u A, MeasurableSet[(shape d).field u] A →
+      (σ : Measure (Noise d)) A = noise (Node d) A) : Hierarchy π τ := by
+  refine Szemeredi.Graph.hierarchy_map hp ht (M := F.node) (F.assemble_field hx hy) F.monotone
+    (F.relative q) ?_
+  intro u
+  have hm : Measurable (fun z => F.assemble x y z u) :=
+    (measurable_pi_apply _).comp hp.measurable
+  ext B hB
+  rw [Measure.map_apply hm hB,Measure.map_apply hm hB]
+  exact (F.lists.witness_face (μ := lawSeeds d) (shape d) u σ (he u) q _
+    ((F.assemble_field hx hy u).le _ ⟨B,hB,rfl⟩)).symm
+
+end Family
+end Szemeredi.Moments.Listing
+end
+end
+
+/-! ## MomentsArchive -/
+
+section
+noncomputable section
+open MeasureTheory Filter Set MeasurableSpace TopologicalSpace
+open scoped Topology Classical
+namespace Szemeredi.Moments.Listing
+
+open Szemeredi.Graph (Cell Face FaceAction coordinate field Hierarchy Motion field_le)
+open Szemeredi.Seeds (RelativeTo localField le_localField observed observed_pi Obs readBit Lists)
+open Szemeredi.Seeds.Grid (Node support cell address origin support_cell cell_address cell_of_le
+  Noise noise Full roll gridRef rename rename_cell proper independent_fields)
+open Szemeredi.Graph.Hierarchy (Keys Aux)
+
+variable {d : ℕ} {S X : Type}
+
+open Szemeredi.Seeds.Table (event event_meas)
+open Szemeredi.Seeds.Grid (roll_local roll_meas roll_equivariant gridRef_mp)
+open Szemeredi.Graph (comap_field coord_le relative_map)
+
+variable [mx : MeasurableSpace X] [Semigroup S]
+  {ρ ν : ProbabilityMeasure (Cell (Face d) X)}
+  (K : Keys ρ) (D : FaceAction S (Face d) X)
+
+
+/-! ## Preserving the old and moving physical variables in a binary list -/
+
+def moving (b : Bool) (s : S) (u : Node d) (x : Noise d) : X :=
+  if b then D.act s (support u) (roll K x u) else roll K x u
+
+theorem moving_local (b : Bool) (s : S) (u : Node d) :
+    Measurable[(shape d).field u] (moving K D b s u) := by
+  cases b
+  · exact roll_local K u
+  exact (D.mp s (support u)).measurable.comp (roll_local K u)
+
+theorem moving_meas (b : Bool) (s : S) (u : Node d) :
+    Measurable (moving K D b s u) :=
+  (moving_local K D b s u).mono ((shape d).le u) le_rfl
+
+variable [StandardBorelSpace X]
+
+def recordBit (b : Bool) (u : Node d) (n : ℕ) : Obs S (Noise d) :=
+  ⟨fun s => {x | mapNatBool X (moving K D b s u x) n = true},
+    fun s => (((measurable_pi_apply n).comp (measurable_mapNatBool X)).comp
+      (moving_meas K D b s u)) (measurableSet_singleton true)⟩
+
+theorem recordBit_local (b : Bool) (u : Node d) (n : ℕ) :
+    recordBit K D b u n ∈ (shape d).observations u :=
+  fun s => (((measurable_pi_apply n).comp (measurable_mapNatBool X)).comp
+    (moving_local K D b s u)) (measurableSet_singleton true)
+
+def Captures (F : Family d S) : Prop :=
+  ∀ b u n, recordBit K D b u n ∈ F.lists.tests
+
+theorem capture : ∃ F, Captures K D F := by
+  let a : Bool × Node d × ℕ → Obs S (Noise d) := fun z => recordBit K D z.1 z.2.1 z.2.2
+  obtain ⟨F,hF⟩ := choose_family (countable_range a)
+  exact ⟨F,fun b u n => hF (mem_range_self (b,u,n))⟩
+
+variable (F : Family d S)
+
+def recorded (b : Bool) (u : Node d) (y : F.Space) (n : ℕ) :=
+  F.lists.coord (recordBit K D b u n) y
+
+theorem recorded_continuous (b : Bool) (u : Node d) :
+    Continuous (recorded K D F b u) := continuous_pi fun _ => F.lists.continuous_coord _
+
+theorem recorded_local (h : Captures K D F) (b : Bool) (u : Node d) :
+    Measurable[F.node u] (recorded K D F b u) := by
+  let _ := F.node u
+  apply Measurable.of_eval
+  intro n
+  apply measurable_to_bool
+  exact event_meas F.lists.coord (G := F.lists.tests ∩ (shape d).observations u)
+    (i := recordBit K D b u n) ⟨h b u n,recordBit_local K D b u n⟩
+
+theorem recorded_eval (h : Captures K D F) (b : Bool) (u : Node d) (s : S) (x : Noise d) :
+    recorded K D F b u (F.lists.encode s x) = mapNatBool X (moving K D b s u x) := by
+  funext n
+  rw [recorded,show F.lists.coord (recordBit K D b u n) (F.lists.encode s x) =
+    readBit s (recordBit K D b u n) x from congrFun (F.lists.coord_encode (h b u n) s) x]
+  simp [readBit,recordBit]
+  exact Bool.eq_iff_iff.mpr (@decide_eq_true_iff (x ∈ (recordBit K D b u n).val s) (Classical.propDecidable _))
+
+variable [Nonempty X]
+
+def restore (b : Bool) (u : Node d) : F.Space → X :=
+  ((measurable_mapNatBool X).measurableEmbedding (injective_mapNatBool X)).invFun ∘
+    recorded K D F b u
+
+theorem restore_local (h : Captures K D F) (b : Bool) (u : Node d) :
+    Measurable[F.node u] (restore K D F b u) :=
+  ((measurable_mapNatBool X).measurableEmbedding (injective_mapNatBool X)).measurable_invFun.comp
+    (recorded_local K D F h b u)
+
+theorem restore_eval (h : Captures K D F) (b : Bool) (u : Node d) (s : S) (x : Noise d) :
+    restore K D F b u (F.lists.encode s x) = moving K D b s u x := by
+  rw [restore,Function.comp_apply,recorded_eval K D F h]
+  exact ((measurable_mapNatBool X).measurableEmbedding (injective_mapNatBool X)).leftInverse_invFun _
+
+def decoded := F.assemble (restore K D F false) (restore K D F true)
+
+theorem decoded_meas (h : Captures K D F) : Measurable (decoded K D F) :=
+  F.assemble_meas (restore_local K D F h false) (restore_local K D F h true)
+
+end Szemeredi.Moments.Listing
+end
+end
+
+/-! ## MomentsFixed -/
+
+section
+noncomputable section
+open MeasureTheory Filter Set MeasurableSpace TopologicalSpace
+open scoped Topology Classical
+namespace Szemeredi.Moments.Listing
+
+open Szemeredi.Graph (Cell Face FaceAction coordinate field Hierarchy Motion field_le)
+open Szemeredi.Seeds (RelativeTo localField le_localField observed observed_pi Obs readBit Lists)
+open Szemeredi.Seeds.Grid (Node support cell address origin support_cell cell_address cell_of_le
+  Noise noise Full roll gridRef rename rename_cell proper independent_fields)
+open Szemeredi.Graph.Hierarchy (Keys Aux)
+
+variable {d : ℕ} {S X : Type}
+
+open Szemeredi.Seeds.Table (event event_meas)
+open Szemeredi.Seeds.Grid (roll_local roll_meas roll_equivariant gridRef_mp)
+open Szemeredi.Graph (comap_field coord_le relative_map)
+
+
+
+/-! ## Measurable readings retained by fixed one-coordinate marginals -/
+
+open Szemeredi.Graph (limit limit_fixed limit_map)
+
+variable {Y Ω : Type} [MeasurableSpace Ω]
+  [MeasurableSpace X] [TopologicalSpace X] [MetrizableSpace X]
+  [SecondCountableTopology X] [BorelSpace X] [CompactSpace X]
+  [MeasurableSpace Y] [TopologicalSpace Y] [MetrizableSpace Y]
+  [SecondCountableTopology Y] [BorelSpace Y] [CompactSpace Y]
+
+omit [TopologicalSpace X] [MetrizableSpace X] [SecondCountableTopology X] [BorelSpace X]
+    [CompactSpace X] [TopologicalSpace Y] [MetrizableSpace Y] [SecondCountableTopology Y]
+    [BorelSpace Y] [CompactSpace Y] in
+theorem pushed {a : Ω → X} {f : X → Y} {μ : ProbabilityMeasure Ω}
+    {ν : Measure Y} (ha : Measurable a) (hf : Measurable f)
+    (h : MeasurePreserving (f ∘ a) (μ : Measure Ω) ν) :
+    MeasurePreserving f (μ.map a : Measure X) ν :=
+  ⟨hf,(Measure.map_map hf ha).trans h.map_eq⟩
+
+omit [SecondCountableTopology X] [SecondCountableTopology Y] in
+theorem compare_readings (q : Ultrafilter S) (μ : ProbabilityMeasure Ω)
+    {a : S → Ω → X} {b : S → Ω → Y} {f : X → Y}
+    (ha : ∀ s, Measurable (a s)) (hf : Continuous f) (he : ∀ s, f ∘ a s = b s) :
+    MeasurePreserving f (limit q (fun s => μ.map (a s)) : Measure X)
+      (limit q (fun s => μ.map (b s)) : Measure Y) := by
+  apply limit_map q hf
+  intro s
+  refine ⟨hf.measurable,?_⟩
+  rw [ProbabilityMeasure.toMeasure_map,ProbabilityMeasure.toMeasure_map,
+    Measure.map_map hf.measurable (ha s),he s]
+
+omit [SecondCountableTopology X] [SecondCountableTopology Y] [CompactSpace Y] in
+theorem kept_reading (q : Ultrafilter S) (μ : ProbabilityMeasure Ω)
+    {a : S → Ω → X} {ν : ProbabilityMeasure Y}
+    {f : X → Y} {g : X → (ℕ → Bool)} {r : Y → (ℕ → Bool)}
+    (ha : ∀ s, Measurable (a s)) (hf : Continuous f) (hg : Continuous g)
+    (hr : Measurable r)
+    (hp : ∀ s, MeasurePreserving (f ∘ a s) (μ : Measure Ω) (ν : Measure Y))
+    (he : ∀ s x, g (a s x) = r (f (a s x))) :
+    ∀ᵐ z ∂(limit q (fun s => μ.map (a s)) : Measure X), g z = r (f z) := by
+  let F := fun x => (x,r x)
+  have hm : Measurable F := measurable_id.prodMk hr
+  have ht : ∀ s, MeasurePreserving (fun z => (f z,g z)) (μ.map (a s) : Measure X)
+      (ν.map F : Measure (Y × (ℕ → Bool))) := by
+    intro s
+    apply pushed (ha s) (hf.prodMk hg).measurable
+    have he' : (fun z => (f z,g z)) ∘ a s = F ∘ f ∘ a s :=
+      funext fun x => Prod.ext rfl (he s x)
+    rw [he']
+    exact (show MeasurePreserving F (ν : Measure Y) (ν.map F : Measure _) from
+      ⟨hm,rfl⟩).comp (hp s)
+  have hv := limit_fixed q (hf.prodMk hg) ht
+  refine hv.quasiMeasurePreserving.ae (p := fun z => z.2 = r z.1) ?_
+  rw [ProbabilityMeasure.toMeasure_map]
+  exact (ae_map_iff hm.aemeasurable
+    (measurableSet_eq_fun measurable_snd (hr.comp measurable_fst))).mpr
+    (Eventually.of_forall fun _ => rfl)
+
+end Szemeredi.Moments.Listing
+end
+end
+
+/-! ## MomentsSheet -/
+
+section
+noncomputable section
+open MeasureTheory Filter Set MeasurableSpace TopologicalSpace
+open scoped Topology Classical
+namespace Szemeredi.Moments.Listing
+
+open Szemeredi.Graph (Cell Face FaceAction coordinate field Hierarchy Motion field_le)
+open Szemeredi.Seeds (RelativeTo localField le_localField observed observed_pi Obs readBit Lists)
+open Szemeredi.Seeds.Grid (Node support cell address origin support_cell cell_address cell_of_le
+  Noise noise Full roll gridRef rename rename_cell proper independent_fields)
+open Szemeredi.Graph.Hierarchy (Keys Aux)
+
+variable {d : ℕ} {S X : Type}
+
+open Szemeredi.Seeds.Table (event event_meas)
+open Szemeredi.Seeds.Grid (roll_local roll_meas roll_equivariant gridRef_mp)
+open Szemeredi.Graph (comap_field coord_le relative_map)
+
+variable [mx : MeasurableSpace X] [Semigroup S]
+  {ρ ν : ProbabilityMeasure (Cell (Face d) X)}
+  (K : Keys ρ) (D : FaceAction S (Face d) X)
+
+open Szemeredi.Graph (limit limit_fixed limit_map)
+open Szemeredi.Moments.Grid (Pair replicate measureGraph whole)
+
+variable (F : Family d S) (σ : ProbabilityMeasure (Noise d)) (q : Ultrafilter S)
+
+
+/-! ## Presentations of the enlarged law -/
+
+abbrev Sheet := F.Space × Pair (Node d) X
+
+def stage (s : S) (x : Noise d) : Sheet (X := X) F :=
+  (F.lists.encode s x,roll K x,(whole (replicate D)).act s (roll K x))
+
+def combine (z : Sheet (X := X) F) (u : Node d) : Record X :=
+  (z.2.1 u,z.2.2 u,F.bits z.1 u)
+
+def run (s : S) : Noise d → Full d (Record X) := combine F ∘ stage K D F s
+
+theorem stage_meas (s : S) : Measurable (stage K D F s) :=
+  (F.lists.measurable_encode s).prodMk ((roll_meas K).prodMk
+    (((whole (replicate D)).meas s).comp (roll_meas K)))
+
+omit [Semigroup S] in
+theorem combine_meas : Measurable (combine (X := X) F) :=
+  Measurable.of_eval fun u =>
+    ((measurable_pi_apply u).comp (measurable_fst.comp measurable_snd)).prodMk
+      (((measurable_pi_apply u).comp (measurable_snd.comp measurable_snd)).prodMk
+        (((measurable_pi_apply u).comp F.bits_continuous.measurable).comp measurable_fst))
+
+theorem run_meas (s : S) : Measurable (run K D F s) :=
+  (combine_meas F).comp (stage_meas K D F s)
+
+theorem run_cell (s : S) (x : Noise d) (a : Fin d → ℕ) (i : Face d) :
+    run K D F s x (cell a i) =
+      (roll K x (cell a i),D.act s i (roll K x (cell a i)),F.code s i (x ∘ cell a)) := by
+  simp only [run,combine,stage,whole,replicate,Function.comp_apply,support_cell,F.bits_cell]
+
+theorem run_rename (s : S) (x : Noise d) (p : Fin d → Equiv.Perm ℕ) :
+    run K D F s (x ∘ rename p) = run K D F s x ∘ rename p := by
+  funext u
+  have e : support (rename p u) = support u := by
+    refine Subtype.ext (Finset.ext fun i => ?_)
+    cases he : u.val i <;> simp [rename,he]
+  simp only [run,combine,stage,whole,replicate,Function.comp_apply,
+    F.bits_rename,roll_equivariant,e]
+
+variable [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X]
+  [SecondCountableTopology X] [BorelSpace X]
+
+instance recordBorel : BorelSpace (Record X) := by
+  let _ : BorelSpace (ℕ → Bool) := inferInstance
+  let _ : BorelSpace (X × (ℕ → Bool)) := inferInstance
+  exact inferInstanceAs (BorelSpace (X × X × (ℕ → Bool)))
+
+omit mx [Semigroup S] [CompactSpace X] [MetrizableSpace X] [SecondCountableTopology X]
+  [BorelSpace X] in
+theorem combine_continuous : Continuous (combine (X := X) F) :=
+  continuous_pi fun u =>
+    ((continuous_apply u).comp (continuous_fst.comp continuous_snd)).prodMk
+      (((continuous_apply u).comp (continuous_snd.comp continuous_snd)).prodMk
+        (((continuous_apply u).comp F.bits_continuous).comp continuous_fst))
+
+def joint : ProbabilityMeasure (Sheet (X := X) F) :=
+  limit q (fun s => σ.map (stage K D F s))
+
+def law : ProbabilityMeasure (Full d (Record X)) :=
+  limit q (fun s => σ.map (run K D F s))
+
+theorem lists_mp : MeasurePreserving Prod.fst (joint K D F σ q : Measure (Sheet (X := X) F))
+    (F.lists.law σ q : Measure F.Space) :=
+  compare_readings q σ (stage_meas K D F) continuous_fst (fun _ => rfl)
+
+theorem physical_mp {α : ProbabilityMeasure (Full d X)}
+    (h : MeasurePreserving (roll K) (σ : Measure (Noise d)) (α : Measure (Full d X))) :
+    MeasurePreserving (fun z => (old z,newGrid z)) (law K D F σ q : Measure (Full d (Record X)))
+      (measureGraph (replicate D) q α) := by
+  have ht : Continuous (fun z : Full d (Record X) => (old z,newGrid z)) :=
+    (continuous_pi fun i => continuous_fst.comp (continuous_apply i)).prodMk
+      (continuous_pi fun i => continuous_fst.comp (continuous_snd.comp (continuous_apply i)))
+  apply limit_map q ht
+  intro s
+  exact pushed (run_meas K D F s) ht.measurable (((whole (replicate D)).mp α s).comp h)
+
+theorem combine_mp : MeasurePreserving (combine F)
+    (joint K D F σ q : Measure (Sheet (X := X) F))
+    (law K D F σ q : Measure (Full d (Record X))) :=
+  compare_readings q σ (stage_meas K D F) (combine_continuous F) (fun _ => rfl)
+
+theorem exchange (p : Fin d → Equiv.Perm ℕ) :
+    MeasurePreserving (fun z => z ∘ rename p)
+      (law K D F (lawSeeds d) q : Measure (Full d (Record X)))
+      (law K D F (lawSeeds d) q : Measure (Full d (Record X))) := by
+  have ht : Continuous (fun z : Full d (Record X) => z ∘ rename p) :=
+    continuous_pi fun i => continuous_apply (rename p i)
+  apply limit_map q ht
+  intro s
+  have hm : MeasurePreserving (run K D F s) (noise (Node d))
+      ((lawSeeds d).map (run K D F s) : Measure (Full d (Record X))) :=
+    ⟨run_meas K D F s,rfl⟩
+  apply pushed (run_meas K D F s) ht.measurable
+  have he : (fun z : Full d (Record X) => z ∘ rename p) ∘ run K D F s =
+      run K D F s ∘ fun x => x ∘ rename p :=
+    funext fun x => (run_rename K D F s x p).symm
+  rw [he]
+  exact hm.comp (Szemeredi.Seeds.Grid.noise_on (Szemeredi.Seeds.Grid.rename_inj p))
+
+end Szemeredi.Moments.Listing
+end
+end
+
+/-! ## MomentsDecode -/
+
+section
+noncomputable section
+open MeasureTheory Filter Set MeasurableSpace TopologicalSpace
+open scoped Topology Classical
+namespace Szemeredi.Moments.Listing
+
+open Szemeredi.Graph (Cell Face FaceAction coordinate field Hierarchy Motion field_le)
+open Szemeredi.Seeds (RelativeTo localField le_localField observed observed_pi Obs readBit Lists)
+open Szemeredi.Seeds.Grid (Node support cell address origin support_cell cell_address cell_of_le
+  Noise noise Full roll gridRef rename rename_cell proper independent_fields)
+open Szemeredi.Graph.Hierarchy (Keys Aux)
+
+variable {d : ℕ} {S X : Type}
+
+open Szemeredi.Seeds.Table (event event_meas)
+open Szemeredi.Seeds.Grid (roll_local roll_meas roll_equivariant gridRef_mp)
+open Szemeredi.Graph (comap_field coord_le relative_map)
+
+variable [mx : MeasurableSpace X] [Semigroup S]
+  {ρ ν : ProbabilityMeasure (Cell (Face d) X)}
+  (K : Keys ρ) (D : FaceAction S (Face d) X)
+
+open Szemeredi.Graph (limit limit_fixed limit_map)
+open Szemeredi.Moments.Grid (Pair replicate measureGraph whole)
+
+variable (F : Family d S) (σ : ProbabilityMeasure (Noise d)) (q : Ultrafilter S)
+variable [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X]
+  [SecondCountableTopology X] [BorelSpace X]
+variable [StandardBorelSpace X] [Nonempty X]
+
+
+/-! ## Recovering arbitrary physical variables from the compact list law -/
+
+def read (b : Bool) (u : Node d) (z : Sheet (X := X) F) :=
+  if b then z.2.2 u else z.2.1 u
+
+omit mx [Semigroup S] [CompactSpace X] [MetrizableSpace X] [SecondCountableTopology X]
+  [BorelSpace X] [StandardBorelSpace X] [Nonempty X] in
+theorem read_continuous (b : Bool) (u : Node d) :
+    Continuous (read (X := X) F b u) := by
+  cases b
+  · exact (continuous_apply _).comp (continuous_fst.comp continuous_snd)
+  exact (continuous_apply _).comp (continuous_snd.comp continuous_snd)
+
+omit [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X] [SecondCountableTopology X]
+  [BorelSpace X] [StandardBorelSpace X] [Nonempty X] in
+theorem read_stage (b : Bool) (u : Node d) (s : S) :
+    read F b u ∘ stage K D F s = moving K D b s u := by cases b <;> rfl
+
+def Good : Prop :=
+  ∀ u, MeasurePreserving (fun x => roll K x u) (σ : Measure (Noise d))
+    (D.marg (support u) : Measure X)
+
+omit [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X] [SecondCountableTopology X]
+  [BorelSpace X] [StandardBorelSpace X] [Nonempty X] in
+theorem Good.moving_mp (hg : Good K D σ) (b : Bool) (s : S) (u : Node d) :
+    MeasurePreserving (moving K D b s u) (σ : Measure (Noise d))
+      (D.marg (support u) : Measure X) := by
+  cases b
+  · exact hg u
+  exact (D.mp s _).comp (hg u)
+
+set_option maxHeartbeats 1150000 in
+theorem decode_ae (hc : Captures K D F) (hg : Good K D σ)
+    (b : Bool) (u : Node d) :
+    ∀ᵐ z ∂(joint K D F σ q : Measure (Sheet (X := X) F)),
+      restore K D F b u z.1 = read F b u z := by
+  let g := recorded K D F b u ∘ (Prod.fst : Sheet (X := X) F → F.Space)
+  have hp (s : S) :
+      MeasurePreserving (read F b u ∘ stage K D F s) (σ : Measure (Noise d))
+        (D.marg (support u) : Measure X) := by
+    rw [read_stage]
+    exact hg.moving_mp K D σ b s u
+  have he (s : S) (x : Noise d) :
+      g (stage K D F s x) = mapNatBool X (read F b u (stage K D F s x)) := by
+    rw [show read F b u (stage K D F s x) = moving K D b s u x from
+      congrFun (read_stage K D F b u s) x]
+    exact recorded_eval K D F hc b u s x
+  have h := kept_reading q σ (stage_meas K D F) (read_continuous F b u)
+    ((recorded_continuous K D F b u).comp continuous_fst) (measurable_mapNatBool X) hp he
+  filter_upwards [h] with z hz
+  let e := (measurable_mapNatBool X).measurableEmbedding (injective_mapNatBool X)
+  exact (congrArg e.invFun hz).trans (e.leftInverse_invFun _)
+
+theorem decoded_mp (hc : Captures K D F) (hg : Good K D σ) :
+    MeasurePreserving (decoded K D F) (F.lists.law σ q : Measure F.Space)
+      (law K D F σ q : Measure (Full d (Record X))) := by
+  have hm := decoded_meas K D F hc
+  have he : decoded K D F ∘ Prod.fst =ᵐ[(joint K D F σ q : Measure (Sheet (X := X) F))]
+      combine F := by
+    filter_upwards [ae_all_iff.mpr (decode_ae K D F σ q hc hg false),
+      ae_all_iff.mpr (decode_ae K D F σ q hc hg true)] with z hx hy
+    exact funext fun u => Prod.ext (hx u) (Prod.ext (hy u) rfl)
+  refine ⟨hm,?_⟩
+  rw [← (lists_mp K D F σ q).map_eq,Measure.map_map hm measurable_fst,Measure.map_congr he]
+  exact (combine_mp K D F σ q).map_eq
+
+theorem hierarchy_of_good (hc : Captures K D F)
+    (hr : Good K D (lawSeeds d)) (hg : Good K D σ)
+    (he : ∀ u A, MeasurableSet[(shape d).field u] A →
+      (σ : Measure (Noise d)) A = noise (Node d) A) :
+    Hierarchy (law K D F (lawSeeds d) q) (law K D F σ q) :=
+  F.hierarchy_image (restore_local K D F hc false) (restore_local K D F hc true)
+    (decoded_mp K D F (lawSeeds d) q hc hr) (decoded_mp K D F σ q hc hg) he
+
+end Szemeredi.Moments.Listing
+end
+end
+
+/-! ## MomentsInserted -/
+
+section
+noncomputable section
+open MeasureTheory Filter Set MeasurableSpace TopologicalSpace
+open scoped Topology Classical
+namespace Szemeredi.Moments.Listing
+
+open Szemeredi.Graph (Cell Face FaceAction coordinate field Hierarchy Motion field_le)
+open Szemeredi.Seeds (RelativeTo localField le_localField observed observed_pi Obs readBit Lists)
+open Szemeredi.Seeds.Grid (Node support cell address origin support_cell cell_address cell_of_le
+  Noise noise Full roll gridRef rename rename_cell proper independent_fields)
+open Szemeredi.Graph.Hierarchy (Keys Aux)
+
+variable {d : ℕ} {S X : Type}
+
+open Szemeredi.Seeds.Table (event event_meas)
+open Szemeredi.Seeds.Grid (roll_local roll_meas roll_equivariant gridRef_mp)
+open Szemeredi.Graph (comap_field coord_le relative_map)
+
+variable [mx : MeasurableSpace X] [Semigroup S]
+  {ρ ν : ProbabilityMeasure (Cell (Face d) X)}
+  (K : Keys ρ) (D : FaceAction S (Face d) X)
+
+open Szemeredi.Seeds.Grid (replaced replaced_mp insertOrigin insert_meas insert_mp inputLaw
+  gridWit gridWit_mp gridLaw put)
+open Szemeredi.Graph.Hierarchy (World extended)
+
+
+/-! ## Transfer to the distinguished witness with all extra bits in place -/
+
+abbrev witnessKeys (K : Keys ρ) (ν : ProbabilityMeasure (Cell (Face d) X)) :
+    ProbabilityMeasure (Noise d) := ⟨replaced K ν,inferInstance⟩
+
+theorem on_lower (j : Node d) (v : Noise d) :
+    Measurable[localField K.info (Iic (support j)), (shape d).field j]
+      (fun z => insertOrigin K (z,v)) := by
+  apply measurable_iff_comap_le.mpr
+  change (field unitInterval (Iic j)).comap _ ≤ _
+  simp only [field,localField,MeasurableSpace.comap_iSup]
+  refine iSup_le fun i => iSup_le fun hi => ?_
+  rw [coordinate,MeasurableSpace.comap_comp]
+  by_cases h : origin i
+  · simp only [insertOrigin,put,Function.comp_def,ite_eq_left h]
+    exact le_localField K.info
+      (show support i ∈ Iic (support j) from Szemeredi.Seeds.Grid.support_mono hi)
+  simp only [insertOrigin,put,Function.comp_def,ite_eq_right h,MeasurableSpace.comap_const]
+  exact bot_le
+
+theorem agree_witness (h : Hierarchy ρ ν) (j : Node d) (A : Set (Noise d))
+    (ha : MeasurableSet[(shape d).field j] A) :
+    (witnessKeys K ν : Measure (Noise d)) A = noise (Node d) A := by
+  have ha' := (shape d).le j _ ha
+  have hm := insert_meas K ha'
+  rw [← (insert_mp K h).map_eq]
+  change (inputLaw ν).map (insertOrigin K) A = _
+  rw [Measure.map_apply (insert_meas K) ha',Measure.map_apply (insert_meas K) ha',
+    inputLaw,inputLaw,Measure.prod_apply_symm hm,Measure.prod_apply_symm hm]
+  exact lintegral_congr (fun v => K.agree_local _ (h.agree_lower (support j)) _ (on_lower K j v ha))
+
+variable [MeasurableEq X]
+
+theorem good_both (h : Hierarchy ρ ν) (hr : D.consistent ρ) (hw : D.consistent ν) :
+    Good K D (lawSeeds d) ∧ Good K D (witnessKeys K ν) := by
+  have ht := (gridLaw K h).replicate_consistent hr hw
+  exact ⟨fun u => (ht.1 u).comp (gridRef_mp K),fun u => (ht.2 u).comp (gridWit_mp K)⟩
+
+end Szemeredi.Moments.Listing
+end
+end
+
+/-! ## MomentsOrigin -/
+
+section
+noncomputable section
+open MeasureTheory Filter Set MeasurableSpace TopologicalSpace
+open scoped Topology Classical
+namespace Szemeredi.Moments.Listing
+
+open Szemeredi.Graph (Cell Face FaceAction coordinate field Hierarchy Motion field_le)
+open Szemeredi.Seeds (RelativeTo localField le_localField observed observed_pi Obs readBit Lists)
+open Szemeredi.Seeds.Grid (Node support cell address origin support_cell cell_address cell_of_le
+  Noise noise Full roll gridRef rename rename_cell proper independent_fields)
+open Szemeredi.Graph.Hierarchy (Keys Aux)
+
+variable {d : ℕ} {S X : Type}
+
+open Szemeredi.Seeds.Table (event event_meas)
+open Szemeredi.Seeds.Grid (roll_local roll_meas roll_equivariant gridRef_mp)
+open Szemeredi.Graph (comap_field coord_le relative_map)
+
+variable [mx : MeasurableSpace X]
+  {ρ ν : ProbabilityMeasure (Cell (Face d) X)}
+  {α β : ProbabilityMeasure (Full d X)}
+open Szemeredi.Seeds.Grid (cell_mono support_mono support_strict cell_lt)
+open Szemeredi.Moments.Grid (view view_meas)
+
+open Szemeredi.Seeds.Grid (replaced replaced_mp insertOrigin insert_meas insert_mp inputLaw
+  gridWit gridWit_mp gridLaw put)
+open Szemeredi.Graph.Hierarchy (World extended)
+
+
+/-! ## The hierarchy on a single marked cell -/
+
+theorem field_at (X : Type) [MeasurableSpace X] (s : Fin d → ℕ) (I : Set (Face d)) :
+    (field X I).comap (view s) = field X (cell s '' I) := by
+  rw [comap_field]
+  apply le_antisymm
+  · exact iSup_le fun i => iSup_le fun hi =>
+      le_localField (coordinate X) (mem_image_of_mem (cell s) hi)
+  refine iSup_le fun u => iSup_le fun hu => ?_
+  obtain ⟨j,hj,rfl⟩ := hu
+  exact le_localField (fun i : Face d => coordinate X (cell s i)) hj
+
+theorem below_at (s : Fin d → ℕ) (i : Face d) :
+    cell s '' Iio i = Iio (cell s i) := by
+  apply subset_antisymm
+  · rintro _ ⟨j,hj,rfl⟩
+    exact cell_lt hj
+  intro u hu
+  have hi := support_strict (show u < cell s i from hu)
+  rw [support_cell] at hi
+  exact ⟨support u,hi,cell_of_le (le_of_lt hu)⟩
+
+theorem hierarchy_at [MeasurableEq X] (h : Hierarchy α β) (s : Fin d → ℕ)
+    (hp : MeasurePreserving (view s) (α : Measure (Full d X)) (ρ : Measure (Cell (Face d) X)))
+    (ht : MeasurePreserving (view s) (β : Measure (Full d X)) (ν : Measure (Cell (Face d) X))) : Hierarchy ρ ν := by
+  refine ⟨?_,?_,?_⟩
+  · intro j
+    apply relative_map hp (coord_le _) (field_le _) (field_le _)
+    rw [field_at,field_at,below_at,show (coordinate X j).comap (view s) =
+      coordinate X (cell s j) from by rw [coordinate,MeasurableSpace.comap_comp]; rfl]
+    refine Szemeredi.Seeds.RelativeTo.shrink (h.relative (cell s j)) (coord_le _) (field_le _)
+      (Grid.field_mono ?_) (Grid.field_mono ?_)
+    · rintro _ ⟨i,hi,rfl⟩ hji
+      exact hi (by simpa only [support_cell] using support_mono hji)
+    intro u hu
+    rw [← below_at] at hu
+    obtain ⟨i,hi,rfl⟩ := hu
+    exact ⟨i,not_le_of_gt hi,rfl⟩
+  · intro j i hij
+    obtain ⟨f,hf,he,he'⟩ := h.restrict (cell s j) (cell s i) (cell_mono s hij)
+    have hm : MeasurableSet {z : Cell (Face d) X | z i = f (z j)} :=
+      measurableSet_eq_fun (measurable_pi_apply _) (hf.comp (measurable_pi_apply _))
+    refine ⟨f,hf,?_,?_⟩
+    · rw [← hp.map_eq]
+      exact (ae_map_iff hp.measurable.aemeasurable hm).mpr he
+    rw [← ht.map_eq]
+    exact (ae_map_iff ht.measurable.aemeasurable hm).mpr he'
+  · intro j
+    rw [← hp.map_eq,← ht.map_eq,Measure.map_map (measurable_pi_apply _) hp.measurable,
+      Measure.map_map (measurable_pi_apply _) ht.measurable]
+    exact h.agree (cell s j)
+
+def originLaw (α : ProbabilityMeasure (Full d X)) : ProbabilityMeasure (Cell (Face d) X) :=
+  α.map (view 0)
+
+theorem originLaw_mp (α : ProbabilityMeasure (Full d X)) :
+    MeasurePreserving (view 0) (α : Measure (Full d X)) (originLaw α : Measure (Cell (Face d) X)) :=
+  ⟨view_meas _,rfl⟩
+
+theorem origin_hierarchy [MeasurableEq X] (h : Hierarchy α β) :
+    Hierarchy (originLaw α) (originLaw β) :=
+  hierarchy_at h 0 (originLaw_mp α) (originLaw_mp β)
+
+end Szemeredi.Moments.Listing
+end
+end
+
+/-! ## MomentsMarkedLaws -/
+
+section
+noncomputable section
+open MeasureTheory Filter Set MeasurableSpace TopologicalSpace
+open scoped Topology Classical
+namespace Szemeredi.Moments.Listing
+
+open Szemeredi.Graph (Cell Face FaceAction coordinate field Hierarchy Motion field_le)
+open Szemeredi.Seeds (RelativeTo localField le_localField observed observed_pi Obs readBit Lists)
+open Szemeredi.Seeds.Grid (Node support cell address origin support_cell cell_address cell_of_le
+  Noise noise Full roll gridRef rename rename_cell proper independent_fields)
+open Szemeredi.Graph.Hierarchy (Keys Aux)
+
+variable {d : ℕ} {S X : Type}
+
+open Szemeredi.Seeds.Table (event event_meas)
+open Szemeredi.Seeds.Grid (roll_local roll_meas roll_equivariant gridRef_mp)
+open Szemeredi.Graph (comap_field coord_le relative_map)
+
+variable [mx : MeasurableSpace X] [Semigroup S]
+  {ρ ν : ProbabilityMeasure (Cell (Face d) X)}
+  (K : Keys ρ) (D : FaceAction S (Face d) X)
+
+open Szemeredi.Graph (limit limit_fixed limit_map)
+open Szemeredi.Moments.Grid (Pair replicate measureGraph whole)
+
+variable (F : Family d S) (q : Ultrafilter S)
+variable [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X]
+  [SecondCountableTopology X] [BorelSpace X]
+variable [StandardBorelSpace X] [Nonempty X]
+
+open Szemeredi.Seeds.Grid (gridLaw gridWit gridWit_mp Base)
+open Szemeredi.Moments.Grid (view view_meas grownLabels marked_labels)
+attribute [local instance] Ultrafilter.mul
+
+
+/-! ## Step one on arbitrary enlarged lists
+
+The auxiliary draws are independent of the entire marked list. The
+equality includes that list and the labels at every cell of the grid. -/
+
+abbrev reference := law K D F (lawSeeds d) q
+
+abbrev witness (ν : ProbabilityMeasure (Cell (Face d) X)) :=
+  law K D F (witnessKeys K ν) q
+
+theorem full_hierarchy (hc : Captures K D F) (h : Hierarchy ρ ν)
+    (hr : D.consistent ρ) (hw : D.consistent ν) :
+    Hierarchy (reference K D F q) (witness K D F q ν) := by
+  obtain ⟨hp,ht⟩ := good_both K D h hr hw
+  exact hierarchy_of_good K D F _ q hc hp ht (agree_witness K h)
+
+theorem base (hc : Captures K D F) (h : Hierarchy ρ ν)
+    (hr : D.consistent ρ) (hw : D.consistent ν) :
+    Base (reference K D F q : Measure (Full d (Record X))) :=
+  (full_hierarchy K D F q hc h hr hw).relative
+
+theorem center_hierarchy (hc : Captures K D F) (h : Hierarchy ρ ν)
+    (hr : D.consistent ρ) (hw : D.consistent ν) :
+    Hierarchy (originLaw (reference K D F q)) (originLaw (witness K D F q ν)) :=
+  origin_hierarchy (full_hierarchy K D F q hc h hr hw)
+
+omit [StandardBorelSpace X] [Nonempty X] in
+theorem initial_graph :
+    MeasurePreserving (fun z => (old z,newGrid z))
+      (reference K D F q : Measure (Full d (Record X)))
+      (measureGraph (replicate D) q (gridRef K)) :=
+  physical_mp K D F (lawSeeds d) q (gridRef_mp K)
+
+omit [StandardBorelSpace X] [Nonempty X] in
+theorem witness_graph :
+    MeasurePreserving (fun z => (old z,newGrid z))
+      (witness K D F q ν : Measure (Full d (Record X)))
+      (measureGraph (replicate D) q (gridWit K ν)) :=
+  physical_mp K D F (witnessKeys K ν) q (gridWit_mp K)
+
+def unpack (z : Cell (Face d) (Record X)) : Pair (Face d) X :=
+  (fun j => (z j).1,fun j => (z j).2.1)
+
+omit [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X] [SecondCountableTopology X]
+  [BorelSpace X] [StandardBorelSpace X] [Nonempty X] in
+theorem unpack_meas : Measurable (unpack (X := X) (d := d)) :=
+  (Measurable.of_eval fun j => measurable_fst.comp (measurable_pi_apply j)).prodMk
+    (Measurable.of_eval fun j => measurable_fst.comp (measurable_snd.comp (measurable_pi_apply j)))
+
+omit [StandardBorelSpace X] [Nonempty X] in
+theorem center_graph {α : ProbabilityMeasure (Full d X)} {π : ProbabilityMeasure (Full d (Record X))}
+    (hp : MeasurePreserving (fun z => (old z,newGrid z))
+      (π : Measure (Full d (Record X))) (measureGraph (replicate D) q α))
+    (h : MeasurePreserving (view 0) (α : Measure (Full d X)) (ν : Measure (Cell (Face d) X))) :
+    MeasurePreserving unpack (originLaw π : Measure (Cell (Face d) (Record X)))
+      (limit q (D.motion.graph ν) : Measure (Pair (Face d) X)) :=
+  pushed (view_meas 0) unpack_meas
+    ((Grid.project_whole (p := cell 0) q h (Grid.replicate_act D 0)).comp hp)
+
+omit [Nonempty X] in
+theorem center_graphs (h : Hierarchy ρ ν) :
+    MeasurePreserving unpack
+      (originLaw (reference K D F q) : Measure (Cell (Face d) (Record X)))
+      (limit q (D.motion.graph ρ) : Measure (Pair (Face d) X)) ∧
+    MeasurePreserving unpack
+      (originLaw (witness K D F q ν) : Measure (Cell (Face d) (Record X)))
+      (limit q (D.motion.graph ν) : Measure (Pair (Face d) X)) := by
+  have H := gridLaw K h
+  exact ⟨center_graph D q (initial_graph K D F q) (H.reference 0),
+    center_graph D q (witness_graph K D F q) H.witness⟩
+
+open Szemeredi.Graph.Lift (marked)
+
+theorem labels_eq {Z : Type} [MeasurableSpace Z] {L : Cell (Face d) X → Z}
+    (h : Hierarchy ρ ν) (hr : D.consistent ρ) (ht : D.motion.Sends ρ ρ q) (hi : q * q = q)
+    (hl : Measurable[((D.proper hr).join ht).factor] L) :
+    marked (reference K D F q : Measure (Full d (Record X))) (noise (Node d))
+      (grownLabels K L old) =
+    marked (reference K D F q : Measure (Full d (Record X))) (noise (Node d))
+      (grownLabels K L newGrid) :=
+  marked_labels K hr ht h hi hl (initial_graph K D F q)
+
+end Szemeredi.Moments.Listing
+end
+end
+
+/-! ## MomentsMove -/
+
+section
+noncomputable section
+open MeasureTheory Filter Set MeasurableSpace TopologicalSpace
+open scoped Topology Classical
+namespace Szemeredi.Moments.Listing
+
+open Szemeredi.Graph (Cell Face FaceAction coordinate field Hierarchy Motion field_le)
+open Szemeredi.Seeds (RelativeTo localField le_localField observed observed_pi Obs readBit Lists)
+open Szemeredi.Seeds.Grid (Node support cell address origin support_cell cell_address cell_of_le
+  Noise noise Full roll gridRef rename rename_cell proper independent_fields)
+open Szemeredi.Graph.Hierarchy (Keys Aux)
+
+variable {d : ℕ} {S X : Type}
+
+open Szemeredi.Seeds.Table (event event_meas)
+open Szemeredi.Seeds.Grid (roll_local roll_meas roll_equivariant gridRef_mp)
+open Szemeredi.Graph (comap_field coord_le relative_map)
+
+variable [mx : MeasurableSpace X] [Semigroup S]
+  {ρ ν : ProbabilityMeasure (Cell (Face d) X)}
+  (K : Keys ρ) (D : FaceAction S (Face d) X)
+
+open Szemeredi.Graph (limit limit_fixed limit_map)
+open Szemeredi.Moments.Grid (Pair replicate measureGraph whole)
+
+variable (F : Family d S) (q : Ultrafilter S)
+
+
+open Szemeredi.Seeds.Grid (gridLaw gridWit gridWit_mp Base)
+open Szemeredi.Moments.Grid (view view_meas grownLabels marked_labels)
+attribute [local instance] Ultrafilter.mul
+
+open Szemeredi.Graph.Hierarchy (World uniform extended)
+open Szemeredi.Seeds.Grid (insertOrigin inputLaw insert_mp replaced_mp put_origin roll_cell)
+
+
+/-! ## Actual marks at one distinguished cell -/
+
+abbrev Source (d : ℕ) (X : Type) := World (Face d) X
+
+abbrev source (ν : ProbabilityMeasure (Cell (Face d) X)) : ProbabilityMeasure (Source d X) :=
+  ⟨extended ν,inferInstance⟩
+
+def move (s : S) (z : Source d X) (j : Face d) : Record X :=
+  (z.1 j,D.act s j (z.1 j),F.code s j (K.bundle z))
+
+theorem move_meas (s : S) : Measurable (move K D F s) :=
+  Measurable.of_eval fun i =>
+    let h := (measurable_pi_apply i).comp (measurable_fst (β := Aux (Face d)))
+    h.prodMk (((D.mp s i).measurable.comp h).prodMk ((F.code_meas s i).comp K.bundle_meas))
+
+theorem move_local (s : S) (j : Face d) :
+    Measurable[(field X (Iic j)).prod (field unitInterval (Iic j))]
+      (fun z => move K D F s z j) := by
+  let _ : MeasurableSpace (Cell (Face d) X) := field X (Iic j)
+  let _ : MeasurableSpace (Aux (Face d)) := field unitInterval (Iic j)
+  have hx (i : Face d) (hi : i ≤ j) :
+      Measurable (fun z : Source d X => z.1 i) :=
+    (show Measurable (fun z : Cell (Face d) X => z i) from measurable_iff_comap_le.mpr
+      (le_localField (coordinate X) (show i ∈ Iic j from hi))).comp measurable_fst
+  have hu (i : Face d) (hi : i ≤ j) :
+      Measurable (fun z : Source d X => z.2 i) :=
+    (show Measurable (fun z : Aux (Face d) => z i) from measurable_iff_comap_le.mpr
+      (le_localField (coordinate unitInterval) (show i ∈ Iic j from hi))).comp measurable_snd
+  have hv : Measurable (fun z : Source d X => retain j (K.bundle z)) := by
+    apply Measurable.of_eval
+    intro i
+    by_cases h : support i ≤ j
+    · simp only [retain,ite_eq_left h]
+      exact (K.mi _).comp ((hx _ h).prodMk (hu _ h))
+    simp only [retain,ite_eq_right h]
+    exact measurable_const
+  exact (hx j le_rfl).prodMk (((D.mp s j).measurable.comp (hx j le_rfl)).prodMk
+    (Measurable.of_eval fun n =>
+      (Szemeredi.Seeds.measurable_readBit s (F.enumerate n).val).comp hv))
+
+theorem move_insert (s : S) (z : Source d X) (v : Noise d)
+    (he : K.replay (K.bundle z) = z.1) :
+    view 0 (run K D F s (insertOrigin K (z,v))) = move K D F s z := by
+  have h : insertOrigin K (z,v) ∘ cell 0 = K.bundle z := put_origin _
+  have hr : roll K (insertOrigin K (z,v)) ∘ cell 0 = z.1 :=
+    (roll_cell K _ 0).trans ((congrArg K.replay h).trans he)
+  funext j
+  have hi : roll K (insertOrigin K (z,v)) (cell 0 j) = z.1 j := congrFun hr j
+  rw [view,Function.comp_apply,run_cell,hi,h]
+  rfl
+
+variable [MeasurableEq X]
+
+theorem actual_mp (h : Hierarchy ρ ν) {σ : ProbabilityMeasure (Noise d)}
+    (hi : MeasurePreserving (insertOrigin K) (inputLaw ν) (σ : Measure (Noise d))) (s : S) :
+    MeasurePreserving (move K D F s) (extended ν)
+      (originLaw (σ.map (run K D F s)) : Measure (Cell (Face d) (Record X))) := by
+  have hp : MeasurePreserving (run K D F s) (σ : Measure (Noise d))
+      (σ.map (run K D F s) : Measure (Full d (Record X))) :=
+    ⟨run_meas K D F s,rfl⟩
+  have he : move K D F s ∘ Prod.fst =ᵐ[inputLaw ν]
+      view 0 ∘ run K D F s ∘ insertOrigin K := by
+    have hh : MeasurePreserving Prod.fst (inputLaw ν) (extended ν) := measurePreserving_fst
+    filter_upwards [hh.quasiMeasurePreserving.ae_eq_comp
+      (K.replay_bundle (K.recovers_witness h))] with z hz
+    exact (move_insert K D F s z.1 z.2 hz).symm
+  refine ⟨move_meas K D F s,?_⟩
+  have hfst : MeasurePreserving Prod.fst (inputLaw ν) (extended ν) := measurePreserving_fst
+  calc
+    _ = (inputLaw ν).map (move K D F s ∘ Prod.fst) :=
+      (congrArg (Measure.map (move K D F s)) hfst.map_eq.symm).trans
+        (Measure.map_map (move_meas K D F s) measurable_fst)
+    _ = _ := (Measure.map_congr he).trans ((originLaw_mp _).comp (hp.comp hi)).map_eq
+
+end Szemeredi.Moments.Listing
+end
+end
+
+/-! ## MomentsConvergence -/
+
+section
+noncomputable section
+open MeasureTheory Filter Set MeasurableSpace TopologicalSpace
+open scoped Topology Classical
+namespace Szemeredi.Moments.Listing
+
+open Szemeredi.Graph (Cell Face FaceAction coordinate field Hierarchy Motion field_le)
+open Szemeredi.Seeds (RelativeTo localField le_localField observed observed_pi Obs readBit Lists)
+open Szemeredi.Seeds.Grid (Node support cell address origin support_cell cell_address cell_of_le
+  Noise noise Full roll gridRef rename rename_cell proper independent_fields)
+open Szemeredi.Graph.Hierarchy (Keys Aux)
+
+variable {d : ℕ} {S X : Type}
+
+open Szemeredi.Seeds.Table (event event_meas)
+open Szemeredi.Seeds.Grid (roll_local roll_meas roll_equivariant gridRef_mp)
+open Szemeredi.Graph (comap_field coord_le relative_map)
+
+variable [mx : MeasurableSpace X] [Semigroup S]
+  {ρ ν : ProbabilityMeasure (Cell (Face d) X)}
+  (K : Keys ρ) (D : FaceAction S (Face d) X)
+
+open Szemeredi.Graph (limit limit_fixed limit_map)
+open Szemeredi.Moments.Grid (Pair replicate measureGraph whole)
+
+variable (F : Family d S) (q : Ultrafilter S)
+
+
+open Szemeredi.Seeds.Grid (gridLaw gridWit gridWit_mp Base)
+open Szemeredi.Moments.Grid (view view_meas grownLabels marked_labels)
+attribute [local instance] Ultrafilter.mul
+
+open Szemeredi.Graph.Hierarchy (World uniform extended)
+open Szemeredi.Seeds.Grid (insertOrigin inputLaw insert_mp replaced_mp put_origin roll_cell)
+variable [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X]
+  [SecondCountableTopology X] [BorelSpace X]
+open Szemeredi.Graph (limit_tendsto)
+
+
+/-! ## Actual one-cell limits for both sides -/
+
+theorem actual_limit (h : Hierarchy ρ ν)
+    {σ : ProbabilityMeasure (Noise d)}
+    (hi : MeasurePreserving (insertOrigin K) (inputLaw ν) (σ : Measure (Noise d))) :
+    Tendsto (fun s => (source ν).map (move K D F s)) (q : Filter S)
+      (𝓝 (originLaw (law K D F σ q))) := by
+  have he : (fun s => (source ν).map (move K D F s)) =
+      fun s => (σ.map (run K D F s)).map (view 0) :=
+    funext fun s => ProbabilityMeasure.toMeasure_injective (actual_mp K D F h hi s).map_eq
+  rw [he]
+  exact (ProbabilityMeasure.continuous_map (continuous_pi fun i =>
+    continuous_apply (cell 0 i))).continuousAt.tendsto.comp
+      (limit_tendsto q (fun s => σ.map (run K D F s)))
+
+theorem reference_limit (h : Hierarchy ρ ν) :
+    Tendsto (fun s => (source ρ).map (move K D F s)) (q : Filter S)
+      (𝓝 (originLaw (reference K D F q))) :=
+  actual_limit K D F q (Grid.hierarchy_reference h) (σ := lawSeeds d) (insert_mp K h)
+
+theorem witness_limit (h : Hierarchy ρ ν) :
+    Tendsto (fun s => (source ν).map (move K D F s)) (q : Filter S)
+      (𝓝 (originLaw (witness K D F q ν))) :=
+  actual_limit K D F q h (σ := witnessKeys K ν) (replaced_mp K)
+
+theorem source_graph [StandardBorelSpace X] (h : Hierarchy ρ ν)
+    (hr : D.consistent ρ) (hw : D.consistent ν) (ht : D.motion.Sends ρ ρ q)
+    (hs : D.motion.Sends ν ρ q) :
+    MeasurePreserving (Prod.fst ∘ unpack)
+      (originLaw (reference K D F q) : Measure (Cell (Face d) (Record X))) (ρ : Measure _) ∧
+    MeasurePreserving (Prod.snd ∘ unpack)
+      (originLaw (reference K D F q) : Measure (Cell (Face d) (Record X))) (ρ : Measure _) ∧
+    MeasurePreserving (Prod.fst ∘ unpack)
+      (originLaw (witness K D F q ν) : Measure (Cell (Face d) (Record X))) (ν : Measure _) ∧
+    MeasurePreserving (Prod.snd ∘ unpack)
+      (originLaw (witness K D F q ν) : Measure (Cell (Face d) (Record X))) (ρ : Measure _) := by
+  obtain ⟨ha,hb⟩ := center_graphs K D F q h
+  exact ⟨(((D.proper hr).join ht).input.comp ha), (((D.proper hr).join ht).output.comp ha),
+    (((D.proper hw).join hs).input.comp hb), (((D.proper hw).join hs).output.comp hb)⟩
+
+end Szemeredi.Moments.Listing
+end
+end
+
+/-! ## GraphFreeze -/
+
+section
+noncomputable section
+open Set MeasureTheory Filter TopologicalSpace
+open scoped ENNReal Topology
+
+namespace Szemeredi.Graph.Freeze
+
+/-! # Passing a fixed measurable input through a weak limit of marks
+
+The time filter is arbitrary. The rectangle argument below needs no sequential
+approximation of the filter. Uniform domination by a single finite measure
+controls the error when passing from finite unions to countable ones.
+-/
+
+variable {I O T : Type*} [MeasurableSpace O] [MeasurableSpace T]
+  {L : Filter I}
+
+theorem rectangles {μ : I → Measure (O × T)} [∀ i, IsFiniteMeasure (μ i)]
+    {ν κ₀ : Measure (O × T)} [IsFiniteMeasure ν] [IsFiniteMeasure κ₀]
+    (bound : ∀ i E, MeasurableSet E → (μ i).real E ≤ κ₀.real E)
+    (tests : ∀ A : Set O, MeasurableSet A → ∀ B : Set T, MeasurableSet B →
+      Tendsto (fun i => (μ i).real (A ×ˢ B)) L (𝓝 (ν.real (A ×ˢ B))))
+    {E : Set (O × T)} (he : MeasurableSet E) :
+    Tendsto (fun i => (μ i).real E) L (𝓝 (ν.real E)) := by
+  have hu : Tendsto (fun i => (μ i).real univ) L (𝓝 (ν.real univ)) := by
+    simpa using tests _ MeasurableSet.univ _ MeasurableSet.univ
+  induction E, he using MeasurableSpace.induction_on_inter generateFrom_prod.symm
+      isPiSystem_prod with
+  | empty => simp; exact tendsto_const_nhds
+  | basic _ hs =>
+    obtain ⟨s,hs,t,ht,rfl⟩ := hs
+    exact tests s hs t ht
+  | compl s hs ih =>
+    simpa only [measureReal_compl hs] using hu.sub ih
+  | iUnion f hd hm ih =>
+    let U := ⋃ j, f j
+    let D (s : Finset ℕ) := ⋃ j ∈ s, f j
+    have hD (s : Finset ℕ) : MeasurableSet (D s) :=
+      s.measurableSet_biUnion fun j _ => hm j
+    have ds (s : Finset ℕ) : D s ⊆ U :=
+      iUnion₂_subset fun j _ => subset_iUnion f j
+    have hsum (κ : Measure (O × T)) [IsFiniteMeasure κ] (s : Finset ℕ) :
+        κ.real (D s) = ∑ j ∈ s, κ.real (f j) :=
+      measureReal_biUnion_finset (fun _ _ _ _ hn => hd hn) (fun j _ => hm j)
+    have approx (κ : Measure (O × T)) [IsFiniteMeasure κ] :
+        Tendsto (fun s => κ.real (D s)) atTop (𝓝 (κ.real U)) := by
+      have hf : ∑' j, κ (f j) ≠ ∞ := by rw [← measure_iUnion hd hm]; finiteness
+      simp_rw [hsum]
+      change HasSum (fun j => κ.real (f j)) (κ (⋃ j, f j)).toReal
+      rw [measure_iUnion hd hm, ENNReal.tsum_toReal_eq (fun _ => measure_ne_top κ _)]
+      exact ENNReal.hasSum_toReal hf
+    have hfin (s : Finset ℕ) : Tendsto (fun i => (μ i).real (D s)) L (𝓝 (ν.real (D s))) := by
+      simp_rw [hsum]
+      exact tendsto_finsetSum _ fun j _ => ih j
+    apply tendsto_order.mpr
+    constructor
+    · intro x hx
+      obtain ⟨s,hs⟩ := ((approx ν).eventually (lt_mem_nhds hx)).exists
+      filter_upwards [(hfin s).eventually (lt_mem_nhds hs)] with i hi
+      exact lt_of_lt_of_le hi (measureReal_mono (ds s))
+    · intro x hx
+      have ult : Tendsto (fun s => ν.real U + κ₀.real (U \ D s)) atTop (𝓝 (ν.real U)) := by
+        simp_rw [measureReal_sdiff (μ := κ₀) (ds _) (hD _)]
+        simpa using (tendsto_const_nhds (x := ν.real U)).add
+          ((tendsto_const_nhds (x := κ₀.real U)).sub (approx κ₀))
+      obtain ⟨s,hs⟩ := (ult.eventually (gt_mem_nhds hx)).exists
+      have hlt : ν.real (D s) < x - κ₀.real (U \ D s) :=
+        lt_sub_iff_add_lt.mpr (lt_of_le_of_lt (add_le_add_left
+          (measureReal_mono (μ := ν) (ds s)) _) hs)
+      filter_upwards [(hfin s).eventually (gt_mem_nhds hlt)] with i hi
+      have hb := bound i (U \ D s) ((MeasurableSet.iUnion hm).diff (hD s))
+      rw [measureReal_sdiff (ds s) (hD s)] at hb
+      exact lt_of_le_of_lt (sub_le_iff_le_add'.mp hb) (lt_sub_iff_add_lt.mp hi)
+
+variable {Λ B : Type*} [MeasurableSpace Λ] [TopologicalSpace B]
+  {ρ : Measure O} [IsFiniteMeasure ρ] {π : Measure Λ} [IsFiniteMeasure π]
+  {a : Λ → O} {b : Λ → B} {Bs : I → O → B}
+
+/-- Stable convergence of clopen tests against the whole fixed input. -/
+def Stable (ρ : Measure O) (π : Measure Λ) (Bs : I → O → B)
+    (a : Λ → O) (b : Λ → B) (L : Filter I) : Prop :=
+  ∀ A : Set O, MeasurableSet A → ∀ C : Set B, IsClopen C →
+    Tendsto (fun i => ρ.real {o | o ∈ A ∧ Bs i o ∈ C}) L
+      (𝓝 (π.real {z | a z ∈ A ∧ b z ∈ C}))
+
+/-- An independent random input may be appended before applying any fixed
+measurable function. In particular, this applies to an entire seed vector. -/
+theorem Stable.input (h : Stable ρ π Bs a b L) (ha : Measurable a)
+    (η : Measure T) [IsFiniteMeasure η] {Ω : Type*} [MeasurableSpace Ω]
+    {F : O × T → Ω} (hF : Measurable F)
+    {A : Set Ω} (hA : MeasurableSet A) {C : Set B} (hC : IsClopen C) :
+    Tendsto (fun i => (ρ.prod η).real {z | F z ∈ A ∧ Bs i z.1 ∈ C}) L
+      (𝓝 ((π.prod η).real {z | F (a z.1,z.2) ∈ A ∧ b z.1 ∈ C})) := by
+  let u : Λ × T → O × T := fun z => (a z.1,z.2)
+  have hu : Measurable u := (ha.comp measurable_fst).prodMk measurable_snd
+  let r (i : I) := (ρ.prod η).restrict {z | Bs i z.1 ∈ C}
+  let s := ((π.prod η).restrict {z | b z.1 ∈ C}).map u
+  have hr (i : I) {D : Set (O × T)} (hd : MeasurableSet D) :
+      (r i).real D = (ρ.prod η).real {z | z ∈ D ∧ Bs i z.1 ∈ C} :=
+    measureReal_restrict_apply hd
+  have hs {D : Set (O × T)} (hd : MeasurableSet D) :
+      s.real D = (π.prod η).real {z | (a z.1,z.2) ∈ D ∧ b z.1 ∈ C} := by
+    unfold s
+    rw [measureReal_def, Measure.map_apply hu hd]
+    exact measureReal_restrict_apply (hd.preimage hu)
+  have th (D : Set O) (hd : MeasurableSet D) (K : Set T) (hk : MeasurableSet K) :
+      Tendsto (fun i => (r i).real (D ×ˢ K)) L (𝓝 (s.real (D ×ˢ K))) := by
+    simp_rw [hr _ (hd.prod hk), hs (hd.prod hk)]
+    have t := (h D hd C hC).mul_const (η.real K)
+    simp_rw [← measureReal_prod_prod] at t
+    have h1 (i) : {z : O × T | z ∈ D ×ˢ K ∧ Bs i z.1 ∈ C} =
+        {o | o ∈ D ∧ Bs i o ∈ C} ×ˢ K := by ext; simp; tauto
+    have h2 : {z : Λ × T | (a z.1,z.2) ∈ D ×ˢ K ∧ b z.1 ∈ C} =
+        {z | a z ∈ D ∧ b z ∈ C} ×ˢ K := by ext; simp; tauto
+    simp_rw [h1,h2]
+    exact t
+  have bound (i : I) (D : Set (O × T)) (hd : MeasurableSet D) :
+      (r i).real D ≤ (ρ.prod η).real D := by
+    rw [hr _ hd]
+    exact measureReal_mono fun _ hx => hx.1
+  have t := rectangles bound th (hA.preimage hF)
+  simp_rw [hr _ (hA.preimage hF), hs (hA.preimage hF)] at t
+  exact t
+
+
+
+variable [MeasurableSpace B] [BorelSpace B] [MetrizableSpace B] [SecondCountableTopology B]
+  [TopologicalSpace O] [BorelSpace O] [MetrizableSpace O] [SecondCountableTopology O]
+
+omit [IsFiniteMeasure ρ] [IsFiniteMeasure π] in
+/-- The fixed first marginal upgrades joint weak convergence to stable
+convergence on every measurable set of the original input space. -/
+theorem of_weak [IsProbabilityMeasure ρ]
+    {μ : I → ProbabilityMeasure (O × B)} {ν : ProbabilityMeasure (O × B)}
+    (hμ : ∀ i, MeasurePreserving (fun o => (o,Bs i o)) ρ (μ i : Measure (O × B)))
+    (hν : MeasurePreserving (fun z => (a z,b z)) π (ν : Measure (O × B)))
+    (ht : Tendsto μ L (𝓝 ν)) : Stable ρ π Bs a b L := by
+  let ρ' : ProbabilityMeasure O := ⟨ρ,inferInstance⟩
+  have hp (i : I) :
+      MeasurePreserving Prod.fst (μ i : Measure (O × B)) (ρ' : Measure O) := by
+    refine ⟨measurable_fst,?_⟩
+    rw [← (hμ i).map_eq,Measure.map_map measurable_fst (hμ i).measurable]
+    exact Measure.map_id
+  intro A hA C hC
+  have tx := Test.marginal continuous_fst hp hA
+  have ty := Test.clopen μ (hC.preimage continuous_snd)
+  have t := (tx.inter ty).tendsto ht
+  have hd := (tx.inter ty).measurable
+  simp_rw [← (hμ _).measureReal_preimage hd.nullMeasurableSet,
+    ← hν.measureReal_preimage hd.nullMeasurableSet] at t
+  exact t
+
+end Szemeredi.Graph.Freeze
+end
+end
+
+/-! ## GraphClopens -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+/-! # Weak convergence of joint laws tested by clopen rectangles -/
+
+namespace Bits
+variable {X Y I J : Type} [TopologicalSpace X] [MeasurableSpace X]
+    [SecondCountableTopology X] [BorelSpace X] [MetrizableSpace X] [CompactSpace X]
+    [TotallyDisconnectedSpace X]
+    [TopologicalSpace Y] [MeasurableSpace Y]
+    [SecondCountableTopology Y] [BorelSpace Y] [MetrizableSpace Y] [CompactSpace Y]
+    [TotallyDisconnectedSpace Y]
+
+def windows (X : Type) [TopologicalSpace X] := {A : Set X | IsClopen A}
+
+theorem basis : Generator (windows X) := by
+  refine ⟨?_,fun _ ha _ hb _ => IsClopen.inter ha hb,isClopen_univ⟩
+  exact BorelSpace.measurable_eq.trans isTopologicalBasis_isClopen.borel_eq_generateFrom
+
+theorem rect : Generator (Set.image2 (· ×ˢ ·) (windows X) (windows Y)) := by
+  have h := basis (X := X)
+  have g := basis (X := Y)
+  refine ⟨?_,h.pi.prod g.pi,⟨univ,h.univ_mem,univ,g.univ_mem,by simp⟩⟩
+  exact (generateFrom_eq_prod h.generate.symm g.generate.symm
+    ⟨fun _ => univ,fun _ => h.univ_mem,by ext; simp⟩
+    ⟨fun _ => univ,fun _ => g.univ_mem,by ext; simp⟩).symm
+
+omit [SecondCountableTopology X] [TotallyDisconnectedSpace X] in
+theorem sufficient {C : Set (Set X)} (h : Generator C) (hc : ∀ A ∈ C, IsClopen A)
+    {q : Ultrafilter I} {μ : I → ProbabilityMeasure X} {ν : ProbabilityMeasure X}
+    (he : ∀ A ∈ C, Tendsto (fun s => (μ s : Measure X).real A) (q : Filter I)
+      (𝓝 ((ν : Measure X).real A))) : Tendsto μ (q : Filter I) (𝓝 ν) := by
+  have ht := limit_tendsto q μ
+  have hν : limit q μ = ν := by
+    apply ProbabilityMeasure.toMeasure_injective
+    refine ext_of_generate_finite C h.generate h.pi ?_ (by simp)
+    intro A ha
+    apply (ENNReal.toReal_eq_toReal_iff' (measure_ne_top _ _) (measure_ne_top _ _)).mp
+    exact tendsto_nhds_unique (clopen_tendsto ht (hc A ha)) (he A ha)
+  exact hν ▸ ht
+
+theorem pair {q : Ultrafilter I} {μ : I → ProbabilityMeasure (X × Y)}
+    {ν : ProbabilityMeasure (X × Y)}
+    (he : ∀ A : Set X, IsClopen A → ∀ B : Set Y, IsClopen B →
+      Tendsto (fun s => (μ s : Measure (X × Y)).real (A ×ˢ B)) (q : Filter I)
+        (𝓝 ((ν : Measure (X × Y)).real (A ×ˢ B)))) :
+    Tendsto μ (q : Filter I) (𝓝 ν) := by
+  refine sufficient rect ?_ ?_
+  · rintro _ ⟨A,ha,B,hb,rfl⟩
+    exact IsClopen.prod ha hb
+  · rintro _ ⟨A,ha,B,hb,rfl⟩
+    exact he A ha B hb
+
+theorem generate [Countable J] (j : J) (law : Bool → I → ProbabilityMeasure (Cell J X)) :
+    (inferInstance : MeasurableSpace X) = MeasurableSpace.generateFrom
+      (observed (fun z => z j) law) := by
+  refine le_antisymm (basis.generate.le.trans (MeasurableSpace.generateFrom_mono ?_))
+    (MeasurableSpace.generateFrom_le fun _ h => h.1)
+  intro D hd
+  exact ⟨basis.meas hd,fun _ => Test.clopen _ (IsClopen.preimage hd (continuous_apply j))⟩
+
+end Bits
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphSupply -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+/-! # Encoding a seed and reserving an independent uniform for corrections -/
+open MeasurableSpace ProbabilityTheory
+namespace Bits
+
+abbrev Code := ℕ → Bool
+abbrev unif := (volume : Measure unitInterval)
+variable {T X Ω : Type} [m : MeasurableSpace T] [MeasurableSpace X] [MeasurableSpace Ω]
+
+section Encoding
+variable [CountablyGenerated T]
+
+def encode (t : T) : Code := fun i =>
+  Diagram.paint (natGeneratingSequence T i) t
+
+theorem encode_meas : Measurable (encode (T := T)) :=
+  measurable_pi_iff.mpr fun i => Diagram.paint_meas (measurableSet_natGeneratingSequence i)
+
+theorem encode_field : (inferInstance : MeasurableSpace Code).comap (encode (T := T)) = m := by
+  classical
+  refine le_antisymm encode_meas.comap_le ?_
+  conv_lhs => rw [← generateFrom_natGeneratingSequence T]
+  refine generateFrom_le ?_
+  rintro _ ⟨i,rfl⟩
+  refine measurableSet_comap.mpr ⟨{x : Code | x i = true},
+    measurableSet_eq_fun (measurable_pi_apply i) measurable_const,?_⟩
+  ext t
+  change Diagram.paint (natGeneratingSequence T i) t = true ↔ t ∈ natGeneratingSequence T i
+  exact decide_eq_true_iff
+
+variable [StandardBorelSpace T] [Nonempty T]
+
+theorem decode_exists : ∃ f : Code → T, Measurable f ∧ ∀ t, f (encode t) = t := by
+  have h : Measurable[MeasurableSpace.comap encode (inferInstance : MeasurableSpace Code)]
+      (id : T → T) := Measurable.of_comap_le (by rw [encode_field,MeasurableSpace.comap_id])
+  obtain ⟨f,hf,he⟩ := h.exists_eq_measurable_comp
+  exact ⟨f,hf,fun t => (congrFun he t).symm⟩
+
+end Encoding
+
+structure Supply (τ : Measure T) where
+  split : unitInterval → (T × unitInterval) × unitInterval
+  mp : MeasurePreserving split unif ((τ.prod unif).prod unif)
+
+theorem supply_exists (τ : Measure T) [IsProbabilityMeasure τ] [StandardBorelSpace T] :
+    Nonempty (Supply τ) := by
+  have : Nonempty T := nonempty_of_isProbabilityMeasure τ
+  let π := (τ.prod unif).prod unif
+  obtain ⟨g,hg,h⟩ := Seeds.sample_kernel (Kernel.const Unit π)
+  exact ⟨⟨fun t => g ((),t),hg.comp measurable_prodMk_left,by simpa using h ()⟩⟩
+
+namespace Supply
+variable {τ : Measure T} [IsProbabilityMeasure τ] (K : Supply τ)
+    {μ : Measure Ω} [IsProbabilityMeasure μ]
+
+def use (u : unitInterval) := (K.split u).1
+def spare (u : unitInterval) := (K.split u).2
+
+omit [IsProbabilityMeasure τ] in
+theorem use_mp : MeasurePreserving K.use unif (τ.prod unif) :=
+  measurePreserving_fst.comp K.mp
+
+theorem split_mp : MeasurePreserving (fun z => ((z.1,K.use z.2),K.spare z.2))
+    (μ.prod unif) ((μ.prod (τ.prod unif)).prod unif) :=
+  (measurePreserving_prodAssoc _ _ _).symm.comp ((MeasurePreserving.id μ).prod K.mp)
+
+theorem spare_mp {f : Ω × (T × unitInterval) → X} (hf : Measurable f) :
+    MeasurePreserving (fun z => (f (z.1,K.use z.2),K.spare z.2))
+      (μ.prod unif) (((μ.prod (τ.prod unif)).map f).prod unif) :=
+  ((show MeasurePreserving f (μ.prod (τ.prod unif)) _ from ⟨hf,rfl⟩).prod
+    (MeasurePreserving.id unif)).comp K.split_mp
+
+end Supply
+end Bits
+end Szemeredi.Graph
+end
+end
+
+/-! ## MomentsVisible -/
+
+section
+noncomputable section
+open MeasureTheory Filter Set MeasurableSpace TopologicalSpace
+open scoped Topology Classical
+namespace Szemeredi.Moments.Listing
+open Szemeredi.Graph (Test Cell Face)
+
+
+/-! ## Clopen tests for a product of Borel codes -/
+
+variable {I Ω Y Z : Type} [MeasurableSpace Ω] [TopologicalSpace Ω] [BorelSpace Ω]
+  [TopologicalSpace Y] [TopologicalSpace Z]
+  {μ : I → ProbabilityMeasure Ω} {f : Ω → Y} {g : Ω → Z}
+
+def Visible (μ : I → ProbabilityMeasure Ω) (f : Ω → Y) : Prop :=
+  ∀ C : Set Y, IsClopen C → Szemeredi.Graph.Test μ (f ⁻¹' C)
+
+theorem visible_of_basis [CompactSpace Y] {T : Set (Set Y)}
+    (ht : IsTopologicalBasis T) (h : ∀ C ∈ T, Szemeredi.Graph.Test μ (f ⁻¹' C)) :
+    Visible μ f := by
+  intro C hc
+  have hp : ∀ y : C, ∃ U ∈ T, y.val ∈ U ∧ U ⊆ C :=
+    fun y => ht.exists_subset_of_mem_open y.prop hc.isOpen
+  choose U hu hv hw using hp
+  obtain ⟨F,hF⟩ := hc.isClosed.isCompact.elim_finite_subcover U (fun y => ht.isOpen (hu y))
+    (fun y hy => mem_iUnion.mpr ⟨⟨y,hy⟩,hv _⟩)
+  have he : C = ⋃ y ∈ F, U y := subset_antisymm hF (iUnion₂_subset fun y _ => hw y)
+  rw [he]
+  simp only [preimage_iUnion]
+  exact Test.biUnion F fun i _ => h _ (hu i)
+
+theorem Visible.prod [CompactSpace Y] [CompactSpace Z]
+    [ZeroDimensionalSpace Y] [ZeroDimensionalSpace Z]
+    (hf : Visible μ f) (hg : Visible μ g) : Visible μ (fun z => (f z,g z)) := by
+  apply visible_of_basis (isTopologicalBasis_isClopen.prod isTopologicalBasis_isClopen)
+  rintro _ ⟨A,ha,B,hb,rfl⟩
+  exact (hf _ ha).inter (hg _ hb)
+
+theorem Visible.pi {J : Type} [CompactSpace Y] [ZeroDimensionalSpace Y]
+    {p : Ω → J → Y} (hp : ∀ j, Visible μ (fun z => p z j)) : Visible μ p := by
+  apply visible_of_basis (isTopologicalBasis_pi fun _ => isTopologicalBasis_isClopen)
+  rintro _ ⟨D,F,hD,rfl⟩
+  have he : p ⁻¹' (F : Set J).pi D = ⋂ j ∈ F, (fun z => p z j) ⁻¹' D j := by
+    ext z
+    simp [Set.pi]
+  rw [he]
+  exact Test.biInter F (fun i hi => hp i (D i) (hD i hi))
+
+theorem visible_continuous (μ : I → ProbabilityMeasure Ω) (hf : Continuous f) :
+    Visible μ f := fun _ h => Test.clopen _ (h.preimage hf)
+
+variable [MeasurableSpace Y] [BorelSpace Y] [MetrizableSpace Y] [SecondCountableTopology Y]
+    [MeasurableSpace Z] [BorelSpace Z] {ρ : ProbabilityMeasure Y}
+
+theorem visible_marginal (hf : Continuous f)
+    (hp : ∀ s, MeasurePreserving f (μ s : Measure Ω) (ρ : Measure Y))
+    {k : Y → Z} (hk : Measurable k) : Visible μ (k ∘ f) :=
+  fun _ h => Test.marginal hf hp (hk h.isClosed.measurableSet)
+
+end Szemeredi.Moments.Listing
+end
+end
+
+/-! ## MomentsStableProjected -/
+
+section
+noncomputable section
+open MeasureTheory Filter Set MeasurableSpace TopologicalSpace
+open scoped Topology Classical
+namespace Szemeredi.Moments.Listing
+open Szemeredi.Graph (Test Cell Face)
+
+
+/-! ## Stable convergence with projected static observations -/
+
+variable {I O T U Λ B : Type*} [MeasurableSpace O] [MeasurableSpace T]
+  [MeasurableSpace U] [MeasurableSpace Λ] [TopologicalSpace B]
+  {L : Filter I} {ρ : Measure O} [IsFiniteMeasure ρ] {π : Measure Λ} [IsFiniteMeasure π]
+  {u : O → U} {a : Λ → U} {b : Λ → B} {Bs : I → O → B}
+
+def Stable (ρ : Measure O) (π : Measure Λ) (u : O → U) (Bs : I → O → B)
+    (a : Λ → U) (b : Λ → B) (L : Filter I) : Prop :=
+  ∀ A : Set U, MeasurableSet A → ∀ C : Set B, IsClopen C →
+    Tendsto (fun i => ρ.real {o | u o ∈ A ∧ Bs i o ∈ C}) L
+      (𝓝 (π.real {z | a z ∈ A ∧ b z ∈ C}))
+
+theorem Stable.input (h : Stable ρ π u Bs a b L) (hu : Measurable u) (ha : Measurable a)
+    (η : Measure T) [IsFiniteMeasure η] {Ω : Type*} [MeasurableSpace Ω]
+    {F : U × T → Ω} (hF : Measurable F)
+    {A : Set Ω} (hA : MeasurableSet A) {C : Set B} (hC : IsClopen C) :
+    Tendsto (fun i => (ρ.prod η).real {z | F (u z.1,z.2) ∈ A ∧ Bs i z.1 ∈ C}) L
+      (𝓝 ((π.prod η).real {z | F (a z.1,z.2) ∈ A ∧ b z.1 ∈ C})) := by
+  let v := Prod.map u (id : T → T)
+  let w := Prod.map a (id : T → T)
+  have hv := hu.prodMap (measurable_id (α := T))
+  have hw := ha.prodMap (measurable_id (α := T))
+  let r (i : I) := ((ρ.prod η).restrict {z | Bs i z.1 ∈ C}).map v
+  let s := ((π.prod η).restrict {z | b z.1 ∈ C}).map w
+  have hr (i : I) {D : Set (U × T)} (hd : MeasurableSet D) :
+      (r i).real D = (ρ.prod η).real {z | (u z.1,z.2) ∈ D ∧ Bs i z.1 ∈ C} := by
+    unfold r v
+    rw [measureReal_def,Measure.map_apply hv hd]
+    exact measureReal_restrict_apply (hd.preimage hv)
+  have hs {D : Set (U × T)} (hd : MeasurableSet D) :
+      s.real D = (π.prod η).real {z | (a z.1,z.2) ∈ D ∧ b z.1 ∈ C} := by
+    unfold s w
+    rw [measureReal_def,Measure.map_apply hw hd]
+    exact measureReal_restrict_apply (hd.preimage hw)
+  have th (D : Set U) (hd : MeasurableSet D) (K : Set T) (hk : MeasurableSet K) :
+      Tendsto (fun i => (r i).real (D ×ˢ K)) L (𝓝 (s.real (D ×ˢ K))) := by
+    simp_rw [hr _ (hd.prod hk), hs (hd.prod hk)]
+    have t := (h D hd C hC).mul_const (η.real K)
+    simp_rw [← measureReal_prod_prod] at t
+    have h1 (i) : {z : O × T | (u z.1,z.2) ∈ D ×ˢ K ∧ Bs i z.1 ∈ C} =
+        {o | u o ∈ D ∧ Bs i o ∈ C} ×ˢ K := by ext; simp; tauto
+    have h2 : {z : Λ × T | (a z.1,z.2) ∈ D ×ˢ K ∧ b z.1 ∈ C} =
+        {z | a z ∈ D ∧ b z ∈ C} ×ˢ K := by ext; simp; tauto
+    simp_rw [h1,h2]
+    exact t
+  have bound (i : I) (D : Set (U × T)) (hd : MeasurableSet D) :
+      (r i).real D ≤ ((ρ.prod η).map v).real D := by
+    rw [hr _ hd,measureReal_def,measureReal_def,Measure.map_apply hv hd]
+    exact ENNReal.toReal_mono (measure_ne_top _ _) (measure_mono fun _ hx => hx.1)
+  have t := Szemeredi.Graph.Freeze.rectangles bound th (hA.preimage hF)
+  simp_rw [hr _ (hA.preimage hF),hs (hA.preimage hF)] at t
+  exact t
+
+end Szemeredi.Moments.Listing
+end
+end
+
+/-! ## MomentsEncode -/
+
+section
+noncomputable section
+open MeasureTheory Filter Set MeasurableSpace TopologicalSpace
+open scoped Topology Classical
+namespace Szemeredi.Moments.Listing
+open Szemeredi.Graph (Test Cell Face)
+
+
+/-! ## A compact binary code with an explicit physical row -/
+
+open Szemeredi.Graph.Bits (Code)
+abbrev B (k : ℕ) := Code × Code × Code × ShiftSpace k
+
+variable {X : Type} {d k : ℕ} [MeasurableSpace X] [CountablyGenerated X]
+
+def encode (f : X → ShiftSpace k) (z : Record X) : B k :=
+  (Szemeredi.Graph.Bits.encode z.1, Szemeredi.Graph.Bits.encode z.2.1,z.2.2,f z.2.1)
+
+theorem encode_meas {f : X → ShiftSpace k} (hf : Measurable f) : Measurable (encode f) :=
+  (Szemeredi.Graph.Bits.encode_meas.comp measurable_fst).prodMk
+    ((Szemeredi.Graph.Bits.encode_meas.comp (measurable_fst.comp measurable_snd)).prodMk
+      ((measurable_snd.comp measurable_snd).prodMk (hf.comp (measurable_fst.comp measurable_snd))))
+
+def pack (f : Face d → X → ShiftSpace k) (z : Cell (Face d) (Record X)) (i : Face d) :=
+  encode (f i) (z i)
+
+theorem pack_meas {f : Face d → X → ShiftSpace k} (hf : ∀ i, Measurable (f i)) :
+    Measurable (pack f) :=
+  Measurable.of_eval fun i => (encode_meas (hf i)).comp (measurable_pi_apply i)
+
+variable [StandardBorelSpace X] [Nonempty X]
+
+def decode (z : B k) : Record X :=
+  ((Szemeredi.Graph.Bits.decode_exists (T := X)).choose z.1,
+    (Szemeredi.Graph.Bits.decode_exists (T := X)).choose z.2.1,z.2.2.1)
+
+theorem decode_meas : Measurable (decode (k := k) (X := X)) := by
+  have h := (Szemeredi.Graph.Bits.decode_exists (T := X)).choose_spec.1
+  exact (h.comp measurable_fst).prodMk
+    ((h.comp (measurable_fst.comp measurable_snd)).prodMk
+      (measurable_fst.comp (measurable_snd.comp measurable_snd)))
+
+theorem decode_encode (f : X → ShiftSpace k) (z : Record X) :
+    decode (encode f z) = z := by
+  have h := (Szemeredi.Graph.Bits.decode_exists (T := X)).choose_spec.2
+  exact Prod.ext (h _) (Prod.ext (h _) rfl)
+
+def unpackCodes (z : Cell (Face d) (B k)) (i : Face d) : Record X := decode (z i)
+
+theorem unpackCodes_meas : Measurable (unpackCodes (k := k) (X := X) (d := d)) :=
+  Measurable.of_eval fun i => decode_meas.comp (measurable_pi_apply i)
+
+theorem unpackCodes_pack (f : Face d → X → ShiftSpace k) (z : Cell (Face d) (Record X)) :
+    unpackCodes (pack f z) = z := funext fun i => decode_encode (f i) (z i)
+
+end Szemeredi.Moments.Listing
+end
+end
+
+/-! ## MomentsPacked -/
+
+section
+noncomputable section
+open MeasureTheory Filter Set MeasurableSpace TopologicalSpace
+open scoped Topology Classical
+namespace Szemeredi.Moments.Listing
+
+open Szemeredi.Graph (Cell Face FaceAction coordinate field Hierarchy Motion field_le)
+open Szemeredi.Seeds (RelativeTo localField le_localField observed observed_pi Obs readBit Lists)
+open Szemeredi.Seeds.Grid (Node support cell address origin support_cell cell_address cell_of_le
+  Noise noise Full roll gridRef rename rename_cell proper independent_fields)
+open Szemeredi.Graph.Hierarchy (Keys Aux)
+
+variable {d : ℕ} {S X : Type}
+
+open Szemeredi.Seeds.Table (event event_meas)
+open Szemeredi.Seeds.Grid (roll_local roll_meas roll_equivariant gridRef_mp)
+open Szemeredi.Graph (comap_field coord_le relative_map)
+
+variable [mx : MeasurableSpace X] [Semigroup S]
+  {ρ ν : ProbabilityMeasure (Cell (Face d) X)}
+  (K : Keys ρ) (D : FaceAction S (Face d) X)
+
+open Szemeredi.Graph (limit limit_fixed limit_map)
+open Szemeredi.Moments.Grid (Pair replicate measureGraph whole)
+
+variable (F : Family d S) (q : Ultrafilter S)
+
+
+open Szemeredi.Seeds.Grid (gridLaw gridWit gridWit_mp Base)
+open Szemeredi.Moments.Grid (view view_meas grownLabels marked_labels)
+attribute [local instance] Ultrafilter.mul
+
+open Szemeredi.Graph.Hierarchy (World uniform extended)
+open Szemeredi.Seeds.Grid (insertOrigin inputLaw insert_mp replaced_mp put_origin roll_cell)
+variable [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X]
+  [SecondCountableTopology X] [BorelSpace X]
+open Szemeredi.Graph (limit_tendsto)
+
+set_option synthInstance.maxSize 4096
+open Szemeredi.Graph.Bits (Code)
+open Szemeredi.Graph (Test)
+
+variable {k : ℕ} (f : Face d → X → ShiftSpace k)
+
+
+/-! ## Rectangular tests on the compact physical codes -/
+
+def actual (ν : ProbabilityMeasure (Cell (Face d) X)) (s : S) :=
+  (source ν).map (move K D F s)
+
+omit [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X] [SecondCountableTopology X]
+  [BorelSpace X] in
+theorem actual_mark (s : S) :
+    MeasurePreserving (move K D F s) (extended ν)
+      (actual K D F ν s : Measure (Cell (Face d) (Record X))) :=
+  ⟨move_meas K D F s,rfl⟩
+
+omit [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X] [SecondCountableTopology X]
+  [BorelSpace X] in
+theorem actual_old (s : S) :
+    MeasurePreserving (Prod.fst ∘ unpack)
+      (actual K D F ν s : Measure (Cell (Face d) (Record X))) (ν : Measure _) :=
+  pushed (move_meas K D F s) (measurable_fst.comp unpack_meas) measurePreserving_fst
+
+omit [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X] [SecondCountableTopology X]
+  [BorelSpace X] in
+theorem actual_coord (h : D.consistent ν) (i : Face d) (s : S) :
+    MeasurePreserving (fun z => (z i).1)
+      (actual K D F ν s : Measure (Cell (Face d) (Record X))) (D.marg i : Measure X) ∧
+    MeasurePreserving (fun z => (z i).2.1)
+      (actual K D F ν s : Measure (Cell (Face d) (Record X))) (D.marg i : Measure X) :=
+  ⟨(h i).comp (actual_old K D F s),
+    pushed (move_meas K D F s)
+      (measurable_fst.comp (measurable_snd.comp (measurable_pi_apply i)))
+      ((D.mp s i).comp ((h i).comp measurePreserving_fst))⟩
+
+omit mx [CompactSpace X] [MetrizableSpace X] [SecondCountableTopology X] [BorelSpace X] in
+theorem unpack_old_cont : Continuous (Prod.fst ∘ unpack (d := d) (X := X)) :=
+  continuous_pi fun i => continuous_fst.comp (continuous_apply i)
+
+variable [StandardBorelSpace X]
+
+omit [CompactSpace X] in
+theorem actual_visible (h : D.consistent ν) (hf : ∀ i, Measurable (f i)) :
+    Visible (actual K D F ν) (pack f) := by
+  apply Visible.pi
+  intro i
+  have ho : Continuous (fun z : Cell (Face d) (Record X) => (z i).1) :=
+    continuous_fst.comp (continuous_apply _)
+  have hv : Continuous (fun z : Cell (Face d) (Record X) => (z i).2.1) :=
+    continuous_fst.comp (continuous_snd.comp (continuous_apply _))
+  have hb : Continuous (fun z : Cell (Face d) (Record X) => (z i).2.2) :=
+    continuous_snd.comp (continuous_snd.comp (continuous_apply _))
+  have h₁ := visible_marginal ho (fun s => (actual_coord K D F h i s).1)
+    Szemeredi.Graph.Bits.encode_meas
+  have h₂ := visible_marginal hv (fun s => (actual_coord K D F h i s).2)
+    Szemeredi.Graph.Bits.encode_meas
+  have h₃ := visible_continuous (actual K D F ν) hb
+  have h₄ := visible_marginal hv (fun s => (actual_coord K D F h i s).2) (hf i)
+  exact h₁.prod (h₂.prod (h₃.prod h₄))
+
+omit [CompactSpace X] in
+theorem stable_of_limit {π : ProbabilityMeasure (Cell (Face d) (Record X))}
+    (ht : Tendsto (actual K D F ν) (q : Filter S) (𝓝 π))
+    (h : D.consistent ν) (hf : ∀ i, Measurable (f i)) :
+    Stable (extended ν) (π : Measure (Cell (Face d) (Record X))) Prod.fst
+      (fun s => pack f ∘ move K D F s) (Prod.fst ∘ unpack) (pack f) (q : Filter S) := by
+  intro A hA C hC
+  have hx := Szemeredi.Graph.Test.marginal unpack_old_cont
+    (ν := ν) (actual_old K D F) hA
+  have hy := actual_visible K D F f h hf C hC
+  have t := (hx.inter hy).tendsto ht
+  have hd := (hx.inter hy).measurable
+  simp_rw [← (actual_mark K D F _).measureReal_preimage hd.nullMeasurableSet] at t
+  exact t
+
+theorem reference_stable (h : Hierarchy ρ ν) (hr : D.consistent ρ)
+    (_hw : D.consistent ν) (f : Face d → X → ShiftSpace k) (hf : ∀ i, Measurable (f i)) :
+    Stable (extended ρ) (originLaw (reference K D F q) : Measure (Cell (Face d) (Record X)))
+      Prod.fst (fun s => pack f ∘ move K D F s) (Prod.fst ∘ unpack) (pack f) (q : Filter S) :=
+  stable_of_limit K D F q f (reference_limit K D F q h) hr hf
+
+theorem witness_stable (h : Hierarchy ρ ν) (_hr : D.consistent ρ)
+    (hw : D.consistent ν) (f : Face d → X → ShiftSpace k) (hf : ∀ i, Measurable (f i)) :
+    Stable (extended ν) (originLaw (witness K D F q ν) : Measure (Cell (Face d) (Record X)))
+      Prod.fst (fun s => pack f ∘ move K D F s) (Prod.fst ∘ unpack) (pack f) (q : Filter S) :=
+  stable_of_limit K D F q f (witness_limit K D F q h) hw hf
+
+end Szemeredi.Moments.Listing
+end
+end
+
+/-! ## GraphPanel -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+/-! # Adding an independent encoded mark to joint weak limits -/
+namespace Bits
+variable {X Y T I J : Type} [TopologicalSpace X] [MeasurableSpace X]
+    [SecondCountableTopology X] [BorelSpace X] [MetrizableSpace X] [CompactSpace X]
+    [TotallyDisconnectedSpace X] [TopologicalSpace Y] [MeasurableSpace Y]
+    [SecondCountableTopology Y] [BorelSpace Y] [MetrizableSpace Y] [CompactSpace Y]
+    [TotallyDisconnectedSpace Y]
+    [MeasurableSpace T] {τ : Measure T} [IsProbabilityMeasure τ]
+    {q : Ultrafilter I} {μ : I → ProbabilityMeasure X} {ν : ProbabilityMeasure X}
+
+def independent (τ : Measure T) [IsProbabilityMeasure τ] (ν : ProbabilityMeasure X) :
+    ProbabilityMeasure (X × T) := ⟨(ν : Measure X).prod τ,inferInstance⟩
+
+theorem pair_independent (π : Measure Y) [IsProbabilityMeasure π]
+    (h : Tendsto μ (q : Filter I) (𝓝 ν)) :
+    Tendsto (fun s => independent π (μ s)) (q : Filter I) (𝓝 (independent π ν)) := by
+  apply pair
+  intro A hA B _
+  have ht (v : ProbabilityMeasure X) :
+      (independent π v : Measure (X × Y)).real (A ×ˢ B) = (v : Measure X).real A * π.real B := by
+    simp [independent,Measure.real,Measure.prod_prod]
+  simp only [ht]
+  exact (clopen_tendsto h hA).mul_const _
+
+variable [Countable J]
+
+abbrev Panel (J X Y : Type) := Cell J X × Cell J Y
+abbrev Tile (X Y : Type) := (X × Y) × Code
+
+def pack (z : Panel J X Y × Code) : Cell J (Tile X Y) :=
+  fun i => ((z.1.1 i,z.1.2 i),z.2)
+
+omit [MeasurableSpace X] [MeasurableSpace Y] [SecondCountableTopology X]
+    [SecondCountableTopology Y] [BorelSpace X] [BorelSpace Y] [MetrizableSpace X] [MetrizableSpace Y]
+    [CompactSpace X] [CompactSpace Y] [TotallyDisconnectedSpace X] [TotallyDisconnectedSpace Y]
+    [Countable J] in
+theorem pack_cont : Continuous (pack (J := J) (X := X) (Y := Y)) := by unfold pack; fun_prop
+
+variable [MeasurableSpace.CountablyGenerated T]
+
+def random (τ : Measure T) [IsProbabilityMeasure τ] : ProbabilityMeasure Code :=
+  ⟨τ.map encode,(Measure.isProbabilityMeasure_map_iff encode_meas.aemeasurable).mpr inferInstance⟩
+
+def add (τ : Measure T) [IsProbabilityMeasure τ] (π : ProbabilityMeasure (Panel J X Y)) :
+    ProbabilityMeasure (Cell J (Tile X Y)) :=
+  (independent (random τ : Measure Code) π).map pack
+
+theorem add_tend (τ : Measure T) [IsProbabilityMeasure τ]
+    {π : I → ProbabilityMeasure (Panel J X Y)} {η : ProbabilityMeasure (Panel J X Y)}
+    (h : Tendsto π (q : Filter I) (𝓝 η)) :
+    Tendsto (fun i => add τ (π i)) (q : Filter I) (𝓝 (add τ η)) :=
+  (ProbabilityMeasure.continuous_map pack_cont).continuousAt.tendsto.comp
+    (pair_independent (random τ : Measure Code) h)
+
+variable {Ω : Type} [MeasurableSpace Ω] {σ : Measure Ω} [IsProbabilityMeasure σ]
+    {π : ProbabilityMeasure (Panel J X Y)} {a : Ω → Panel J X Y}
+
+def tile (a : Ω → Panel J X Y) (z : Ω × T) : Cell J (Tile X Y) :=
+  pack (a z.1,encode z.2)
+
+omit [MetrizableSpace X] [MetrizableSpace Y] [TotallyDisconnectedSpace X]
+    [TotallyDisconnectedSpace Y] [CompactSpace X] [CompactSpace Y] in
+theorem tile_mp (ha : MeasurePreserving a σ (π : Measure _)) :
+    MeasurePreserving (tile a) (σ.prod τ) (add τ π : Measure _) := by
+  have h := ha.prod (show MeasurePreserving encode τ (random τ : Measure Code)
+    from ⟨encode_meas,rfl⟩)
+  have he : MeasurePreserving (pack (J := J) (X := X) (Y := Y))
+      ((π : Measure (Panel J X Y)).prod (random τ : Measure Code))
+      (add τ π : Measure (Cell J (Tile X Y))) := ⟨pack_cont.measurable,rfl⟩
+  exact he.comp h
+
+end Bits
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphMerge -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+namespace Suffix
+open Bits
+
+variable {k d a : ℕ} {Ω B I T : Type}
+    [mo : MeasurableSpace Ω] [MeasurableSpace T]
+    [MeasurableSpace B] [TopologicalSpace B] [BorelSpace B] [SecondCountableTopology B]
+    [MetrizableSpace B] [CompactSpace B] [TotallyDisconnectedSpace B]
+    {μ : ProbabilityMeasure (ShiftSpace k)}
+    {P : Fields Ω μ d a} {τ : Measure T} [IsProbabilityMeasure τ]
+    {q : Ultrafilter I} {time : I → Gamma}
+
+/-! # Reading the static and randomized names at each face -/
+namespace Fields
+open MeasurableSpace
+
+variable (P) (j : Face d)
+
+theorem factor {X : Type} [MeasurableSpace X] [StandardBorelSpace X] [Nonempty X]
+    {f : Ω → X} (hf : Measurable[P.M j] f) :
+    ∃ g : FaceCode k → X, Measurable g ∧ ∀ x, g (P.name x j) = f x := by
+  rw [← P.name_field] at hf
+  obtain ⟨g,hg,he⟩ := hf.exists_eq_measurable_comp
+  exact ⟨g,hg,fun x => (congrFun he x).symm⟩
+
+abbrev enhanced := P.withSeeds unif
+
+theorem merge_exists :
+    ∃ f : FaceCode k × unitInterval → FaceCode k, Measurable f ∧
+      ∀ z u, f (P.name z j,u) = P.enhanced.name (z,u) j := by
+  have h : ((inferInstance : MeasurableSpace (FaceCode k × unitInterval)).comap
+      (fun z : Ω × unitInterval => (P.name z.1 j,z.2))) = P.enhanced.M j := by
+    change ((inferInstance : MeasurableSpace (FaceCode k)).prod inferInstance).comap _ =
+      (P.M j).prod inferInstance
+    rw [← P.name_field]
+    simp only [MeasurableSpace.prod,MeasurableSpace.comap_sup,MeasurableSpace.comap_comp]
+    rfl
+  have hm := P.enhanced.name_local j
+  rw [← h] at hm
+  obtain ⟨f,hf,he⟩ := hm.exists_eq_measurable_comp
+  exact ⟨f,hf,fun z u => (congrFun he (z,u)).symm⟩
+
+def merge := (P.merge_exists j).choose
+
+theorem merge_meas : Measurable (P.merge j) := (P.merge_exists j).choose_spec.1
+
+theorem merge_name (z : Ω) (u : unitInterval) :
+    P.merge j (P.name z j,u) = P.enhanced.name (z,u) j := (P.merge_exists j).choose_spec.2 z u
+
+abbrev side (b : Bool) := if b then P.ω else P.ρ
+
+theorem mp_side (l : Bool) : MeasurePreserving P.enhanced.name
+    ((P.side l : Measure Ω).prod unif)
+    (P.enhanced.diagram.input l : Measure (Cell (Face d) (FaceCode k))) := by
+  cases l
+  · exact P.enhanced.name_ref
+  · exact P.enhanced.name_wit
+
+abbrev codes (k d : ℕ) := Cell (Face d) (FaceCode k)
+
+def stack (z : codes k d × unitInterval) : codes k d := fun i => P.merge i (z.1 i,z.2)
+
+theorem stack_meas : Measurable P.stack := Measurable.of_eval fun i =>
+  (P.merge_meas i).comp (((measurable_pi_apply i).comp measurable_fst).prodMk measurable_snd)
+
+theorem stack_name (z : Ω × unitInterval) : P.stack (P.name z.1,z.2) = P.enhanced.name z :=
+  funext fun i => P.merge_name i _ _
+
+theorem stack_mp : MeasurePreserving P.stack ((P.diagram.ref : Measure (codes k d)).prod unif)
+    (P.enhanced.diagram.ref : Measure (codes k d)) := by
+  have h := P.name_ref.prod (MeasurePreserving.id unif)
+  refine ⟨P.stack_meas,?_⟩
+  rw [← h.map_eq,Measure.map_map P.stack_meas h.measurable,
+    show P.stack ∘ Prod.map P.name id = P.enhanced.name from funext P.stack_name]
+  exact P.enhanced.name_ref.map_eq
+
+theorem stack_read (i : Fin d) : ∀ᵐ z ∂((P.diagram.ref : Measure (codes k d)).prod unif),
+    P.enhanced.read i (P.stack z (opposite i)) = P.read i (z.1 (opposite i)) := by
+  have h := P.name_ref.prod (MeasurePreserving.id unif)
+  rw [← h.map_eq]
+  apply (ae_map_iff h.measurable.aemeasurable (measurableSet_eq_fun
+    ((P.enhanced.read_meas i).comp ((measurable_pi_apply (opposite i)).comp P.stack_meas))
+    ((P.read_meas i).comp ((measurable_pi_apply (opposite i)).comp measurable_fst)))).mpr
+  refine Eventually.of_forall fun z => ?_
+  change P.enhanced.read i (P.stack (P.name z.1,z.2) (opposite i)) = P.read i (P.name z.1 (opposite i))
+  rw [P.stack_name,P.enhanced.read_name,P.read_name]
+  rfl
+
+end Fields
+end Suffix
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphSource -/
+
+section
+noncomputable section
+open MeasureTheory Filter Set TopologicalSpace
+open scoped ENNReal Topology Classical
+
+namespace Szemeredi.Graph.Suffix.Entry
+
+open Szemeredi.Backward
+open Szemeredi.Graph.Replicas
+open Szemeredi.Seeds.Grid (gridRef gridWit Scene visibleLaw visibleLaw_prob Noise noise Node)
+open Szemeredi.Moments.Listing (Family Record originLaw move pack)
+
+set_option synthInstance.maxSize 4096
+set_option maxHeartbeats 1200000
+
+variable {k d a : ℕ} {Y : Type} [MeasurableSpace Y] [TopologicalSpace Y]
+    [BorelSpace Y] [MetrizableSpace Y] [SecondCountableTopology Y] [CompactSpace Y]
+    [StandardBorelSpace Y] [Nonempty Y]
+    {D : DiagramAt k d Y} {μ : ProbabilityMeasure (ShiftSpace k)}
+    {p : Ultrafilter Gamma} {L : Level D μ a} {S : Selected D a p}
+    (K : Hierarchy.Keys D.ref) (R : Entry L S (gridRef K) (gridWit K D.wit))
+    (F : Family d (D.Times Gamma))
+
+/-! # Physical rows on the visible old grid with all origin marks retained -/
+
+abbrev sourceFields (i₀ : Fin d) : Fields (film d k Y) μ (d+1) a :=
+  (R.adjoin i₀ allPos_inf (fun he => he rfl)
+    (split_full K L.hierarchy (S.measurable L))).fields
+
+abbrev marks (S : Selected D a p) (F : Family d (D.Times Gamma)) (l : Bool) :=
+  originLaw (if l then Moments.Listing.witness K (production D a).maps F S.q D.wit
+    else Moments.Listing.reference K (production D a).maps F S.q)
+
+variable {K}
+
+def feed (l : Bool) (z : space d Y × unitInterval) : film d k Y :=
+  (z.1, if l then L.diagonal.x (view 0 z.1) else R.sample.draw (originLabel L S z.1,z.2))
+
+def observe (l : Bool) (z : Scene d Y (Record Y) × unitInterval) :
+    film d k Y × Cell (Face d) (Record Y) := (feed R l (z.1.1,z.2),z.1.2)
+
+theorem feed_meas (l : Bool) : Measurable (feed R l) := by
+  cases l
+  · exact measurable_fst.prodMk (R.sample.hf.comp (measurable_origin.prodMap measurable_id))
+  · exact (stack_meas L).comp measurable_fst
+
+theorem observe_meas (l : Bool) : Measurable (observe R l) :=
+  ((feed_meas R l).comp ((measurable_fst.comp measurable_fst).prodMk measurable_snd)).prodMk
+    (measurable_snd.comp measurable_fst)
+
+variable (K)
+
+def sourceLaw (l : Bool) : ProbabilityMeasure (film d k Y × Cell (Face d) (Record Y)) :=
+  ⟨((visibleLaw K Prod.fst (marks K S F l)).prod Rejoin.V).map (observe R l), by
+    let _ := visibleLaw_prob K (marks K S F l) measurable_fst
+    exact (Measure.isProbabilityMeasure_map_iff (observe_meas R l).aemeasurable).mpr inferInstance⟩
+
+theorem observe_mp (l : Bool) :
+    MeasurePreserving (observe R l) ((visibleLaw K Prod.fst (marks K S F l)).prod Rejoin.V)
+      (sourceLaw K R F l : Measure (film d k Y × Cell (Face d) (Record Y))) :=
+  ⟨observe_meas R l,rfl⟩
+
+end Szemeredi.Graph.Suffix.Entry
+end
+end
+
+/-! ## ArraySuccess -/
+
+/-! # The visible rule preserves marks and recovers all off-origin labels -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace
+open scoped Classical
+
+namespace Szemeredi.Seeds.Grid
+
+open Graph (Face Cell Hierarchy coordinate field)
+open Graph.Hierarchy (Keys)
+open Graph.Lift
+
+variable {d : ℕ} {X M Z : Type} [MeasurableSpace X] [MeasurableSpace M] [MeasurableSpace Z]
+  {ρ ω : ProbabilityMeasure (Cell (Face d) X)} (K : Keys ρ)
+  {o v : M → X} {ℓ : Cell (Face d) X → Z}
+  {ξ : ProbabilityMeasure (Cell (Face d) M)} {W : Trial d M → Full d X}
+
+abbrev Sample (d : ℕ) (M : Type) := Pack d M × Extra d
+abbrev sampleLaw (ξ : ProbabilityMeasure (Cell (Face d) M)) :=
+  (dataLaw d (ξ : Measure (Cell (Face d) M))).prod (total d)
+
+theorem scene_extra (ξ : ProbabilityMeasure (Cell (Face d) M)) (ho : Measurable o) :
+    MeasurePreserving (Prod.map (scene K o) id) (sampleLaw ξ) (scenario K o ξ) :=
+  (scene_mp K ξ ho).prod (MeasurePreserving.id _)
+
+def hidden (o : M → X) (z : Sample d M) : Trial d M :=
+  (z.1.1,updated K (each o) (z.1,z.2.1),z.2.2)
+
+variable [StandardBorelSpace X] (h : Hierarchy ρ ω)
+    (ha : MeasurePreserving (each o) (ξ : Measure (Cell (Face d) M)) (ω : Measure (Cell (Face d) X)))
+include h ha
+
+theorem hidden_mp :
+    MeasurePreserving (hidden K o) (sampleLaw ξ) (trialLaw d (ξ : Measure _)) :=
+  (measurePreserving_prodAssoc _ _ _).comp (((refreshKeys_mp K h ha).prod
+    (MeasurePreserving.id (draws (Face d)))).comp (measurePreserving_prodAssoc _ _ _).symm)
+
+theorem hidden_recovery :
+    ∀ᵐ z ∂sampleLaw ξ, fresh K (each o) (onTrial (hidden K o z)) = (scene K o z.1).1 :=
+  repeat_mp.quasiMeasurePreserving.ae (recover_grid K h ha)
+
+variable (ho : Measurable o) (hv : Measurable v) (hu : uses W) (hs : Solution K ξ ℓ o v W)
+include ho hv hu hs
+
+omit [MeasurableSpace Z] in
+theorem visible_output :
+    MeasurePreserving (fun z => (visibleRule K W z,z.1.2)) (scenario K o ξ) (visibleLaw K v ξ) := by
+  apply push_mp (scene_extra K ξ ho) ((hu.visible_meas K).prodMk (measurable_snd.comp measurable_fst))
+  have hm : MeasurePreserving (fun t => (W t,t.1)) (trialLaw d (ξ : Measure _)) (visibleLaw K v ξ) := by
+    refine ⟨hu.grid.meas.prodMk measurable_fst,?_⟩
+    have ht := congrArg (fun ν => Measure.map Prod.swap ν) hs.fresh_law
+    unfold marked at ht
+    rw [Measure.map_map measurable_swap (measurable_fst.prodMk hu.grid.meas),Measure.map_map
+      measurable_swap (measurable_fst.prodMk (fresh_meas K (each_meas hv)))] at ht
+    exact ht
+  exact hm.comp (hidden_mp K h ha)
+
+omit [MeasurableSpace Z] in
+theorem visible_origin :
+    ∀ᵐ z ∂scenario K o ξ, visibleRule K W z ∘ cell 0 = each v z.1.2 := by
+  have ht := scene_extra K ξ ho
+  rw [← ht.map_eq]
+  apply (ae_map_iff ht.measurable.aemeasurable (measurableSet_eq_fun
+    (Measurable.of_eval fun _ => (measurable_pi_apply _).comp (hu.visible_meas K))
+    ((each_meas hv).comp (measurable_snd.comp measurable_fst)))).mpr
+  exact (hidden_mp K h ha).quasiMeasurePreserving.ae (hs.at_origin K hv hu)
+
+theorem Solution.success [MeasurableEq Z] (hℓ : Measurable ℓ) :
+    Success K ξ ℓ o v (visibleRule K W) := by
+  refine ⟨visible_output K h ha ho hv hu hs,visible_origin K h ha ho hv hu hs,?_⟩
+  intro s hne
+  have ht := scene_extra K ξ ho
+  rw [← ht.map_eq]
+  apply (ae_map_iff ht.measurable.aemeasurable (measurableSet_eq_fun
+    (hℓ.comp (Measurable.of_eval fun _ => (measurable_pi_apply _).comp (hu.visible_meas K)))
+    (hℓ.comp (Measurable.of_eval fun _ => (measurable_pi_apply _).comp
+      (measurable_fst.comp measurable_fst))))).mpr
+  filter_upwards [(hidden_mp K h ha).quasiMeasurePreserving.ae (hs.agreements s hne),
+    hidden_recovery K h ha] with z hz he
+  exact hz.trans (congrArg (fun y => ℓ (y ∘ cell s)) he)
+
+end Szemeredi.Seeds.Grid
+end
+end
+
+/-! ## ArrayListing -/
+
+/-! # Visible realization of a limiting motion on a replicated grid -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace TopologicalSpace
+open scoped Classical
+
+namespace Szemeredi.Moments.Listing
+
+open Szemeredi.Graph (Face Cell Hierarchy FaceAction limit_fixed)
+open Szemeredi.Graph.Hierarchy (Keys)
+open Seeds.Grid (Trial Full Node cell each uses visibleRule Success local_realization Solution)
+
+variable {d : ℕ} {X Z S : Type} [MeasurableSpace X] [MeasurableSpace Z] [Semigroup S]
+  {ρ ν : ProbabilityMeasure (Cell (Face d) X)} (K : Keys ρ) (D : FaceAction S (Face d) X)
+  (F : Family d S) (q : Ultrafilter S)
+
+attribute [local instance] Ultrafilter.mul
+
+abbrev before (x : Record X) := x.1
+abbrev after (x : Record X) := x.2.1
+
+theorem before_meas : Measurable (before (X := X)) := measurable_fst
+theorem after_meas : Measurable (after (X := X)) := measurable_fst.comp measurable_snd
+
+variable [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X]
+  [SecondCountableTopology X] [BorelSpace X] [StandardBorelSpace X]
+
+theorem center_inputs (h : Hierarchy ρ ν) :
+    MeasurePreserving (each before)
+      (originLaw (reference K D F q) : Measure (Cell (Face d) (Record X)))
+      (ρ : Measure (Cell (Face d) X)) ∧
+    MeasurePreserving (each before)
+      (originLaw (witness K D F q ν) : Measure (Cell (Face d) (Record X)))
+      (ν : Measure (Cell (Face d) X)) := by
+  obtain ⟨hr,hw⟩ := center_graphs K D F q h
+  exact ⟨(limit_fixed q continuous_fst (D.motion.input ρ)).comp hr,
+    (limit_fixed q continuous_fst (D.motion.input ν)).comp hw⟩
+
+variable [Nonempty X] [StandardBorelSpace Z] {L : Cell (Face d) X → Z}
+
+set_option maxHeartbeats 900000 in
+theorem realize (hc : Captures K D F) (h : Hierarchy ρ ν)
+    (hr : D.consistent ρ) (hw : D.consistent ν) (ht : D.motion.Sends ρ ρ q)
+    (hi : q * q = q) (hl : Measurable[((D.proper hr).join ht).factor] L) :
+    ∃ W : Trial d (Record X) → Full d X, uses W ∧
+      Success K (originLaw (reference K D F q)) L before after (visibleRule K W) ∧
+      Success K (originLaw (witness K D F q ν)) L before after (visibleRule K W) := by
+  have hL : Measurable L := hl.mono ((D.proper hr).join ht).factor_le le_rfl
+  have hh : Hierarchy ρ ρ := by
+    refine ⟨h.relative,?_,fun _ => rfl⟩
+    intro i j hj
+    obtain ⟨f,hf,he,_⟩ := h.restrict i j hj
+    exact ⟨f,hf,he,he⟩
+  have hs : Seeds.Grid.Symmetric (reference K D F q : Measure (Full d (Record X))) :=
+    fun σ _ => exchange K D F q σ
+  obtain ⟨W,hu,h₁,h₂,_⟩ := local_realization K before_meas after_meas hL
+    (originLaw_mp (reference K D F q)) (center_hierarchy K D F q hc h hr hw)
+    (base K D F q hc h hr hw) hs (labels_eq K D F q h hr ht hi hl)
+  obtain ⟨hr',hw'⟩ := center_inputs K D F q h
+  exact ⟨W,hu,Solution.success K hh hr' before_meas after_meas hu h₁ hL,
+    Solution.success K h hw' before_meas after_meas hu h₂ hL⟩
+
+end Szemeredi.Moments.Listing
+end
+end
+
+/-! ## ArrayScene -/
+
+/-! # Marginals of the input and output experiments -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace TopologicalSpace
+open scoped Classical
+
+namespace Szemeredi.Seeds.Grid
+
+open Graph (Face Cell Hierarchy)
+open Graph.Hierarchy (Keys)
+
+variable {d : ℕ} {X M : Type} [MeasurableSpace X] [MeasurableSpace M]
+  {ρ ω : ProbabilityMeasure (Cell (Face d) X)} (K : Keys ρ)
+  {o : M → X} {ξ : ProbabilityMeasure (Cell (Face d) M)}
+
+theorem visibleLaw_origin [StandardBorelSpace X] (ξ : ProbabilityMeasure (Cell (Face d) M))
+    (ho : Measurable o) : ∀ᵐ z ∂visibleLaw K o ξ, z.1 ∘ cell 0 = each o z.2 := by
+  have hp := scene_mp K ξ ho
+  rw [← hp.map_eq]
+  apply (ae_map_iff hp.measurable.aemeasurable (measurableSet_eq_fun
+    (Measurable.of_eval fun _ => (measurable_pi_apply _).comp measurable_fst)
+    ((each_meas ho).comp measurable_snd))).mpr
+  exact Eventually.of_forall fun z => refresh_origin K (each o z.1,z.2)
+
+theorem visibleLaw_reference [MeasurableEq X] (h : Hierarchy ρ ω)
+    (ha : MeasurePreserving (each o) (ξ : Measure (Cell (Face d) M))
+      (ρ : Measure (Cell (Face d) X))) (ho : Measurable o) :
+    MeasurePreserving Prod.fst (visibleLaw K o ξ) (gridRef K : Measure (Full d X)) := by
+  have hh : Hierarchy ρ ρ := by
+    refine ⟨h.relative,?_,fun _ => rfl⟩
+    intro i j hj
+    obtain ⟨f,hf,he,_⟩ := h.restrict i j hj
+    exact ⟨f,hf,he,he⟩
+  rw [← gridRef_eq K h]
+  exact visibleLaw_grid K hh ha ho
+
+end Szemeredi.Seeds.Grid
+
+namespace Szemeredi.Moments.Listing
+
+open Szemeredi.Graph (Face Cell Hierarchy FaceAction)
+open Szemeredi.Graph.Hierarchy (Keys)
+open Szemeredi.Seeds.Grid (each Full gridRef gridWit visibleLaw visibleLaw_grid visibleLaw_reference)
+
+variable {d : ℕ} {X S : Type} [MeasurableSpace X] [Semigroup S]
+  {ρ ν : ProbabilityMeasure (Cell (Face d) X)} (K : Keys ρ) (D : FaceAction S (Face d) X)
+  (F : Family d S) (q : Ultrafilter S)
+  [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X]
+  [SecondCountableTopology X] [BorelSpace X] [StandardBorelSpace X]
+
+theorem center_outputs (h : Hierarchy ρ ν) (hr : D.consistent ρ) (hw : D.consistent ν)
+    (ht : D.motion.Sends ρ ρ q) (ht' : D.motion.Sends ν ρ q) :
+    MeasurePreserving (each after)
+      (originLaw (reference K D F q) : Measure (Cell (Face d) (Record X)))
+      (ρ : Measure (Cell (Face d) X)) ∧
+    MeasurePreserving (each after)
+      (originLaw (witness K D F q ν) : Measure (Cell (Face d) (Record X)))
+      (ρ : Measure (Cell (Face d) X)) := by
+  obtain ⟨hr',hw'⟩ := center_graphs K D F q h
+  exact ⟨((D.proper hr).output ht).comp hr',((D.proper hw).output ht').comp hw'⟩
+
+theorem input_grids (h : Hierarchy ρ ν) :
+    MeasurePreserving Prod.fst (visibleLaw K before (originLaw (reference K D F q)))
+      (gridRef K : Measure (Full d X)) ∧
+    MeasurePreserving Prod.fst (visibleLaw K before (originLaw (witness K D F q ν)))
+      (gridWit K ν : Measure (Full d X)) := by
+  obtain ⟨hr,hw⟩ := center_inputs K D F q h
+  exact ⟨visibleLaw_reference K h hr before_meas,visibleLaw_grid K h hw before_meas⟩
+
+theorem output_grids (h : Hierarchy ρ ν) (hr : D.consistent ρ) (hw : D.consistent ν)
+    (ht : D.motion.Sends ρ ρ q) (ht' : D.motion.Sends ν ρ q) :
+    MeasurePreserving Prod.fst (visibleLaw K after (originLaw (reference K D F q)))
+      (gridRef K : Measure (Full d X)) ∧
+    MeasurePreserving Prod.fst (visibleLaw K after (originLaw (witness K D F q ν)))
+      (gridRef K : Measure (Full d X)) := by
+  obtain ⟨hr',hw'⟩ := center_outputs K D F q h hr hw ht ht'
+  exact ⟨visibleLaw_reference K h hr' after_meas,visibleLaw_reference K h hw' after_meas⟩
+
+end Szemeredi.Moments.Listing
+end
+end
+
+/-! ## ArraySceneLift -/
+
+/-! # Retaining an extra mark drawn at the distinguished cell -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter MeasurableSpace
+open scoped Classical
+
+namespace Szemeredi.Seeds.Grid
+
+open Graph (Face Cell Hierarchy)
+open Graph.Hierarchy (Keys)
+
+abbrev V := (volume : Measure unitInterval)
+
+variable {d : ℕ} {X M Z : Type} [MeasurableSpace X] [MeasurableSpace M] [MeasurableSpace Z]
+  {ρ ω : ProbabilityMeasure (Cell (Face d) X)} (K : Keys ρ)
+  {v : M → X} {ξ : ProbabilityMeasure (Cell (Face d) M)}
+
+theorem switch_mp {L U T : Type} [MeasurableSpace L] [MeasurableSpace U] [MeasurableSpace T]
+    {μ : Measure L} {η : Measure U} {τ : Measure T}
+    [IsProbabilityMeasure μ] [IsProbabilityMeasure η] [IsProbabilityMeasure τ] :
+    MeasurePreserving (fun z => ((z.1.1,z.2),z.1.2)) ((μ.prod η).prod τ) ((μ.prod τ).prod η) :=
+  (measurePreserving_prodAssoc μ τ η).symm.comp
+    (((MeasurePreserving.id μ).prod Measure.measurePreserving_swap).comp
+      (measurePreserving_prodAssoc μ η τ))
+
+theorem mark_scene {A : Cell (Face d) M × unitInterval → Z} (hv : Measurable v)
+    (hA : Measurable A) {τ : Measure (Cell (Face d) X × Z)} [IsProbabilityMeasure τ]
+    (h : MeasurePreserving (fun z => (each v z.1,A z)) ((ξ : Measure (Cell (Face d) M)).prod V) τ) :
+    MeasurePreserving (fun z => (z.1.1,A (z.1.2,z.2))) ((visibleLaw K v ξ).prod V)
+      ((τ.prod (noise _)).map (fun t => (refresh K (t.1.1,t.2),t.1.2))) := by
+  have h₁ := (scene_mp K ξ hv).prod (MeasurePreserving.id V)
+  have h₂ := (h.prod (MeasurePreserving.id (noise (Node d)))).comp switch_mp
+  have hm : Measurable (fun t : (Cell (Face d) X × Z) × Noise d =>
+      (refresh K (t.1.1,t.2),t.1.2)) :=
+    ((refresh_local K).meas.comp ((measurable_fst.comp measurable_fst).prodMk measurable_snd)).prodMk
+      (measurable_snd.comp measurable_fst)
+  apply push_mp h₁ ((measurable_fst.comp measurable_fst).prodMk (hA.comp
+    ((measurable_snd.comp measurable_fst).prodMk measurable_snd)))
+  exact (show MeasurePreserving _ _ _ from ⟨hm,rfl⟩).comp h₂
+
+theorem scene_lift [MeasurableEq X] (h : Hierarchy ρ ω)
+    {A : Cell (Face d) M × unitInterval → Z} {B : Cell (Face d) X × unitInterval → Z}
+    (hv : Measurable v) (hA : Measurable A) (hB : Measurable B)
+    (ha : MeasurePreserving (fun z => (each v z.1,A z)) ((ξ : Measure (Cell (Face d) M)).prod V)
+      (((ρ : Measure (Cell (Face d) X)).prod V).map (fun z => (z.1,B z)))) :
+    MeasurePreserving (fun z => (z.1.1,A (z.1.2,z.2))) ((visibleLaw K v ξ).prod V)
+      (((gridRef K : Measure (Full d X)).prod V).map (fun z => (z.1,B (z.1 ∘ cell 0,z.2)))) := by
+  have hh : Hierarchy ρ ρ := by
+    refine ⟨h.relative,?_,fun _ => rfl⟩
+    intro i j hj
+    obtain ⟨f,hf,he,_⟩ := h.restrict i j hj
+    exact ⟨f,hf,he,he⟩
+  have hr := refresh_mp K hh
+  rw [gridRef_eq K h] at hr
+  let τ := ((ρ : Measure (Cell (Face d) X)).prod V).map (fun z => (z.1,B z))
+  have hp : IsProbabilityMeasure τ :=
+    (Measure.isProbabilityMeasure_map_iff (measurable_fst.prodMk hB).aemeasurable).mpr inferInstance
+  have hb : MeasurePreserving (fun z => (z.1,B z)) ((ρ : Measure (Cell (Face d) X)).prod V) τ :=
+    ⟨measurable_fst.prodMk hB,rfl⟩
+  have hs := hb.prod (MeasurePreserving.id (noise (Node d)))
+  have ht := (hr.prod (MeasurePreserving.id V)).comp switch_mp
+  let f := fun t : (Cell (Face d) X × Z) × Noise d => (refresh K (t.1.1,t.2),t.1.2)
+  let g := fun t : Full d X × unitInterval => (t.1,B (t.1 ∘ cell 0,t.2))
+  have hf : Measurable f :=
+    ((refresh_local K).meas.comp ((measurable_fst.comp measurable_fst).prodMk measurable_snd)).prodMk
+      (measurable_snd.comp measurable_fst)
+  have hg : Measurable g := measurable_fst.prodMk
+    (hB.comp ((Measurable.of_eval fun _ => (measurable_pi_apply _).comp measurable_fst).prodMk
+      measurable_snd))
+  have ha' := mark_scene K hv hA (τ := τ) ha
+  refine ⟨ha'.measurable,ha'.map_eq.trans ?_⟩
+  change ((τ.prod (noise (Node d))).map f) = (((gridRef K : Measure (Full d X)).prod V).map g)
+  rw [← hs.map_eq,← ht.map_eq,Measure.map_map hf hs.measurable,Measure.map_map hg ht.measurable]
+  exact congrArg (Measure.map · _) (funext fun z => by
+    simp only [f,g,Prod.map,Function.comp_apply,refresh_origin,id_eq])
+
+end Szemeredi.Seeds.Grid
+end
+end
+
+/-! ## GraphMarkOrigin -/
+
+/-! # Coupling the distinguished label to the incoming mark -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter TopologicalSpace MeasurableSpace
+open scoped Classical
+
+namespace Szemeredi.Graph.Suffix.Entry
+
+open Szemeredi.Backward
+open Szemeredi.Seeds.Grid (gridRef gridWit each each_meas visibleLaw scenario)
+open Szemeredi.Moments.Listing (Family Record originLaw before after before_meas after_meas
+  center_graphs center_outputs center_inputs)
+
+set_option synthInstance.maxSize 4096
+set_option maxHeartbeats 1200000
+
+variable {k d a : ℕ} {Y : Type} [MeasurableSpace Y] [TopologicalSpace Y]
+    [BorelSpace Y] [MetrizableSpace Y] [SecondCountableTopology Y] [CompactSpace Y]
+    [StandardBorelSpace Y] [Nonempty Y]
+    {D : DiagramAt k d Y} {μ : ProbabilityMeasure (ShiftSpace k)}
+    {p : Ultrafilter Gamma} {L : Level D μ a} {S : Selected D a p}
+    (K : Hierarchy.Keys D.ref) (R : Entry L S (gridRef K) (gridWit K D.wit))
+    (F : Family d (D.Times Gamma))
+
+include L in
+omit [Nonempty Y] in
+theorem mark_outputs (l : Bool) :
+    MeasurePreserving (each after)
+      (marks K S F l : Measure (Cell (Face d) (Record Y)))
+      (D.ref : Measure (Cell (Face d) Y)) := by
+  have ht := (Presentation.admissible_iff.mp S.ok).2.2
+  have he := center_outputs K (production D a).maps F S.q L.hierarchy D.href D.hwit ht.1 ht.2
+  cases l
+  · exact he.1
+  · exact he.2
+
+attribute [local instance] Seeds.Grid.countable_grid
+
+omit [StandardBorelSpace Y] [Nonempty Y] in
+theorem label_stationary :
+    ∀ᵐ z ∂(S.ref.law : Measure (Cell (Face d) Y × Cell (Face d) Y)), S.label L z.1 = S.label L z.2 := by
+  have hn : ∀ n : ℕ, ∀ᵐ z ∂(S.ref.law : Measure (Cell (Face d) Y × Cell (Face d) Y)),
+      S.label L z.1 ∈ natGeneratingSequence (Alphabet k) n ↔
+      S.label L z.2 ∈ natGeneratingSequence (Alphabet k) n := fun n =>
+    (show S.ref.agreed ((S.label L) ⁻¹' natGeneratingSequence _ n) from
+      S.stationary L (measurableSet_natGeneratingSequence n)).2
+  filter_upwards [ae_all_iff.mpr hn] with z hz
+  apply injective_mapNatBool
+  funext n
+  exact decide_eq_decide.mpr (hz n)
+
+omit [Nonempty Y] in
+theorem mark_label :
+    ∀ᵐ z ∂(marks K S F false : Measure (Cell (Face d) (Record Y))),
+      S.label L (each before z) = S.label L (each after z) := by
+  have he := (center_graphs K (production D a).maps F S.q L.hierarchy).1
+  exact he.quasiMeasurePreserving.ae (label_stationary (S := S) (L := L))
+
+theorem mark_trace :
+    ∀ᵐ z ∂(marks K S F true : Measure (Cell (Face d) (Record Y))),
+      S.label L (each after z) = R.trace (each before z) := by
+  have he := (center_graphs K (production D a).maps F S.q L.hierarchy).2
+  exact he.quasiMeasurePreserving.ae R.conclusion.value
+
+variable {K}
+
+def physical (l : Bool) (z : Cell (Face d) (Record Y) × unitInterval) : ShiftSpace k :=
+  if l then L.diagonal.x (each before z.1)
+  else R.sample.draw (S.label L (each before z.1),z.2)
+
+def at_cell (z : Cell (Face d) Y × unitInterval) : ShiftSpace k :=
+  R.sample.draw (S.label L z.1,z.2)
+
+theorem physical_meas (l : Bool) : Measurable (physical R l) := by
+  cases l
+  · exact R.sample.hf.comp (((S.measurable L).comp (each_meas before_meas)).prodMap measurable_id)
+  · exact L.diagonal.mp.measurable.comp ((each_meas before_meas).comp measurable_fst)
+
+theorem at_cell_meas : Measurable (at_cell R) :=
+  R.sample.hf.comp ((S.measurable L).prodMap measurable_id)
+
+end Szemeredi.Graph.Suffix.Entry
+end
+end
+
+/-! ## GraphMarkPhysical -/
+
+/-! # The physical row at the distinguished cell on both inputs -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter TopologicalSpace MeasurableSpace
+open scoped Classical
+
+namespace Szemeredi.Graph.Suffix.Entry
+
+open Szemeredi.Backward
+open Szemeredi.Seeds.Grid (gridRef gridWit each each_meas visibleLaw scenario)
+open Szemeredi.Moments.Listing (Family Record originLaw before after before_meas after_meas
+  center_graphs center_outputs center_inputs)
+
+set_option synthInstance.maxSize 4096
+set_option maxHeartbeats 1200000
+
+variable {k d a : ℕ} {Y : Type} [MeasurableSpace Y] [TopologicalSpace Y]
+    [BorelSpace Y] [MetrizableSpace Y] [SecondCountableTopology Y] [CompactSpace Y]
+    [StandardBorelSpace Y] [Nonempty Y]
+    {D : DiagramAt k d Y} {μ : ProbabilityMeasure (ShiftSpace k)}
+    {p : Ultrafilter Gamma} {L : Level D μ a} {S : Selected D a p}
+    (K : Hierarchy.Keys D.ref) (R : Entry L S (gridRef K) (gridWit K D.wit))
+    (F : Family d (D.Times Gamma))
+
+theorem physical_ref : MeasurePreserving
+    (fun z => (each after z.1,physical R false z))
+    ((marks K S F false : Measure (Cell (Face d) (Record Y))).prod Rejoin.V)
+    (((D.ref : Measure (Cell (Face d) Y)).prod Rejoin.V).map (fun z => (z.1,at_cell R z))) := by
+  have hp := (mark_outputs (S := S) (L := L) K F false).prod (MeasurePreserving.id Rejoin.V)
+  have hm : Measurable (fun z => (z.1,at_cell R z)) :=
+    measurable_fst.prodMk (at_cell_meas R)
+  refine ⟨((each_meas after_meas).comp measurable_fst).prodMk (physical_meas R false),?_⟩
+  rw [← hp.map_eq,Measure.map_map hm hp.measurable]
+  apply Measure.map_congr
+  filter_upwards [measurePreserving_fst.quasiMeasurePreserving.ae
+    (mark_label (S := S) (L := L) K F)] with z hz
+  exact Prod.ext rfl (congrArg (fun c => R.sample.draw (c,z.2)) hz)
+
+theorem physical_wit : MeasurePreserving
+    (fun z => (each after z.1,physical R true z))
+    ((marks K S F true : Measure (Cell (Face d) (Record Y))).prod Rejoin.V)
+    (((D.ref : Measure (Cell (Face d) Y)).prod Rejoin.V).map (fun z => (z.1,at_cell R z))) := by
+  let J := limit S.q ((production D a).maps.motion.graph D.wit)
+  have hw : MeasurePreserving Prod.fst (J : Measure (Cell (Face d) Y × Cell (Face d) Y))
+      (D.wit : Measure (Cell (Face d) Y)) :=
+    limit_fixed S.q continuous_fst ((production D a).maps.motion.input D.wit)
+  have he := R.sample.entrance hw measurable_snd (S.measurable L) measurable_id
+    R.conclusion.law R.conclusion.origin
+  rw [show Prod.map (id : Cell (Face d) Y → _) (id : ShiftSpace k → _) = id from rfl,
+    Measure.map_id] at he
+  have hp : MeasurePreserving (fun z => (z.2,L.diagonal.x z.1))
+      (J : Measure (Cell (Face d) Y × Cell (Face d) Y))
+      (((D.ref : Measure (Cell (Face d) Y)).prod Rejoin.V).map (fun z => (z.1,at_cell R z))) :=
+    ⟨measurable_snd.prodMk (L.diagonal.mp.measurable.comp measurable_fst),he⟩
+  have hu := (center_graphs K (production D a).maps F S.q L.hierarchy).2
+  exact hp.comp (hu.comp measurePreserving_fst)
+
+theorem mark_physical (l : Bool) : MeasurePreserving
+    (fun z => (each after z.1,physical R l z))
+    ((marks K S F l : Measure (Cell (Face d) (Record Y))).prod Rejoin.V)
+    (((D.ref : Measure (Cell (Face d) Y)).prod Rejoin.V).map (fun z => (z.1,at_cell R z))) := by
+  cases l
+  · exact physical_ref K R F
+  · exact physical_wit K R F
+
+theorem film_physical (l : Bool) : MeasurePreserving
+    (fun z => (z.1.1,physical R l (z.1.2,z.2)))
+    ((visibleLaw K after (marks K S F l)).prod Rejoin.V)
+    (R.sample.joint (gridRef K : Measure (Replicas.space d Y)) (originLabel L S)) :=
+  Seeds.Grid.scene_lift K L.hierarchy after_meas (physical_meas R l)
+    (at_cell_meas R) (mark_physical K R F l)
+
+end Szemeredi.Graph.Suffix.Entry
+end
+end
+
+/-! ## GraphMarkLabel -/
+
+/-! # Recovery of the origin on each of the two coupled inputs -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter TopologicalSpace MeasurableSpace
+open scoped Classical
+
+namespace Szemeredi.Graph.Suffix.Entry
+
+open Szemeredi.Backward
+open Szemeredi.Seeds.Grid (gridRef gridWit each each_meas visibleLaw scenario)
+open Szemeredi.Moments.Listing (Family Record originLaw before after before_meas after_meas
+  center_graphs center_outputs center_inputs)
+
+set_option synthInstance.maxSize 4096
+set_option maxHeartbeats 1200000
+
+variable {k d a : ℕ} {Y : Type} [MeasurableSpace Y] [TopologicalSpace Y]
+    [BorelSpace Y] [MetrizableSpace Y] [SecondCountableTopology Y] [CompactSpace Y]
+    [StandardBorelSpace Y] [Nonempty Y]
+    {D : DiagramAt k d Y} {μ : ProbabilityMeasure (ShiftSpace k)}
+    {p : Ultrafilter Gamma} {L : Level D μ a} {S : Selected D a p}
+    (K : Hierarchy.Keys D.ref) (R : Entry L S (gridRef K) (gridWit K D.wit))
+    (F : Family d (D.Times Gamma))
+
+open Seeds.Grid (visibleLaw_marks visibleLaw_prob visibleLaw_origin
+  cell total Scene Extra Full Success)
+
+def labelAt (l : Bool) (x : Cell (Face d) Y) : Alphabet k :=
+  if l then R.trace x else S.label L x
+
+theorem mark_origin (l : Bool) :
+    ∀ᵐ z ∂(marks K S F l : Measure (Cell (Face d) (Record Y))),
+      S.label L (each after z) = labelAt K R l (each before z) := by
+  cases l
+  · exact (mark_label (S := S) (L := L) K F).mono fun _ h => h.symm
+  · exact mark_trace K R F
+
+theorem origin_agreement (l : Bool)
+    {U : Scene d Y (Record Y) × Extra d → Full d Y}
+    (h : Success K (marks K S F l) (S.label L) before after U) :
+    ∀ᵐ z ∂scenario K before (marks K S F l),
+      S.label L (U z ∘ cell 0) = labelAt K R l (z.1.1 ∘ cell 0) := by
+  let ξ := marks K S F l
+  have hξ := visibleLaw_prob K ξ before_meas
+  have hp : MeasurePreserving Prod.fst (scenario K before ξ) (visibleLaw K before ξ) :=
+    measurePreserving_fst
+  have hm := (visibleLaw_marks K ξ before_meas).comp hp
+  filter_upwards [hp.quasiMeasurePreserving.ae (visibleLaw_origin K ξ before_meas),
+    hm.quasiMeasurePreserving.ae (mark_origin K R F l),h.center] with z ho he hu
+  change z.1.1 ∘ cell 0 = each before z.1.2 at ho
+  rw [hu,ho]
+  exact he
+
+theorem cell_labels (l : Bool)
+    {U : Scene d Y (Record Y) × Extra d → Full d Y}
+    (h : Success K (marks K S F l) (S.label L) before after U) :
+    ∀ᵐ z ∂scenario K before (marks K S F l), ∀ s : Fin d → ℕ,
+      S.label L (U z ∘ cell s) =
+        if s = 0 then labelAt K R l (z.1.1 ∘ cell 0)
+        else S.label L (z.1.1 ∘ cell s) := by
+  refine ae_all_iff.mpr fun s => ?_
+  by_cases hs : s = 0
+  · subst s
+    simp only [ite_true]
+    exact origin_agreement K R F l h
+  simp only [ite_eq_right hs]
+  exact h.labels s hs
+
+theorem physical_agrees (l : Bool) :
+    ∀ᵐ z ∂(visibleLaw K before (marks K S F l)).prod Rejoin.V,
+      (feed R l (z.1.1,z.2)).2 = physical R l (z.1.2,z.2) := by
+  let ξ := marks K S F l
+  have hξ := visibleLaw_prob K ξ before_meas
+  have hp : MeasurePreserving Prod.fst ((visibleLaw K before ξ).prod Rejoin.V)
+      (visibleLaw K before ξ) := measurePreserving_fst
+  filter_upwards [hp.quasiMeasurePreserving.ae (visibleLaw_origin K ξ before_meas)] with z hz
+  change z.1.1 ∘ cell 0 = each before z.1.2 at hz
+  exact congrArg (fun w => if l then L.diagonal.x w else R.sample.draw (S.label L w,z.2)) hz
+
+end Szemeredi.Graph.Suffix.Entry
+end
+end
+
+/-! ## GraphTrial -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+set_option synthInstance.maxSize 4096
+namespace Suffix
+open Bits
+
+variable {k d a : ℕ} {Ω B I T : Type}
+    [mo : MeasurableSpace Ω] [MeasurableSpace T]
+    [MeasurableSpace B] [TopologicalSpace B] [BorelSpace B] [SecondCountableTopology B]
+    [MetrizableSpace B] [CompactSpace B] [TotallyDisconnectedSpace B]
+    {μ : ProbabilityMeasure (ShiftSpace k)}
+    {P : Fields Ω μ d a} {τ : Measure T} [IsProbabilityMeasure τ]
+    {q : Ultrafilter I} {time : I → Gamma}
+
+/-! # What is needed of the limiting local sampling rule -/
+abbrev Board (d k : ℕ) (B : Type) := Panel (Face d) (FaceCode k) B
+
+def pairAt (j : Face d) (z : Board d k B) := (z.1 j,z.2 j)
+
+structure Trial (P : Fields Ω μ d a) (q : Ultrafilter I) (time : I → Gamma)
+    (B T : Type) [MeasurableSpace B] [TopologicalSpace B] [BorelSpace B] [SecondCountableTopology B]
+    [MetrizableSpace B] [CompactSpace B] [TotallyDisconnectedSpace B]
+    [MeasurableSpace T] (τ : Measure T) {U : Type} [MeasurableSpace U] (η : Measure U) [IsProbabilityMeasure η] where
+  move : I → Ω × U → Cell (Face d) B
+  local_move : ∀ s i, Measurable[(P.M i).prod inferInstance] (fun z => move s z i)
+  target : Bool → ProbabilityMeasure (Board d k B)
+  converge : ∀ l, Tendsto (fun s => (independent η (P.side l)).map (fun z => (P.name z.1,move s z)))
+    (q : Filter I) (𝓝 (target l))
+  output : Face d → (FaceCode k × B) × T → FaceCode k
+  measurable : ∀ j, Measurable (output j)
+  sample : ∀ l, MeasurePreserving
+    (fun z : Board d k B × T => fun j => output j (pairAt j z.1,z.2))
+    ((target l : Measure _).prod τ) (P.diagram.ref : Measure _)
+  read : Fin d → FaceCode k × B → ShiftSpace k
+  read_meas : ∀ r, Measurable (read r)
+  fixed : ∀ r, (read r = P.read r ∘ Prod.fst) ∨
+    (Continuous (read r) ∧ ∀ s, MeasurePreserving (fun z => read r (P.name z.1 (opposite r),
+      move s z (opposite r))) ((P.ρ : Measure Ω).prod η) (μ : Measure _))
+  actual : ∀ r A, MeasurableSet A →
+    Tendsto (fun s => ((P.ρ : Measure Ω).prod η).real
+      {z | ¬ (read r (P.name z.1 (opposite r),move s z (opposite r)) ∈ A ↔
+        (motion k d a 0).move r (time s) (P.row r z.1) ∈ A)}) (q : Filter I) (𝓝 0)
+  physical : ∀ r, ∀ᵐ z ∂((target false : Measure (Board d k B)).prod τ),
+    read r (pairAt (opposite r) z.1) = P.read r (output (opposite r) (pairAt (opposite r) z.1,z.2))
+
+end Suffix
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphRaw -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+set_option synthInstance.maxSize 4096
+namespace Suffix
+open Bits
+
+variable {k d a : ℕ} {Ω B I T U : Type} [MeasurableSpace U] [StandardBorelSpace U] {η : Measure U} [IsProbabilityMeasure η]
+    [mo : MeasurableSpace Ω] [MeasurableSpace T]
+    [MeasurableSpace B] [TopologicalSpace B] [BorelSpace B] [SecondCountableTopology B]
+    [MetrizableSpace B] [CompactSpace B] [TotallyDisconnectedSpace B] [Nonempty B] [StandardBorelSpace B]
+    [StandardBorelSpace T] [Nonempty T]
+    {μ : ProbabilityMeasure (ShiftSpace k)}
+    {P : Fields Ω μ d a} {τ : Measure T} [IsProbabilityMeasure τ]
+    {q : Ultrafilter I} {time : I → Gamma}
+
+namespace Trial
+variable (E : Trial P q time B T τ η) (K : Supply (η.prod τ))
+set_option maxHeartbeats 900000
+set_option linter.unusedSectionVars false
+/-! # Finite-time names on the enhanced diagram -/
+
+abbrev Mark (k : ℕ) (B : Type) := Tile (FaceCode k) B
+
+def now (s : I) (z : Ω × U) : Board d k B := (P.name z.1,E.move s z)
+
+theorem now_meas (s : I) : Measurable (E.now s) :=
+  (P.name_meas.comp measurable_fst).prodMk (Measurable.of_eval fun i =>
+    (E.local_move s i).comp (((measurable_id.mono le_rfl (P.le i)).comp measurable_fst).prodMk measurable_snd))
+
+def current (l : Bool) (s : I) := (independent η (P.side l)).map (E.now s)
+
+theorem current_mp (l : Bool) (s : I) : MeasurePreserving (E.now s)
+    ((P.side l : Measure Ω).prod η) (E.current l s : Measure _) := ⟨E.now_meas s,rfl⟩
+
+def law (l : Bool) (s : I) := Bits.add (τ.prod unif) (E.current l s)
+def result (l : Bool) := Bits.add (τ.prod unif) (E.target l)
+
+theorem tends (l : Bool) : Tendsto (E.law l) (q : Filter I) (𝓝 (E.result l)) :=
+  add_tend _ (E.converge l)
+
+def raw (s : I) (j : Face d) (z : Ω × ((U × T) × unitInterval)) : Mark k B :=
+  ((P.name z.1 j,E.move s (z.1,z.2.1.1) j),encode (z.2.1.2,z.2.2))
+
+theorem raw_meas (s : I) (j : Face d) : Measurable (E.raw s j) := by
+  have h := (E.now_meas s).comp (show Measurable
+    (fun z : Ω × ((U × T) × unitInterval) => (z.1,z.2.1.1)) by fun_prop)
+  exact (((measurable_pi_apply j).comp (measurable_fst.comp h)).prodMk
+    ((measurable_pi_apply j).comp (measurable_snd.comp h))).prodMk
+    (encode_meas.comp (show Measurable
+      (fun z : Ω × ((U × T) × unitInterval) => (z.2.1.2,z.2.2)) by fun_prop))
+
+theorem marking (s : I) (j : Face d) :
+    ∃ f : FaceCode k → Mark k B, Measurable f ∧
+      ∀ z : Ω × unitInterval, f (P.enhanced.name z j) = E.raw s j (z.1,K.use z.2) := by
+  apply P.enhanced.factor
+  change Measurable[(P.M j).prod inferInstance] _
+  have ht : Measurable[(P.M j).prod inferInstance] (fun z : Ω × unitInterval => K.use z.2) :=
+    K.use_mp.measurable.comp (Measurable.of_comap_le le_sup_right)
+  have ho : Measurable[(P.M j).prod inferInstance, P.M j] (Prod.fst : Ω × unitInterval → Ω) :=
+    Measurable.of_comap_le le_sup_left
+  exact (((P.name_local j).comp ho).prodMk
+    ((E.local_move s j).comp (ho.prodMk (measurable_fst.comp (measurable_fst.comp ht))))).prodMk
+    (encode_meas.comp ((measurable_snd.comp (measurable_fst.comp ht)).prodMk (measurable_snd.comp ht)))
+
+def mark (s : I) (j : Face d) := (E.marking K s j).choose
+
+theorem mark_meas (s : I) (j : Face d) : Measurable (E.mark K s j) :=
+  (E.marking K s j).choose_spec.1
+
+theorem mark_eval (s : I) (j : Face d) (z : Ω × unitInterval) :
+    E.mark K s j (P.enhanced.name z j) = E.raw s j (z.1,K.use z.2) :=
+  (E.marking K s j).choose_spec.2 z
+
+end Trial
+end Suffix
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphTimed -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+set_option synthInstance.maxSize 4096
+namespace Suffix
+open Bits
+
+variable {k d a : ℕ} {Ω B I T U : Type} [MeasurableSpace U] [StandardBorelSpace U] {η : Measure U} [IsProbabilityMeasure η]
+    [mo : MeasurableSpace Ω] [MeasurableSpace T]
+    [MeasurableSpace B] [TopologicalSpace B] [BorelSpace B] [SecondCountableTopology B]
+    [MetrizableSpace B] [CompactSpace B] [TotallyDisconnectedSpace B] [Nonempty B] [StandardBorelSpace B]
+    [StandardBorelSpace T] [Nonempty T]
+    {μ : ProbabilityMeasure (ShiftSpace k)}
+    {P : Fields Ω μ d a} {τ : Measure T} [IsProbabilityMeasure τ]
+    {q : Ultrafilter I} {time : I → Gamma}
+
+namespace Trial
+variable (E : Trial P q time B T τ η) (K : Supply (η.prod τ))
+set_option maxHeartbeats 900000
+set_option linter.unusedSectionVars false
+/-! # Exact laws at each time and the spare independent seed -/
+
+open Diagram
+
+def join (z : Ω × (U × T) × unitInterval) : (Ω × U) × T × unitInterval :=
+  ((z.1,z.2.1.1),(z.2.1.2,z.2.2))
+
+theorem join_mp (ν : Measure Ω) [IsProbabilityMeasure ν] :
+    MeasurePreserving join (ν.prod ((η.prod τ).prod unif)) ((ν.prod η).prod (τ.prod unif)) :=
+  (measurePreserving_prodAssoc ν η (τ.prod unif)).symm.comp
+    ((MeasurePreserving.id ν).prod (measurePreserving_prodAssoc η τ unif))
+
+theorem enter_mp (ν : Measure Ω) [IsProbabilityMeasure ν] :
+    MeasurePreserving (fun z => (z.1,(K.use z.2).1.1)) (ν.prod unif) (ν.prod η) :=
+  measurePreserving_fst.comp ((join_mp (τ := τ) ν).comp ((MeasurePreserving.id ν).prod K.use_mp))
+
+theorem realized (l : Bool) (s : I) : MeasurePreserving (collect (E.mark K s))
+    (P.enhanced.diagram.input l : Measure _) (E.law l s : Measure _) := by
+  have hm : Measurable (collect (E.mark K s)) :=
+    Measurable.of_eval fun j => (E.mark_meas K s j).comp (measurable_pi_apply _)
+  apply Seeds.Grid.push_mp (P.mp_side l) hm
+  have he : collect (E.mark K s) ∘ P.enhanced.name =
+      tile (E.now s) ∘ join ∘ Prod.map id K.use :=
+    funext fun z => funext fun j => E.mark_eval K s j z
+  rw [he]
+  exact (tile_mp (E.current_mp l s)).comp ((join_mp _).comp ((MeasurePreserving.id _).prod K.use_mp))
+
+theorem spare (s : I) (j : Face d) :
+    Spare (P.enhanced.diagram.marg j : Measure _) (E.mark K s j) := by
+  have h := P.enhanced.coord_mp j
+  have hu : Measurable[P.enhanced.M j] (fun z => K.spare z.2) :=
+    (measurable_snd.comp K.mp.measurable).comp (Measurable.of_comap_le le_sup_right)
+  obtain ⟨u,hum,hue⟩ := P.enhanced.factor j hu
+  refine ⟨u,?_⟩
+  have hz := (MeasurePreserving.id (P.ρ : Measure Ω)).prod K.use_mp
+  have hf := E.raw_meas s j
+  have h' : (P.enhanced.diagram.marg j : Measure _).map (E.mark K s j) =
+      ((P.ρ : Measure Ω).prod ((η.prod τ).prod unif)).map (E.raw s j) := by
+    rw [← h.map_eq,Measure.map_map (E.mark_meas K s j) h.measurable,← hz.map_eq,
+      Measure.map_map hf hz.measurable]
+    exact congrArg (fun f => Measure.map f ((P.ρ : Measure Ω).prod unif)) (funext (E.mark_eval K s j))
+  rw [h']
+  apply Seeds.Grid.push_mp h ((E.mark_meas K s j).prodMk hum)
+  have he : (fun y => (E.mark K s j y,u y)) ∘ (fun z => P.enhanced.name z j) =
+      fun z => (E.raw s j (z.1,K.use z.2),K.spare z.2) :=
+    funext fun z => Prod.ext (E.mark_eval K s j z) (hue z)
+  rw [he]
+  exact K.spare_mp hf
+
+end Trial
+end Suffix
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphSampling -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+set_option synthInstance.maxSize 4096
+namespace Suffix
+open Bits
+
+variable {k d a : ℕ} {Ω B I T U : Type} [MeasurableSpace U] [StandardBorelSpace U] {η : Measure U} [IsProbabilityMeasure η]
+    [mo : MeasurableSpace Ω] [MeasurableSpace T]
+    [MeasurableSpace B] [TopologicalSpace B] [BorelSpace B] [SecondCountableTopology B]
+    [MetrizableSpace B] [CompactSpace B] [TotallyDisconnectedSpace B] [Nonempty B] [StandardBorelSpace B]
+    [StandardBorelSpace T] [Nonempty T]
+    {μ : ProbabilityMeasure (ShiftSpace k)}
+    {P : Fields Ω μ d a} {τ : Measure T} [IsProbabilityMeasure τ]
+    {q : Ultrafilter I} {time : I → Gamma}
+
+namespace Trial
+variable (E : Trial P q time B T τ η) (K : Supply (η.prod τ))
+set_option maxHeartbeats 900000
+set_option linter.unusedSectionVars false
+/-! # Sampling the outgoing name and an independent replacement seed -/
+open Diagram
+
+abbrev draws (τ : Measure T) := τ.prod unif
+abbrev space (d k : ℕ) (B T : Type) := Board d k B × T × unitInterval
+
+def simulated (z : Board d k B × T) : Fields.codes k d :=
+  fun i => E.output i (pairAt i z.1,z.2)
+
+def renewed (z : space d k B T) := (E.simulated (z.1,z.2.1),z.2.2)
+
+theorem renewed_mp (l : Bool) : MeasurePreserving E.renewed
+    ((E.target l : Measure _).prod (draws τ)) ((P.diagram.ref : Measure _).prod unif) :=
+  ((E.sample l).prod (MeasurePreserving.id unif)).comp (measurePreserving_prodAssoc _ _ _).symm
+
+def decoder : Code → T × unitInterval := decode_exists.choose
+
+theorem decoder_meas : Measurable (decoder (T := T)) := decode_exists.choose_spec.1
+
+theorem decoder_encode (x : T × unitInterval) : decoder (encode x) = x :=
+  decode_exists.choose_spec.2 _
+
+def send (i : Face d) (z : Mark k B) : FaceCode k :=
+  P.merge i (E.output i (z.1,(decoder z.2).1),(decoder (T := T) z.2).2)
+
+theorem send_meas (i : Face d) : Measurable (E.send i) := by
+  have h := decoder_meas (T := T)
+  exact (P.merge_meas i).comp (((E.measurable i).comp
+    (measurable_fst.prodMk ((measurable_fst.comp h).comp measurable_snd))).prodMk
+      ((measurable_snd.comp h).comp measurable_snd))
+
+def report (z : space d k B T) : Cell (Face d) (Mark k B) := tile id z
+
+theorem report_mp (l : Bool) :
+    MeasurePreserving (report (T := T) (d := d) (k := k) (B := B)) ((E.target l : Measure _).prod (draws τ))
+      (E.result l : Measure _) :=
+  tile_mp (π := E.target l) (MeasurePreserving.id (E.target l : Measure (Board d k B)))
+
+theorem sent (z : space d k B T) : collect E.send (report z) = P.stack (E.renewed z) := by
+  funext j
+  change P.merge j (E.output j (pairAt j z.1,(decoder (encode z.2)).1),
+    (decoder (T := T) (encode z.2)).2) = _
+  rw [decoder_encode]
+  rfl
+
+theorem send_mp (l : Bool) : MeasurePreserving (collect E.send)
+    (E.result l : Measure _) (P.enhanced.diagram.ref : Measure _) := by
+  apply Seeds.Grid.push_mp (g := collect E.send) (E.report_mp l)
+    (Measurable.of_eval fun i => (E.send_meas i).comp (measurable_pi_apply i))
+  rw [show collect E.send ∘ report = P.stack ∘ E.renewed from funext E.sent]
+  exact P.stack_mp.comp (E.renewed_mp l)
+
+theorem read_limit (r : Fin d) :
+    ∀ᵐ z ∂(E.result false : Measure (Cell (Face d) (Mark k B))), E.read r (z (opposite r)).1 =
+      P.enhanced.read r (E.send (opposite r) (z (opposite r))) := by
+  have hp := E.report_mp false
+  rw [← hp.map_eq]
+  have hm : Measurable (fun z : Cell (Face d) (Mark k B) => z (opposite r)) := measurable_pi_apply _
+  apply (ae_map_iff hp.measurable.aemeasurable (measurableSet_eq_fun
+    ((E.read_meas r).comp (measurable_fst.comp hm))
+    ((P.enhanced.read_meas r).comp ((E.send_meas (opposite r)).comp hm)))).mpr
+  have hr := (measurePreserving_prodAssoc (E.target false : Measure (Board d k B)) τ unif).symm
+  have ht := (measurePreserving_fst.comp hr).quasiMeasurePreserving.ae (E.physical r)
+  filter_upwards [ht,(E.renewed_mp false).quasiMeasurePreserving.ae (P.stack_read r)] with z hz he
+  change E.read r (pairAt (opposite r) z.1) =
+    P.enhanced.read r (collect E.send (report z) (opposite r))
+  rw [E.sent]
+  rw [he]
+  exact hz
+
+end Trial
+end Suffix
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphRead -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+set_option synthInstance.maxSize 4096
+namespace Suffix
+open Bits
+
+variable {k d a : ℕ} {Ω B I T U : Type} [MeasurableSpace U] [StandardBorelSpace U] {η : Measure U} [IsProbabilityMeasure η]
+    [mo : MeasurableSpace Ω] [MeasurableSpace T]
+    [MeasurableSpace B] [TopologicalSpace B] [BorelSpace B] [SecondCountableTopology B]
+    [MetrizableSpace B] [CompactSpace B] [TotallyDisconnectedSpace B] [Nonempty B] [StandardBorelSpace B]
+    [StandardBorelSpace T] [Nonempty T]
+    {μ : ProbabilityMeasure (ShiftSpace k)}
+    {P : Fields Ω μ d a} {τ : Measure T} [IsProbabilityMeasure τ]
+    {q : Ultrafilter I} {time : I → Gamma}
+
+namespace Trial
+variable (E : Trial P q time B T τ η) (K : Supply (η.prod τ))
+set_option maxHeartbeats 900000
+set_option linter.unusedSectionVars false
+/-! # Reading the prescribed physical motion at actual times -/
+
+open Diagram
+
+def inspect (r : Fin d) (z : Mark k B) := E.read r z.1
+
+theorem inspect_meas (r : Fin d) : Measurable (E.inspect r) := (E.read_meas r).comp measurable_fst
+
+include K in
+theorem static (j : Face d) (s : I) :
+    MeasurePreserving (fun z => (z j).1.1) (E.law false s : Measure (Cell (Face d) (Mark k B)))
+      (P.diagram.marg j : Measure _) := by
+  have hm : Measurable (fun z : Cell (Face d) (Mark k B) => (z j).1.1) :=
+    measurable_fst.comp (measurable_fst.comp (measurable_pi_apply j))
+  apply Seeds.Grid.push_mp (E.realized K false s) hm
+  have he : (fun z : Cell (Face d) (Mark k B) => (z j).1.1) ∘ collect (E.mark K s) =
+      fun z => (E.mark K s j (z j)).1.1 := rfl
+  rw [he]
+  apply Seeds.Grid.push_mp (g := fun z : Cell (Face d) (FaceCode k) => (E.mark K s j (z j)).1.1) (P.mp_side false)
+    (by have hh := E.mark_meas K s j; fun_prop)
+  rw [show (fun z => (E.mark K s j (z j)).1.1) ∘ P.enhanced.name =
+      fun z => P.name z.1 j by
+    funext z; simp only [Function.comp_apply,E.mark_eval]; rfl]
+  exact (P.coord_mp j).comp measurePreserving_fst
+
+include K in
+theorem inspect_mp (r : Fin d) (s : I)
+    (h : MeasurePreserving (fun z => E.read r (P.name z.1 (opposite r),E.move s z (opposite r)))
+      ((P.ρ : Measure Ω).prod η) (μ : Measure _)) :
+    MeasurePreserving (fun z => E.inspect r (z (opposite r)))
+      (E.law false s : Measure (Cell (Face d) (Mark k B))) (μ : Measure _) := by
+  apply Seeds.Grid.push_mp (E.realized K false s) ((E.inspect_meas r).comp (measurable_pi_apply _))
+  apply Seeds.Grid.push_mp (g := (E.inspect r ∘ (fun z => z (opposite r))) ∘ collect (E.mark K s)) (P.mp_side false) ((E.inspect_meas r).comp
+    ((E.mark_meas K s (opposite r)).comp (measurable_pi_apply (opposite r))))
+  have he : (E.inspect r ∘ (fun z => z (opposite r))) ∘ collect (E.mark K s) ∘ P.enhanced.name =
+      fun z => E.read r (P.name z.1 (opposite r),E.move s (z.1,(K.use z.2).1.1) (opposite r)) := by
+    funext z
+    simp only [Function.comp_apply,collect,E.mark_eval]
+    rfl
+  rw [← Function.comp_assoc] at he
+  rw [he]
+  exact h.comp (enter_mp K _)
+
+include K in
+theorem available (r : Fin d) (A : Set (ShiftSpace k)) (hA : MeasurableSet A) :
+    Test (E.law false) {z | E.inspect r (z (opposite r)) ∈ A} := by
+  rcases E.fixed r with he|⟨hc,h⟩
+  · simp only [inspect,he,Function.comp_apply]
+    exact Test.marginal (continuous_fst.comp (continuous_fst.comp (continuous_apply (opposite r))))
+      (E.static K (opposite r)) (P.read_meas r hA)
+  · exact Test.marginal (hc.comp (continuous_fst.comp (continuous_apply (opposite r))))
+      (fun s => E.inspect_mp K r s (h s)) hA
+
+theorem actual_cost (r : Fin d) (A : Set (ShiftSpace k)) (hA : MeasurableSet A) :
+    Tendsto (fun s => (P.enhanced.diagram.marg (opposite r) : Measure (FaceCode k)).real
+      {y | ¬ (E.inspect r (E.mark K s (opposite r) y) ∈ A ↔
+        (motion k d a 0).move r (time s) (P.enhanced.read r y) ∈ A)})
+      (q : Filter I) (𝓝 0) := by
+  apply (E.actual r A hA).congr'
+  apply Eventually.of_forall
+  intro s
+  have h := (P.enhanced.coord_mp (opposite r))
+  have hm := ((E.inspect_meas r).comp (E.mark_meas K s (opposite r))) hA
+  have hn := (((motion k d a 0).measurable r (time s)).comp (P.enhanced.read_meas r)) hA
+  have h1 : MeasurableSet {y | ¬ (E.inspect r (E.mark K s (opposite r) y) ∈ A ↔
+      (motion k d a 0).move r (time s) (P.enhanced.read r y) ∈ A)} := (hm.iff hn).compl
+  have hw := ((E.read_meas r).comp ((((measurable_pi_apply (opposite r)).comp measurable_fst).prodMk
+    ((measurable_pi_apply (opposite r)).comp measurable_snd)).comp (E.now_meas s))) hA
+  have hu : MeasurableSet {z : Ω × U | (motion k d a 0).move r (time s) (P.row r z.1) ∈ A} := (((motion k d a 0).measurable r (time s)).comp
+    (((P.readable r).mono (P.le (opposite r)) le_rfl).comp (show Measurable (Prod.fst : Ω × U → Ω) from measurable_fst))) hA
+  have h2 : MeasurableSet {z | ¬ (E.read r (P.name z.1 (opposite r),E.move s z (opposite r)) ∈ A ↔
+        (motion k d a 0).move r (time s) (P.row r z.1) ∈ A)} := (hw.iff hu).compl
+  have hp := enter_mp K (P.ρ : Measure Ω)
+  dsimp only
+  rw [← hp.measureReal_preimage h2.nullMeasurableSet,← h.measureReal_preimage h1.nullMeasurableSet]
+  apply congrArg (Measure.real ((P.ρ : Measure Ω).prod unif))
+  ext z
+  simp only [mem_preimage,mem_ofPred_eq,E.mark_eval,P.enhanced.read_name]
+  rfl
+
+end Trial
+end Suffix
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphTrialEnd -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+set_option synthInstance.maxSize 4096
+namespace Suffix
+open Bits
+
+variable {k d a : ℕ} {Ω B I T U : Type} [MeasurableSpace U] [StandardBorelSpace U] {η : Measure U} [IsProbabilityMeasure η]
+    [mo : MeasurableSpace Ω] [MeasurableSpace T]
+    [MeasurableSpace B] [TopologicalSpace B] [BorelSpace B] [SecondCountableTopology B]
+    [MetrizableSpace B] [CompactSpace B] [TotallyDisconnectedSpace B] [Nonempty B] [StandardBorelSpace B]
+    [StandardBorelSpace T] [Nonempty T]
+    {μ : ProbabilityMeasure (ShiftSpace k)}
+    {P : Fields Ω μ d a} {τ : Measure T} [IsProbabilityMeasure τ]
+    {q : Ultrafilter I} {time : I → Gamma}
+
+namespace Trial
+variable (E : Trial P q time B T τ η) (K : Supply (η.prod τ))
+set_option maxHeartbeats 900000
+set_option linter.unusedSectionVars false
+/-! # Implementing a local sampling rule by actual admissible face maps -/
+
+variable {p : Ultrafilter Gamma}
+
+def experiment (ht : Tendsto time (q : Filter I) (p : Filter Gamma)) :
+    P.enhanced.diagram.Experiment (motion k d a 0) p I (Mark k B) where
+  L := (q : Filter I)
+  ne := inferInstance
+  time := time
+  tend := ht
+  marks := E.mark K
+  meas := E.mark_meas K
+  spare := E.spare K
+  law := E.law
+  realized := E.realized K
+  generate j := Bits.generate j _
+  result := E.result
+  tend_law := E.tends
+  sample := E.send
+  measurable := E.send_meas
+  output := E.send_mp
+  read := E.inspect
+  available := E.available K
+  actual := E.actual_cost K
+  physical := E.read_limit
+
+include E in
+theorem reached (ht : Tendsto time (q : Filter I) (p : Filter Gamma)) (i : Fin d) :
+    Reached μ p a d := by
+  obtain ⟨F⟩ := supply_exists (η.prod τ)
+  exact P.enhanced.reached i (E.experiment F ht).admissible
+
+end Trial
+end Suffix
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphRule -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+set_option synthInstance.maxSize 4096
+namespace Suffix
+open Bits
+
+variable {k d a : ℕ} {Ω B I T U M : Type} [MeasurableSpace U] [StandardBorelSpace U] {η : Measure U} [IsProbabilityMeasure η]
+    [mo : MeasurableSpace Ω] [MeasurableSpace M] [MeasurableSpace T]
+    [MeasurableSpace B] [TopologicalSpace B] [BorelSpace B] [SecondCountableTopology B]
+    [MetrizableSpace B] [CompactSpace B] [TotallyDisconnectedSpace B] [Nonempty B] [StandardBorelSpace B]
+    [StandardBorelSpace T] [Nonempty T]
+    {μ : ProbabilityMeasure (ShiftSpace k)}
+    {P : Fields Ω μ d a} {τ : Measure T} [IsProbabilityMeasure τ]
+    {q : Ultrafilter I} {time : I → Gamma}
+
+
+/-! # A sampling rule written on the original fields -/
+
+def exposeBoard (P : Fields Ω μ d a) (box : M → Cell (Face d) B) (z : Ω × M) : Board d k B :=
+  (P.name z.1,box z.2)
+
+def window (P : Fields Ω μ d a) (box : M → Cell (Face d) B) (j : Face d) (z : (Ω × M) × T) :=
+  (pairAt j (exposeBoard P box z.1),z.2)
+
+structure Rule (P : Fields Ω μ d a) (q : Ultrafilter I) (time : I → Gamma)
+    (B M : Type) [MeasurableSpace B] [TopologicalSpace B] [BorelSpace B] [SecondCountableTopology B]
+    [MetrizableSpace B] [CompactSpace B] [TotallyDisconnectedSpace B] [MeasurableSpace M]
+    {T U : Type} [MeasurableSpace T] [MeasurableSpace U] (τ : Measure T) (η : Measure U)
+    [IsProbabilityMeasure η] where
+  box : M → Cell (Face d) B
+  box_meas : Measurable box
+  move : I → Ω × U → M
+  local_move : ∀ s i, Measurable[(P.M i).prod inferInstance] (fun z => box (move s z) i)
+  law : Bool → ProbabilityMeasure (Ω × M)
+  converge : ∀ l, Tendsto (fun s => (independent η (P.side l)).map
+    (fun z => exposeBoard P box (z.1,move s z))) (q : Filter I)
+      (𝓝 ((law l).map (exposeBoard P box)))
+  run : (Ω × M) × T → Ω
+  sample : ∀ l, MeasurePreserving run ((law l : Measure _).prod τ) (P.ρ : Measure _)
+  locality : ∀ j, ∃ f : (Ω × M) × T → Ω,
+    Measurable[MeasurableSpace.comap (window (T := T) P box j) inferInstance,P.M j] f ∧
+      ∀ l, ∀ᵐ z ∂((law l : Measure _).prod τ), P.name (f z) j = P.name (run z) j
+  read : Fin d → FaceCode k × B → ShiftSpace k
+  read_meas : ∀ r, Measurable (read r)
+  fixed : ∀ r, (read r = P.read r ∘ Prod.fst) ∨
+    (Continuous (read r) ∧ ∀ s, MeasurePreserving (fun z => read r (P.name z.1 (opposite r),
+      box (move s z) (opposite r))) ((P.ρ : Measure Ω).prod η) (μ : Measure _))
+  actual : ∀ r A, MeasurableSet A →
+    Tendsto (fun s => ((P.ρ : Measure Ω).prod η).real
+      {z | ¬ (read r (P.name z.1 (opposite r),box (move s z) (opposite r)) ∈ A ↔
+        (motion k d a 0).move r (time s) (P.row r z.1) ∈ A)}) (q : Filter I) (𝓝 0)
+  physical : ∀ r, ∀ᵐ z ∂((law false : Measure _).prod τ),
+    read r (window P box (opposite r) z).1 = P.row r (run z)
+
+end Suffix
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphRuleOutput -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+set_option synthInstance.maxSize 4096
+namespace Suffix
+open Bits
+
+variable {k d a : ℕ} {Ω B I T U M : Type} [MeasurableSpace U] [StandardBorelSpace U] {η : Measure U} [IsProbabilityMeasure η]
+    [mo : MeasurableSpace Ω] [MeasurableSpace M] [MeasurableSpace T]
+    [MeasurableSpace B] [TopologicalSpace B] [BorelSpace B] [SecondCountableTopology B]
+    [MetrizableSpace B] [CompactSpace B] [TotallyDisconnectedSpace B] [Nonempty B] [StandardBorelSpace B]
+    [StandardBorelSpace T] [Nonempty T]
+    {μ : ProbabilityMeasure (ShiftSpace k)}
+    {P : Fields Ω μ d a} {τ : Measure T} [IsProbabilityMeasure τ]
+    {q : Ultrafilter I} {time : I → Gamma}
+
+
+namespace Rule
+
+variable (E : Rule P q time B M τ η)
+set_option linter.unusedSectionVars false
+set_option maxHeartbeats 800000
+
+/-! # Factorizing a local rule into actual functions on the encoded data -/
+
+def target (l : Bool) := (E.law l).map (exposeBoard P E.box)
+
+def place (z : (Ω × M) × T) := (exposeBoard P E.box z.1,z.2)
+
+theorem place_mp (l : Bool) : MeasurePreserving E.place ((E.law l : Measure _).prod τ)
+    ((E.target l : Measure _).prod τ) := by
+  have h : MeasurePreserving (exposeBoard P E.box) (E.law l : Measure _) (E.target l : Measure _) :=
+    ⟨P.name_meas.prodMap E.box_meas,rfl⟩
+  exact h.prod (MeasurePreserving.id τ)
+
+theorem extract (j : Face d) :
+    ∃ g : (FaceCode k × B) × T → FaceCode k, Measurable g ∧
+      ∀ l, ∀ᵐ z ∂((E.law l : Measure _).prod τ), g (window P E.box j z) = P.name (E.run z) j := by
+  obtain ⟨f,hf,he⟩ := E.locality j
+  obtain ⟨g,hg,h⟩ := ((P.name_local j).comp hf).exists_eq_measurable_comp
+  refine ⟨g,hg,fun l => ?_⟩
+  filter_upwards [he l] with z hz
+  exact (congrFun h z).symm.trans hz
+
+def send (j : Face d) := (E.extract j).choose
+
+theorem meas (j : Face d) : Measurable (E.send j) := (E.extract j).choose_spec.1
+
+def deliver (z : Board d k B × T) := fun j => E.send j (pairAt j z.1,z.2)
+
+theorem detail (j : Face d) :
+    Measurable (fun z : Board d k B × T => (pairAt j z.1,z.2)) := by unfold pairAt; fun_prop
+
+theorem deliver_mp (l : Bool) : MeasurePreserving E.deliver
+    ((E.target l : Measure _).prod τ) (P.diagram.ref : Measure _) := by
+  have hm : Measurable E.deliver := Measurable.of_eval fun j => (E.meas j).comp (detail j)
+  apply Seeds.Grid.push_mp (E.place_mp l) hm
+  refine ⟨hm.comp (E.place_mp l).measurable,?_⟩
+  rw [← (P.name_ref.comp (E.sample l)).map_eq]
+  exact Measure.map_congr ((ae_all_iff.mpr fun j => (E.extract j).choose_spec.2 l).mono
+    fun _ hz => funext hz)
+
+theorem picture (r : Fin d) :
+    ∀ᵐ z ∂((E.target false : Measure (Board d k B)).prod τ),
+    E.read r (pairAt (opposite r) z.1) =
+      P.read r (E.send (opposite r) (pairAt (opposite r) z.1,z.2)) := by
+  have h := E.place_mp false
+  rw [← h.map_eq]
+  have hm := detail (B := B) (k := k) (T := T) (opposite r)
+  apply (ae_map_iff h.measurable.aemeasurable (measurableSet_eq_fun
+    ((E.read_meas r).comp (measurable_fst.comp hm))
+    ((P.read_meas r).comp ((E.meas (opposite r)).comp hm)))).mpr
+  filter_upwards [E.physical r,(E.extract (opposite r)).choose_spec.2 false] with z hz he
+  exact hz.trans ((P.read_name r (E.run z)).symm.trans (congrArg (P.read r) he.symm))
+
+def trial : Trial P q time B T τ η where
+  move s z := E.box (E.move s z)
+  local_move := E.local_move
+  target := E.target
+  converge := E.converge
+  output := E.send
+  measurable := E.meas
+  sample := E.deliver_mp
+  read := E.read
+  read_meas := E.read_meas
+  fixed := E.fixed
+  actual := E.actual
+  physical := E.picture
+
+end Rule
+end Suffix
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphHood -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+
+set_option synthInstance.maxSize 4096
+namespace Suffix
+open Parts MeasurableSpace
+
+variable {k d a : ℕ} {Y M U T B Ω : Type} [MeasurableSpace Y] [MeasurableSpace M]
+    [MeasurableSpace U] [MeasurableSpace T] [MeasurableSpace B] [MeasurableSpace Ω]
+    {μ : ProbabilityMeasure (ShiftSpace k)}
+
+/-! # Coordinates of the moving origin visible to a given face -/
+
+abbrev Mask (d : ℕ) (B : Type) := Cell (Face d) B
+
+def mask (b : B) (z : Mask d B) (j : Face (d+1)) (i : Face d) :=
+  if full i ≤ j then z i else b
+
+omit [MeasurableSpace B] in
+theorem mask_cont [TopologicalSpace B] (b : B) :
+    Continuous (mask (d := d) b) := by
+  refine continuous_pi fun j => continuous_pi fun i => ?_
+  by_cases h : full i ≤ j
+  · simp only [mask,h,ite_true]
+    exact continuous_apply _
+  · simp only [mask,h,ite_false]
+    exact continuous_const
+
+theorem mask_meas (b : B) : Measurable (mask (d := d) b) := by
+  refine Measurable.of_eval fun j => Measurable.of_eval fun i => ?_
+  by_cases h : full i ≤ j
+  · simp only [mask,h,ite_true]
+    exact measurable_pi_apply _
+  · simp only [mask,h,ite_false]
+    exact measurable_const
+
+theorem full_le {i t : Face d} : full i ≤ full t ↔ i ≤ t := by
+  rw [Parts.le_iff]
+  simp only [full_tail,full_star,imp_self,and_true]
+  rfl
+
+theorem star_is_full {j : Face (d+1)} (hj : star j) :
+    ∃ t, j = full t := by
+  refine ⟨⟨tail j,Parts.proper hj⟩,le_antisymm ?_ ?_⟩ <;> simp [Parts.le_iff,hj]
+
+variable (P : Fields Ω μ (d+1) a) (box : Cell (Face d) M → Cell (Face (d+1)) (Mask d B))
+
+abbrev room (j : Face (d+1)) :=
+  MeasurableSpace.comap (window (T := T) P box j) inferInstance
+
+omit [MeasurableSpace M] in
+theorem room_static (j : Face (d+1)) :
+    Measurable[room (T := T) P box j,P.M j] (fun z => z.1.1) := by
+  rw [← P.name_field j]
+  refine Measurable.of_comap_le ?_
+  rw [MeasurableSpace.comap_comp]
+  have h : Measurable[room (T := T) P box j] (window (T := T) P box j) :=
+    Measurable.of_comap_le le_rfl
+  exact (measurable_fst.comp (measurable_fst.comp h)).comap_le
+
+omit [MeasurableSpace M] in
+theorem room_fresh (j : Face (d+1)) :
+    Measurable[room (T := T) P box j] (fun z => z.2) :=
+  by
+    have h : Measurable[room (T := T) P box j] (window (T := T) P box j) :=
+      Measurable.of_comap_le le_rfl
+    have hs := measurable_snd.comp h
+    exact hs
+
+theorem room_marks (t : Face d)
+    (h : ∀ i : Face d, i ≤ t → ∃ f : B → M, Measurable f ∧
+      ∀ z, f (box z (full t) i) = z i) :
+    Measurable[room (T := T) P box (full t),field M (Iic t)] (fun z => z.1.2) := by
+  refine Measurable.of_comap_le ?_
+  rw [comap_field]
+  refine iSup_le fun i => iSup_le fun hi => ?_
+  obtain ⟨f,hf,he⟩ := h i hi
+  have hw : Measurable[room (T := T) P box (full t)] (window (T := T) P box (full t)) :=
+    Measurable.of_comap_le le_rfl
+  have hr := hf.comp ((measurable_pi_apply i).comp (measurable_snd.comp (measurable_fst.comp hw)))
+  simp only [Function.comp_def,window,pairAt,exposeBoard,he] at hr
+  exact hr.comap_le
+
+end Suffix
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphSegment -/
+
+/-! # The exact sigma fields visible from the positive grid -/
+
+section
+noncomputable section
+open Set MeasurableSpace MeasureTheory
+namespace Szemeredi.Graph.Replicas
+open Seeds.Grid
+
+variable {d : ℕ} {Y Z : Type}
+
+theorem cell_segment {s : Fin d → ℕ} {j : Face d} (hs : zone allPos j.val s)
+    (i : Face d) : cell s i ∈ segment j := by
+  intro r hr
+  have he := (mem_zeroSupport _ _).mp hr
+  by_cases hi : r ∈ i.val
+  · have hz : s r = 0 := by simpa [hi] using he
+    exact (hs r).elim (fun h => (h hz).elim) And.left
+  simp [hi] at he
+
+theorem segment_cell {u : Node d} {j : Face d} (hu : u ∈ segment j) :
+    ∃ s, zone allPos j.val s ∧ cell s (support u) = u := by
+  let s : Fin d → ℕ := fun i => (u.val i).getD 1
+  refine ⟨s,?_,?_⟩
+  · intro i
+    by_cases hi : s i = 0
+    · refine Or.inr ⟨hu ((mem_zeroSupport _ _).mpr ?_),hi⟩
+      cases he : u.val i <;> simp [s,he] at hi ⊢
+      exact hi
+    exact Or.inl hi
+  · refine Subtype.ext (funext fun i => ?_)
+    cases he : u.val i <;> simp [he,s]
+
+section
+variable [MeasurableSpace Y] [CountablyGenerated (Cell (Face d) Y)]
+
+theorem scope_segment (j : Face d) :
+    scope (id : Cell (Face d) Y → Cell (Face d) Y) allPos j.val =
+      field Y (segment j) := by
+  apply le_antisymm
+  · apply scope_le
+    intro s hs
+    let : MeasurableSpace (space d Y) := field Y (segment j)
+    change Measurable (view (X := Y) s)
+    apply Measurable.of_eval
+    intro i
+    exact Measurable.of_comap_le (Seeds.le_localField (coordinate Y) (cell_segment hs i))
+  · refine iSup_le fun u => iSup_le fun hu => ?_
+    obtain ⟨s,hs,he⟩ := segment_cell hu
+    have h := scope_read (D := (id : Cell (Face d) Y → Cell (Face d) Y)) hs
+    have h' := (measurable_pi_apply (support u)).comp h
+    simp only [view,Function.comp_def,id_eq,he] at h'
+    exact h'.comap_le
+
+theorem origin_scope (j : Face d) :
+    Measurable[scope (id : Cell (Face d) Y → Cell (Face d) Y) allPos j.val,field Y (Iic j)]
+      (view 0) := by
+  rw [scope_segment]
+  apply Measurable.of_comap_le
+  conv_lhs => simp only [field,Seeds.localField,MeasurableSpace.comap_iSup]
+  refine iSup_le fun i => iSup_le fun hi => ?_
+  have hseg : cell 0 i ∈ segment j := by
+    intro r hr
+    have he := (mem_zeroSupport _ _).mp hr
+    by_cases h : r ∈ i.val
+    · exact (show i ≤ j from hi) h
+    simp [h] at he
+  rw [coordinate,MeasurableSpace.comap_comp]
+  exact Seeds.le_localField (coordinate Y) hseg
+
+end
+
+variable [MeasurableSpace Z] [CountablyGenerated Z] {S : Cell (Face d) Y → Z}
+
+theorem scope_agree (j : Face d) {z w : space d Y}
+    (h : ∀ s : Fin d → ℕ, s ≠ 0 → S (view s z) = S (view s w))
+    {A : Set (space d Y)} (hA : MeasurableSet[scope S allPos j.val] A) :
+    z ∈ A ↔ w ∈ A := by
+  let W := {s : Fin d → ℕ // s ≠ 0}
+  let L : space d Y → W → Z := fun v s => S (view s.val v)
+  have he : L z = L w := funext fun s => h _ s.prop
+  have hle : scope S allPos j.val ≤ (inferInstance : MeasurableSpace (W → Z)).comap L := by
+    apply scope_le
+    intro s hs
+    have hn : s ≠ 0 := by
+      intro hh
+      subst s
+      exact j.prop (Finset.eq_univ_of_forall fun r =>
+        (hs r).elim (fun h => (h rfl).elim) And.left)
+    have hL : Measurable[(inferInstance : MeasurableSpace (W → Z)).comap L] L :=
+      Measurable.of_comap_le le_rfl
+    exact (measurable_pi_apply (⟨s,hn⟩ : W)).comp hL
+  obtain ⟨B,_,rfl⟩ := measurableSet_comap.mp (hle _ hA)
+  simp only [mem_preimage,he]
+
+end Szemeredi.Graph.Replicas
+end
+end
+
+/-! ## GraphStar -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+set_option synthInstance.maxSize 4096
+set_option maxHeartbeats 1300000
+namespace Suffix
+
+open Replicas
+
+variable {k d a : ℕ} {Y : Type} [MeasurableSpace Y] [TopologicalSpace Y]
+    [BorelSpace Y] [MetrizableSpace Y] [SecondCountableTopology Y] [CompactSpace Y]
+    [StandardBorelSpace Y] [Nonempty Y]
+    {D : DiagramAt k d Y} {μ : ProbabilityMeasure (ShiftSpace k)}
+    {p : Ultrafilter Gamma} {α β : ProbabilityMeasure (space d Y)}
+    (L : Level D μ a) (S : Selected D a p)
+
+
+namespace Entry
+
+open Parts MeasurableSpace
+open Seeds.Grid (gridRef gridWit Scene Extra total uses visibleRule segment sceneInfo)
+open Moments.Listing (Record B)
+
+variable {L S} {K : Hierarchy.Keys D.ref} (R : Entry L S (gridRef K) (gridWit K D.wit))
+    (i₀ : Fin d)
+
+set_option linter.unusedSectionVars false
+
+/-! # Local observations on the starred faces -/
+
+abbrev live : Fields (film d k Y) μ (d+1) a :=
+  (R.adjoin i₀ allPos_inf (fun he => he rfl) (split_full K L.hierarchy (S.measurable L))).fields
+
+theorem full_field (j : Face d) :
+    (R.live i₀).M (full j) = (field Y (segment j)).comap Prod.fst := by
+  have h : full j ≠ topFace d := by
+    intro he
+    have h := full_star j
+    rw [he,topFace,opposite_zero] at h
+    exact bare_plain _ h
+  change Root.attach (layers (S.label L) allPos) (topFace d) _ (full j) = _
+  simp only [Root.attach,h,ite_false,layers,Split.combined,full_star,ite_true,full_tail,scope_segment]
+
+theorem old_view (j : Face d) :
+    Measurable[(R.live i₀).M (full j),field Y (Iic j)] (fun z => view 0 z.1) := by
+  rw [R.full_field i₀,← scope_segment]
+  have hm := origin_scope (Y := Y) j
+  exact hm.comp (Measurable.of_comap_le le_rfl)
+
+abbrev data (d : ℕ) (Y : Type) := Cell (Face d) (Record Y)
+abbrev Frame (d k : ℕ) (Y : Type) := film d k Y × data d Y
+
+def wrap (f : Face d → Y → ShiftSpace k) (z : data d Y) :=
+  mask (Classical.arbitrary (B k)) (Moments.Listing.pack f z)
+
+theorem wrap_meas {f : Face d → Y → ShiftSpace k} (hf : ∀ i, Measurable (f i)) :
+    Measurable (wrap f) := (mask_meas _).comp (Moments.Listing.pack_meas hf)
+
+theorem recover (f : Face d → Y → ShiftSpace k) (t : Face d) :
+    Measurable[room (T := Extra d) (R.live i₀) (wrap f) (full t),field (Record Y) (Iic t)]
+      (fun z => z.1.2) := by
+  refine room_marks _ _ _ fun i hi =>
+    ⟨Moments.Listing.decode,Moments.Listing.decode_meas,fun z => ?_⟩
+  simp only [wrap,mask,full_le.mpr hi,ite_true,Moments.Listing.pack,Moments.Listing.decode_encode]
+
+end Entry
+end Suffix
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphRunStar -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+set_option synthInstance.maxSize 4096
+set_option maxHeartbeats 1300000
+namespace Suffix
+
+open Replicas
+
+variable {k d a : ℕ} {Y : Type} [MeasurableSpace Y] [TopologicalSpace Y]
+    [BorelSpace Y] [MetrizableSpace Y] [SecondCountableTopology Y] [CompactSpace Y]
+    [StandardBorelSpace Y] [Nonempty Y]
+    {D : DiagramAt k d Y} {μ : ProbabilityMeasure (ShiftSpace k)}
+    {p : Ultrafilter Gamma} {α β : ProbabilityMeasure (space d Y)}
+    (L : Level D μ a) (S : Selected D a p)
+
+
+namespace Entry
+
+open Parts MeasurableSpace
+open Seeds.Grid (gridRef gridWit Scene Extra total uses visibleRule segment sceneInfo)
+open Moments.Listing (Record B)
+
+variable {L S} {K : Hierarchy.Keys D.ref} (R : Entry L S (gridRef K) (gridWit K D.wit))
+    (i₀ : Fin d)
+
+set_option linter.unusedSectionVars false
+
+/-! # Acting only on the visible part of the grid -/
+
+variable {W : Seeds.Grid.Trial d (Record Y) → space d Y}
+
+def scatter (z : Frame d k Y × Extra d) : Scene d Y (Record Y) × Extra d :=
+  ((z.1.1.1,z.1.2),z.2)
+
+def perform (K : Hierarchy.Keys D.ref) (W : Seeds.Grid.Trial d (Record Y) → space d Y)
+    (z : Frame d k Y × Extra d) : film d k Y :=
+  (visibleRule K W (scatter z),z.1.1.2)
+
+theorem perform_meas (hu : uses W) : Measurable (perform K W) := by
+  have h : Measurable (scatter (d := d) (k := k) (Y := Y)) := by unfold scatter; fun_prop
+  exact ((hu.visible_meas K).comp h).prodMk (measurable_snd.comp (measurable_fst.comp measurable_fst))
+
+theorem star_local (f : Face d → Y → ShiftSpace k) (hu : uses W) (t : Face d) :
+    Measurable[room (R.live i₀) (wrap f) (full t),(R.live i₀).M (full t)]
+      (perform K W) := by
+  have hx := room_static (T := Extra d) (R.live i₀) (wrap f) (full t)
+  have hm := R.recover i₀ f t
+  have he := room_fresh (T := Extra d) (R.live i₀) (wrap f) (full t)
+  rw [R.full_field i₀] at hx ⊢
+  refine Measurable.of_comap_le ?_
+  rw [MeasurableSpace.comap_comp,comap_field]
+  refine iSup_le fun u => iSup_le fun h => ?_
+  have h1 : Measurable[room (T := Extra d) (R.live i₀) (wrap f) (full t),
+      field Y (segment (Seeds.Grid.zeroSupport u))] (fun z => z.1.1.1) := by
+    have hl : segment (Seeds.Grid.zeroSupport u) ⊆ segment t := fun _ hy =>
+      le_trans hy (show Seeds.Grid.zeroSupport u ≤ t from h)
+    apply Measurable.of_comap_le
+    rw [show (fun z : Frame d k Y × Extra d => z.1.1.1) =
+      Prod.fst ∘ (fun z => z.1.1) from rfl,← MeasurableSpace.comap_comp]
+    exact (MeasurableSpace.comap_mono (MeasurableSpace.comap_mono (Moments.Grid.field_mono hl))).trans
+      hx.comap_le
+  have h2 := hm.mono le_rfl (Moments.Grid.field_mono (Iic_subset_Iic.mpr
+    (show Seeds.Grid.zeroSupport u ≤ t from h)))
+  have hf := (hu.visible K u).comp ((h1.prodMk h2).prodMk he)
+  exact hf.comap_le
+
+end Entry
+end Suffix
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphNoStar -/
+
+/-! # Plain faces only depend on punctured labels and the new physical value -/
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace MeasurableSpace
+namespace Szemeredi.Graph
+open Backward
+namespace Suffix.Entry
+open Replicas Parts
+
+variable {d : ℕ} {Y Z X : Type} [MeasurableSpace Y] [MeasurableSpace Z]
+    [mx : MeasurableSpace X] [CountablyGenerated Z] [CountablyGenerated (Cell (Face d) Y)]
+
+theorem plain_mem {U : Cell (Face d) Y → Z} {j : Face (d+1)} (hj : ¬ star j)
+    {z w : space d Y × X}
+    (h : ∀ s : Fin d → ℕ, s ≠ 0 → U (view s z.1) = U (view s w.1)) (hx : z.2 = w.2)
+    {A : Set (space d Y × X)}
+    (ha : MeasurableSet[Root.attach (layers U allPos) (topFace d) mx j] A) :
+    z ∈ A ↔ w ∈ A := by
+  by_cases he : j = topFace d
+  · subst j
+    rw [Root.at_root] at ha
+    have hd : (Seeds.observed (labels U)).prod mx =
+        (inferInstance : MeasurableSpace ((Moments.Grid.Off d → Z) × X)).comap
+          (Prod.map (labels U) id) := by
+      change _ = ((inferInstance : MeasurableSpace (Moments.Grid.Off d → Z)).prod mx).comap _
+      simp only [Seeds.observed,MeasurableSpace.prod,MeasurableSpace.comap_sup,MeasurableSpace.comap_comp]
+      rfl
+    have hle := paired_mono mx (puncture (L := U) (B := allPos) (fun h => h rfl))
+    rw [hd] at hle
+    obtain ⟨C,_,rfl⟩ := measurableSet_comap.mp (hle _ ha)
+    have hl : labels U z.1 = labels U w.1 := funext fun s => h _ s.prop
+    change (labels U z.1,z.2) ∈ C ↔ (labels U w.1,w.2) ∈ C
+    rw [hl,hx]
+  · have heq : Root.attach (layers U allPos) (topFace d) mx j =
+        (scope U allPos (tail j)).comap Prod.fst := by
+      simp [Root.attach,he,layers,Split.combined,hj]
+    rw [heq] at ha
+    obtain ⟨C,hC,rfl⟩ := measurableSet_comap.mp ha
+    exact scope_agree ⟨tail j,missing he⟩ h hC
+
+section
+variable {k a : ℕ} {Y : Type} [MeasurableSpace Y] [TopologicalSpace Y]
+    [BorelSpace Y] [MetrizableSpace Y] [SecondCountableTopology Y] [CompactSpace Y]
+    [StandardBorelSpace Y] [Nonempty Y]
+    {D : DiagramAt k d Y} {μ : ProbabilityMeasure (ShiftSpace k)}
+    {p : Ultrafilter Gamma} {α β : ProbabilityMeasure (space d Y)}
+    {L : Level D μ a} {S : Selected D a p}
+
+set_option maxHeartbeats 1200000 in
+theorem plain_equal (R : Entry L S α β) (i₀ : Fin d)
+    (H : Split (α : Measure _) (scope id allPos) (scope (S.label L) allPos))
+    (j : Face (d+1)) (hj : ¬ Parts.star j) (z w : film d k Y)
+    (h : ∀ s : Fin d → ℕ, s ≠ 0 → S.label L (view s z.1) = S.label L (view s w.1))
+    (hx : z.2 = w.2) :
+    (R.adjoin i₀ allPos_inf (fun he => he rfl) H).fields.name z j =
+      (R.adjoin i₀ allPos_inf (fun he => he rfl) H).fields.name w j := by
+  let P := (R.adjoin i₀ allPos_inf (fun he => he rfl) H).fields
+  have ht := (P.name_local j) (measurableSet_singleton (P.name w j))
+  exact (plain_mem hj h hx ht).mpr rfl
+
+end
+end Suffix.Entry
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphRun -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+set_option synthInstance.maxSize 4096
+set_option maxHeartbeats 1300000
+namespace Suffix
+
+open Replicas
+
+variable {k d a : ℕ} {Y : Type} [MeasurableSpace Y] [TopologicalSpace Y]
+    [BorelSpace Y] [MetrizableSpace Y] [SecondCountableTopology Y] [CompactSpace Y]
+    [StandardBorelSpace Y] [Nonempty Y]
+    {D : DiagramAt k d Y} {μ : ProbabilityMeasure (ShiftSpace k)}
+    {p : Ultrafilter Gamma} {α β : ProbabilityMeasure (space d Y)}
+    (L : Level D μ a) (S : Selected D a p)
+
+
+namespace Entry
+
+open Parts MeasurableSpace
+open Seeds.Grid (gridRef gridWit Scene Extra total uses visibleRule segment sceneInfo)
+open Moments.Listing (Record B)
+
+variable {L S} {K : Hierarchy.Keys D.ref} (R : Entry L S (gridRef K) (gridWit K D.wit))
+    (i₀ : Fin d)
+
+set_option linter.unusedSectionVars false
+
+open Seeds.Grid (visibleLaw scenario Success visibleLaw_prob each)
+open Moments.Listing (Family before after before_meas after_meas)
+variable {W : Seeds.Grid.Trial d (Record Y) → space d Y}
+    (F : Family d (D.Times Gamma))
+
+/-! # The input of the visible rule and its dependence on a face -/
+
+abbrev good (K : Hierarchy.Keys D.ref) (L : Level D μ a) (S : Selected D a p)
+    (F : Family d (D.Times Gamma)) (W : Seeds.Grid.Trial d (Record Y) → space d Y) :=
+  ∀ l, Success K (marks K S F l) (S.label L) before after (visibleRule K W)
+
+theorem scatter_mp (l : Bool) :
+    MeasurePreserving scatter ((sourceLaw K R F l : Measure (Frame d k Y)).prod (total d))
+      (scenario K before (marks K S F l)) := by
+  let _ := visibleLaw_prob K (marks K S F l) before_meas
+  have hm : Measurable (scatter (d := d) (k := k) (Y := Y)) := by unfold scatter; fun_prop
+  apply Seeds.Grid.push_mp ((observe_mp K R F l).prod (MeasurePreserving.id (total d))) hm
+  exact measurePreserving_fst.prod (MeasurePreserving.id (total d))
+
+theorem perform_center (hs : good K L S F W) (l : Bool) :
+    ∀ᵐ z ∂((sourceLaw K R F l : Measure (Frame d k Y)).prod (total d)),
+      view 0 (perform K W z).1 = each after z.1.2 :=
+  (R.scatter_mp F l).quasiMeasurePreserving.ae (hs l).center
+
+theorem perform_plain (hs : good K L S F W) (j : Face (d+1)) (hj : ¬ star j) (l : Bool) :
+    ∀ᵐ z ∂((sourceLaw K R F l : Measure (Frame d k Y)).prod (total d)),
+      (R.live i₀).name z.1.1 j = (R.live i₀).name (perform K W z) j := by
+  have h (s : Fin d → ℕ) : ∀ᵐ z ∂((sourceLaw K R F l : Measure (Frame d k Y)).prod (total d)),
+      s ≠ 0 → S.label L (view s z.1.1.1) = S.label L (view s (perform K W z).1) := by
+    by_cases he : s = 0
+    · exact Eventually.of_forall fun _ hn => (hn he).elim
+    filter_upwards [(R.scatter_mp F l).quasiMeasurePreserving.ae ((hs l).labels s he)] with z hz
+    exact fun _ => hz.symm
+  filter_upwards [ae_all_iff.mpr h] with z hz
+  exact R.plain_equal i₀ (split_full K L.hierarchy (S.measurable L)) j hj z.1.1 (perform K W z) hz rfl
+
+theorem locality (f : Face d → Y → ShiftSpace k) (hu : uses W) (hs : good K L S F W)
+    (j : Face (d+1)) : ∃ g : Frame d k Y × Extra d → film d k Y,
+    Measurable[room (R.live i₀) (wrap f) j,(R.live i₀).M j] g ∧
+      ∀ l, ∀ᵐ z ∂((sourceLaw K R F l : Measure (Frame d k Y)).prod (total d)),
+        (R.live i₀).name (g z) j = (R.live i₀).name (perform K W z) j := by
+  by_cases hj : star j
+  · obtain ⟨t,rfl⟩ := star_is_full hj
+    exact ⟨_,R.star_local i₀ f hu t,fun _ => Eventually.of_forall fun _ => rfl⟩
+  exact ⟨_,room_static _ _ _,R.perform_plain i₀ F hs j hj⟩
+
+end Entry
+end Suffix
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphSourcePair -/
+
+section
+noncomputable section
+open MeasureTheory Filter Set TopologicalSpace
+open scoped ENNReal Topology Classical
+namespace Szemeredi.Graph.Suffix.Entry
+
+/-! # Stable convergence after generating the remaining static data -/
+
+variable {Ω U Z Λ T X Y I : Type} [MeasurableSpace Ω] [MeasurableSpace U]
+    [MeasurableSpace Z] [MeasurableSpace Λ] [MeasurableSpace T]
+    [TopologicalSpace X] [MeasurableSpace X] [SecondCountableTopology X] [BorelSpace X]
+    [MetrizableSpace X] [CompactSpace X] [TotallyDisconnectedSpace X]
+    [TopologicalSpace Y] [MeasurableSpace Y] [SecondCountableTopology Y] [BorelSpace Y]
+    [MetrizableSpace Y] [CompactSpace Y] [TotallyDisconnectedSpace Y]
+    {ρ : Measure Ω} {η : Measure U} {τ : Measure T} {π : Measure Z}
+    [IsProbabilityMeasure ρ] [IsProbabilityMeasure η] [IsProbabilityMeasure τ]
+    [IsProbabilityMeasure π]
+    {ν : ProbabilityMeasure Λ} {P : ProbabilityMeasure (Λ × Z)}
+    {s : Ω × T → Λ} {v : Λ → Ω} {a : Z → Ω} {q : Ultrafilter I}
+    {b : Z → Y} {B : I → Ω × U → Y} {g : Λ → X}
+
+theorem swap_right :
+    MeasurePreserving (fun z => ((z.1.1,z.2),z.1.2)) ((ρ.prod η).prod τ) ((ρ.prod τ).prod η) :=
+  (measurePreserving_prodAssoc ρ τ η).symm.comp
+    (((MeasurePreserving.id ρ).prod Measure.measurePreserving_swap).comp
+      (measurePreserving_prodAssoc ρ η τ))
+
+theorem combine_source
+    (h : Moments.Listing.Stable (ρ.prod η) π Prod.fst B a b (q : Filter I))
+    (ha : Measurable a) (hb : Measurable b) (hB : ∀ i, Measurable (B i))
+    (hs : MeasurePreserving s (ρ.prod τ) (ν : Measure Λ))
+    (hv : Measurable v) (he : ∀ z, v (s z) = z.1) (hg : Measurable g)
+    (hP : MeasurePreserving (fun z => (s (a z.1,z.2),z.1)) (π.prod τ)
+      (P : Measure (Λ × Z))) :
+    Tendsto (fun i => (Bits.independent η ν).map
+      (fun z => (g z.1,B i (v z.1,z.2)))) (q : Filter I)
+      (𝓝 (P.map (fun z => (g z.1,b z.2)))) := by
+  have ho : MeasurePreserving (fun z => (s (z.1.1,z.2),z.1.2)) ((ρ.prod η).prod τ)
+      ((ν : Measure Λ).prod η) :=
+    (hs.prod (MeasurePreserving.id _)).comp swap_right
+  have hn (i : I) : Measurable (fun z : Λ × U => (g z.1,B i (v z.1,z.2))) :=
+    (hg.comp measurable_fst).prodMk ((hB i).comp (hv.prodMap measurable_id))
+  have hr (i : I) : MeasurePreserving (fun z => (g (s (z.1.1,z.2)),B i z.1)) ((ρ.prod η).prod τ)
+      ((Bits.independent η ν).map (fun z => (g z.1,B i (v z.1,z.2))) : Measure (X × Y)) := by
+    have hm : MeasurePreserving (fun z => (g z.1,B i (v z.1,z.2))) ((ν : Measure Λ).prod η)
+        ((Bits.independent η ν).map (fun z => (g z.1,B i (v z.1,z.2))) : Measure (X × Y)) :=
+      ⟨hn i,rfl⟩
+    simpa only [Function.comp_def,he] using hm.comp ho
+  have hl : MeasurePreserving (fun z => (g (s (a z.1,z.2)),b z.1)) (π.prod τ)
+      (P.map (fun z => (g z.1,b z.2)) : Measure (X × Y)) :=
+    (show MeasurePreserving (fun z => (g z.1,b z.2)) (P : Measure (Λ × Z))
+      (P.map (fun z => (g z.1,b z.2)) : Measure (X × Y)) from ⟨hg.prodMap hb,rfl⟩).comp hP
+  apply Bits.pair
+  intro A hA C hC
+  have hd := hA.isOpen.measurableSet.prod hC.isOpen.measurableSet
+  simp_rw [← (hr _).measureReal_preimage hd.nullMeasurableSet, ← hl.measureReal_preimage hd.nullMeasurableSet]
+  exact h.input measurable_fst ha τ (hg.comp hs.measurable) hA.isOpen.measurableSet hC
+
+end Szemeredi.Graph.Suffix.Entry
+end
+end
+
+/-! ## GraphSourceConverge -/
+
+section
+noncomputable section
+open MeasureTheory Filter Set TopologicalSpace
+open scoped ENNReal Topology Classical
+
+namespace Szemeredi.Graph.Suffix.Entry
+
+open Szemeredi.Backward
+open Szemeredi.Graph.Replicas
+open Szemeredi.Seeds.Grid (gridRef gridWit Scene visibleLaw visibleLaw_prob Noise noise Node)
+open Szemeredi.Moments.Listing (Family Record originLaw move pack)
+
+set_option synthInstance.maxSize 4096
+set_option maxHeartbeats 1200000
+
+variable {k d a : ℕ} {Y : Type} [MeasurableSpace Y] [TopologicalSpace Y]
+    [BorelSpace Y] [MetrizableSpace Y] [SecondCountableTopology Y] [CompactSpace Y]
+    [StandardBorelSpace Y] [Nonempty Y]
+    {D : DiagramAt k d Y} {μ : ProbabilityMeasure (ShiftSpace k)}
+    {p : Ultrafilter Gamma} {L : Level D μ a} {S : Selected D a p}
+    (K : Hierarchy.Keys D.ref) (R : Entry L S (gridRef K) (gridWit K D.wit))
+    (F : Family d (D.Times Gamma))
+
+/-! # The finite-time experiments converge to the marked visible-grid laws -/
+
+open Szemeredi.Seeds.Grid (refresh refresh_origin refresh_mp gridRef_eq scene_mp)
+open Szemeredi.Moments.Listing (unpack unpack_meas pack_meas move_meas reference_stable witness_stable)
+open Hierarchy (extended uniform)
+
+abbrev supply (d : ℕ) := (noise (Node d)).prod Rejoin.V
+
+def rebuild (l : Bool) (z : Cell (Face d) Y × Noise d × unitInterval) : film d k Y :=
+  feed R l (refresh K (z.1,z.2.1),z.2.2)
+
+theorem rebuild_old (l : Bool) (z : Cell (Face d) Y × Noise d × unitInterval) :
+    view 0 (rebuild K R l z).1 = z.1 :=
+  refresh_origin K (z.1,z.2.1)
+
+theorem rebuild_mp (i₀ : Fin d) (l : Bool) :
+    MeasurePreserving (rebuild K R l)
+      ((D.input l : Measure (Cell (Face d) Y)).prod (supply d))
+      ((sourceFields K R i₀).side l : Measure (film d k Y)) := by
+  cases l
+  · have hh : Hierarchy D.ref D.ref := by
+      refine ⟨L.hierarchy.relative,?_,fun _ => rfl⟩
+      intro i j hj
+      obtain ⟨f,hf,he,_⟩ := L.hierarchy.restrict i j hj
+      exact ⟨f,hf,he,he⟩
+    have hm := refresh_mp K hh
+    rw [gridRef_eq K L.hierarchy] at hm
+    have hf : MeasurePreserving (feed R false)
+        ((gridRef K : Measure (space d Y)).prod Rejoin.V)
+        (R.ref : Measure (film d k Y)) := R.sample.drawn measurable_origin
+    exact hf.comp ((hm.prod (MeasurePreserving.id Rejoin.V)).comp
+      (measurePreserving_prodAssoc _ _ _).symm)
+  · have hf : MeasurePreserving (feed R true)
+        ((gridWit K D.wit : Measure (space d Y)).prod Rejoin.V)
+        (wit L (gridWit K D.wit) : Measure (film d k Y)) :=
+      (stack_mp _).comp measurePreserving_fst
+    exact hf.comp (((refresh_mp K L.hierarchy).prod (MeasurePreserving.id Rejoin.V)).comp
+      (measurePreserving_prodAssoc _ _ _).symm)
+
+theorem rebuilt_mp (l : Bool) :
+    MeasurePreserving (fun z => (rebuild K R l ((unpack z.1).1,z.2),z.1))
+      ((marks K S F l : Measure (Cell (Face d) (Record Y))).prod (supply d))
+      (sourceLaw K R F l : Measure (film d k Y × Cell (Face d) (Record Y))) := by
+  let _ := visibleLaw_prob K (marks K S F l) measurable_fst
+  exact (observe_mp K R F l).comp
+    (((scene_mp K (marks K S F l) measurable_fst).prod (MeasurePreserving.id Rejoin.V)).comp
+      (measurePreserving_prodAssoc _ _ _).symm)
+
+variable (i₀ : Fin d) (f : Face d → Y → ShiftSpace k)
+
+omit [Nonempty Y] in
+theorem source_stable (h : Hierarchy D.ref D.wit) (hf : ∀ i, Measurable (f i)) (l : Bool) :
+    Moments.Listing.Stable (extended (D.input l))
+      (marks K S F l : Measure (Cell (Face d) (Record Y)))
+      Prod.fst (fun s => pack f ∘ move K (production D a).maps F s)
+      (Prod.fst ∘ unpack) (pack f) (S.q : Filter _) := by
+  cases l
+  · exact reference_stable K (production D a).maps F S.q h D.href D.hwit f hf
+  · exact witness_stable K (production D a).maps F S.q h D.href D.hwit f hf
+
+theorem source_converge (hf : ∀ i, Measurable (f i)) (l : Bool) :
+    Tendsto (fun s =>
+      (Bits.independent (uniform (Face d)) ((sourceFields K R i₀).side l)).map
+        (fun z => ((sourceFields K R i₀).name z.1,
+          pack f (move K (production D a).maps F s (view 0 z.1.1,z.2)))))
+      (S.q : Filter _) (𝓝 ((sourceLaw K R F l).map
+        (fun z => ((sourceFields K R i₀).name z.1,pack f z.2)))) :=
+  combine_source (source_stable K F f L.hierarchy hf l) (measurable_fst.comp unpack_meas)
+    (pack_meas hf) (fun s => (pack_meas hf).comp (move_meas K (production D a).maps F s))
+    (rebuild_mp K R i₀ l) ((view_meas 0).comp measurable_fst) (rebuild_old K R l)
+    (sourceFields K R i₀).name_meas (rebuilt_mp K R F l)
+
+end Szemeredi.Graph.Suffix.Entry
+end
+end
+
+/-! ## GraphAt -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+set_option synthInstance.maxSize 4096
+set_option maxHeartbeats 1300000
+namespace Suffix
+
+open Replicas
+
+variable {k d a : ℕ} {Y : Type} [MeasurableSpace Y] [TopologicalSpace Y]
+    [BorelSpace Y] [MetrizableSpace Y] [SecondCountableTopology Y] [CompactSpace Y]
+    [StandardBorelSpace Y] [Nonempty Y]
+    {D : DiagramAt k d Y} {μ : ProbabilityMeasure (ShiftSpace k)}
+    {p : Ultrafilter Gamma} {α β : ProbabilityMeasure (space d Y)}
+    (L : Level D μ a) (S : Selected D a p)
+
+
+namespace Entry
+
+open Parts MeasurableSpace
+open Seeds.Grid (gridRef gridWit Scene Extra total uses visibleRule segment sceneInfo)
+open Moments.Listing (Record B)
+
+variable {L S} {K : Hierarchy.Keys D.ref} (R : Entry L S (gridRef K) (gridWit K D.wit))
+    (i₀ : Fin d)
+
+set_option linter.unusedSectionVars false
+
+open Seeds.Grid (visibleLaw scenario Success visibleLaw_prob each)
+open Moments.Listing (Family before after before_meas after_meas)
+variable {W : Seeds.Grid.Trial d (Record Y) → space d Y}
+    (F : Family d (D.Times Gamma))
+
+open Hierarchy (Aux uniform)
+open Moments.Listing (move move_local pack encode_meas)
+
+/-! # Actual moving records on the marked grid and their physical projection -/
+
+theorem readers (D : DiagramAt k d Y) :
+    ∃ f : Face d → Y → ShiftSpace k, (∀ i, Measurable (f i)) ∧ ∀ r, f (opposite r) = D.row r := by
+  classical
+  have hi : Function.Injective (opposite (d := d)) := by
+    intro i j h
+    by_contra he
+    have ht : i ∈ (opposite j).val := Finset.mem_erase.mpr ⟨he,Finset.mem_univ i⟩
+    rw [← h] at ht
+    exact Finset.notMem_erase i _ ht
+  let f (i : Face d) := if h : ∃ r, opposite r = i then D.row h.choose
+    else fun _ => (fun _ => false : ShiftSpace k)
+  refine ⟨f,fun i => ?_,fun r => ?_⟩
+  · unfold f
+    split
+    · exact D.meas _
+    · exact measurable_const
+  · have he : ∃ j, opposite j = opposite r := ⟨r,rfl⟩
+    simp only [f,dite_eq_left he,hi he.choose_spec]
+
+def presentMarks (K : Hierarchy.Keys D.ref) (a : ℕ) (F : Family d (D.Times Gamma))
+    (s : D.Times Gamma) (z : film d k Y × Aux (Face d)) :=
+  move K (production D a).maps F s (view 0 z.1.1,z.2)
+
+variable {f : Face d → Y → ShiftSpace k}
+
+theorem local_move (hf : ∀ i, Measurable (f i)) (s : D.Times Gamma) (j : Face (d+1)) :
+    Measurable[((R.live i₀).M j).prod inferInstance]
+      (fun z => wrap f (presentMarks K a F s z) j) := by
+  let _ : MeasurableSpace (film d k Y × Aux (Face d)) := ((R.live i₀).M j).prod inferInstance
+  refine Measurable.of_eval fun i => ?_
+  by_cases h : full i ≤ j
+  · simp only [wrap,mask,h,ite_true,pack]
+    have hv := (R.old_view i₀ i).mono ((R.live i₀).mono h) le_rfl
+    have hu : Measurable[(inferInstance : MeasurableSpace (Aux (Face d))),field unitInterval (Iic i)]
+        id := measurable_id.mono le_rfl (field_le _)
+    have hl : Measurable[((R.live i₀).M j).prod inferInstance,(R.live i₀).M j]
+        (Prod.fst : film d k Y × Aux (Face d) → film d k Y) :=
+      Measurable.of_comap_le le_sup_left
+    have hr : Measurable[((R.live i₀).M j).prod inferInstance]
+        (Prod.snd : film d k Y × Aux (Face d) → Aux (Face d)) :=
+      Measurable.of_comap_le le_sup_right
+    have hm := (move_local K (production D a).maps F s i).comp ((hv.comp hl).prodMk (hu.comp hr))
+    exact (encode_meas (hf i)).comp hm
+  · simp only [wrap,mask,h,ite_false]
+    exact measurable_const
+
+theorem moving_limit (hf : ∀ i, Measurable (f i)) (l : Bool) :
+    Tendsto (fun s => (Bits.independent (uniform (Face d)) ((R.live i₀).side l)).map
+      (fun z => exposeBoard (R.live i₀) (wrap f) (z.1,presentMarks K a F s z)))
+        (S.q : Filter (D.Times Gamma))
+        (𝓝 ((sourceLaw K R F l).map (exposeBoard (R.live i₀) (wrap f)))) := by
+  let b := Classical.arbitrary (B k)
+  let post := Prod.map (id : Fields.codes k (d+1) → Fields.codes k (d+1)) (mask (d := d) b)
+  have hc : Continuous post := continuous_id.prodMap (mask_cont _)
+  have ht := (ProbabilityMeasure.continuous_map hc).continuousAt.tendsto.comp
+    (source_converge K R F i₀ f hf l)
+  have hm (s : D.Times Gamma) : Measurable (presentMarks K a F s) :=
+    (Moments.Listing.move_meas K (production D a).maps F s).comp
+      (((view_meas _).comp (measurable_fst.comp measurable_fst)).prodMk measurable_snd)
+  have he {Z : Type} [MeasurableSpace Z] (π : ProbabilityMeasure Z) (u : Z → film d k Y)
+      (v : Z → data d Y) (hu : Measurable u) (hv : Measurable v) :
+      (π.map (fun z => ((R.live i₀).name (u z),pack f (v z)))).map post =
+      π.map (fun z => exposeBoard (R.live i₀) (wrap f) (u z,v z)) :=
+    ProbabilityMeasure.toMeasure_injective (Measure.map_map hc.measurable
+      (((R.live i₀).name_meas.comp hu).prodMk ((Moments.Listing.pack_meas hf).comp hv)))
+  have h0 := he (sourceLaw K R F l) Prod.fst Prod.snd measurable_fst measurable_snd
+  have ht' := ht.congr' (Eventually.of_forall fun s =>
+    he _ Prod.fst (presentMarks K a F s) measurable_fst (hm s))
+  exact h0 ▸ ht'
+
+end Entry
+end Suffix
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphLook -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+set_option synthInstance.maxSize 4096
+set_option maxHeartbeats 1300000
+namespace Suffix
+
+open Replicas
+
+variable {k d a : ℕ} {Y : Type} [MeasurableSpace Y] [TopologicalSpace Y]
+    [BorelSpace Y] [MetrizableSpace Y] [SecondCountableTopology Y] [CompactSpace Y]
+    [StandardBorelSpace Y] [Nonempty Y]
+    {D : DiagramAt k d Y} {μ : ProbabilityMeasure (ShiftSpace k)}
+    {p : Ultrafilter Gamma} {α β : ProbabilityMeasure (space d Y)}
+    (L : Level D μ a) (S : Selected D a p)
+
+
+namespace Entry
+
+open Parts MeasurableSpace
+open Seeds.Grid (gridRef gridWit Scene Extra total uses visibleRule segment sceneInfo)
+open Moments.Listing (Record B)
+
+variable {L S} {K : Hierarchy.Keys D.ref} (R : Entry L S (gridRef K) (gridWit K D.wit))
+    (i₀ : Fin d)
+
+set_option linter.unusedSectionVars false
+
+open Seeds.Grid (visibleLaw scenario Success visibleLaw_prob each)
+open Moments.Listing (Family before after before_meas after_meas)
+variable {W : Seeds.Grid.Trial d (Record Y) → space d Y}
+    (F : Family d (D.Times Gamma))
+
+open Hierarchy (Aux uniform)
+open Moments.Listing (move move_local pack encode_meas)
+
+/-! # Reading the old rows and the new identity row -/
+
+abbrev Port (d k : ℕ) := FaceCode k × Mask d (B k)
+
+def readRow (r : Fin (d+1)) : Port d k → ShiftSpace k :=
+  Fin.cases ((R.live i₀).read 0 ∘ Prod.fst) (fun i z => (z.2 (opposite i)).2.2.2) r
+
+theorem read_succ (r : Fin d) :
+    R.readRow i₀ r.succ = fun z => (z.2 (opposite r)).2.2.2 := by simp [readRow]
+
+theorem read_cont (r : Fin d) : Continuous (R.readRow i₀ r.succ) := by
+  rw [R.read_succ]; fun_prop
+
+theorem read_meas (r : Fin (d+1)) : Measurable (R.readRow i₀ r) := by
+  induction r using Fin.cases with
+  | zero => exact ((R.live i₀).read_meas 0).comp measurable_fst
+  | succ r => exact (R.read_cont i₀ r).measurable
+
+theorem row_succ (r : Fin d) (z : film d k Y) :
+    (R.live i₀).row r.succ z = D.rows (view 0 z.1) r :=
+  Adjoin.rows_old (R.adjoin i₀ allPos_inf (fun he => he rfl) (split_full K L.hierarchy (S.measurable L))) r z
+
+variable {f : Face d → Y → ShiftSpace k} (he : ∀ i, f (opposite i) = D.row i)
+
+include he in
+theorem project (r : Fin d) (z : film d k Y) (w : data d Y) :
+    R.readRow i₀ r.succ ((R.live i₀).name z (opposite r.succ),wrap f w (opposite r.succ)) =
+      D.rows (each after w) r := by
+  rw [R.read_succ]
+  simp only [opposite_succ,wrap,mask,le_refl,ite_true,pack,Moments.Listing.encode,he,
+    Diagram.rows,L.geometry]
+  rfl
+
+include he in
+theorem realization (hs : good K L S F W) (r : Fin (d+1)) :
+    ∀ᵐ z ∂((sourceLaw K R F false : Measure (Frame d k Y)).prod (total d)),
+      R.readRow i₀ r (window (R.live i₀) (wrap f) (opposite r) z).1 = (R.live i₀).row r (perform K W z) := by
+  induction r using Fin.cases with
+  | zero =>
+    refine Eventually.of_forall fun z => ?_
+    exact (R.live i₀).read_name 0 z.1.1
+  | succ r =>
+    filter_upwards [R.perform_center F hs false] with z hz
+    rw [R.row_succ,hz]
+    exact R.project i₀ he r z.1.1 z.1.2
+
+theorem origin_mp :
+    MeasurePreserving (fun z : film d k Y × Aux (Face d) => view 0 z.1.1)
+      (((R.live i₀).ρ : Measure _).prod (uniform (Face d))) (D.ref : Measure _) :=
+  (R.grid.reference 0).comp ((R.sample.project measurable_origin).comp measurePreserving_fst)
+
+end Entry
+end Suffix
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphCost -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+set_option synthInstance.maxSize 4096
+set_option maxHeartbeats 1300000
+namespace Suffix
+
+open Replicas
+
+variable {k d a : ℕ} {Y : Type} [MeasurableSpace Y] [TopologicalSpace Y]
+    [BorelSpace Y] [MetrizableSpace Y] [SecondCountableTopology Y] [CompactSpace Y]
+    [StandardBorelSpace Y] [Nonempty Y]
+    {D : DiagramAt k d Y} {μ : ProbabilityMeasure (ShiftSpace k)}
+    {p : Ultrafilter Gamma} {α β : ProbabilityMeasure (space d Y)}
+    (L : Level D μ a) (S : Selected D a p)
+
+
+namespace Entry
+
+open Parts MeasurableSpace
+open Seeds.Grid (gridRef gridWit Scene Extra total uses visibleRule segment sceneInfo)
+open Moments.Listing (Record B)
+
+variable {L S} {K : Hierarchy.Keys D.ref} (R : Entry L S (gridRef K) (gridWit K D.wit))
+    (i₀ : Fin d)
+
+set_option linter.unusedSectionVars false
+
+open Seeds.Grid (visibleLaw scenario Success visibleLaw_prob each)
+open Moments.Listing (Family before after before_meas after_meas)
+variable {W : Seeds.Grid.Trial d (Record Y) → space d Y}
+    (F : Family d (D.Times Gamma))
+
+open Hierarchy (Aux uniform)
+open Moments.Listing (move move_local pack encode_meas)
+
+/-! # Actual physical costs under the reference law -/
+
+variable {f : Face d → Y → ShiftSpace k} (he : ∀ i, f (opposite i) = D.row i)
+
+abbrev lead (d k : ℕ) (Y : Type) := film d k Y × Aux (Face d)
+abbrev prior := ((R.live i₀).ρ : Measure (film d k Y)).prod (uniform (Face d))
+
+def see (f : Face d → Y → ShiftSpace k) (r : Fin (d+1)) (s : D.Times Gamma) (z : lead d k Y) :=
+  R.readRow i₀ r ((R.live i₀).name z.1 (opposite r),wrap f (presentMarks K a F s z) (opposite r))
+
+include he in
+theorem see_row (r : Fin d) (s : D.Times Gamma) (z : lead d k Y) :
+    R.see i₀ F f r.succ s z = D.row r ((production D a).maps.act s (D.face r)
+      (view 0 z.1.1 (D.face r))) := by
+  unfold see
+  rw [R.project i₀ he]
+  rfl
+
+include he in
+theorem seen (r : Fin (d+1)) :
+    (R.readRow i₀ r = (R.live i₀).read r ∘ Prod.fst) ∨
+    (Continuous (R.readRow i₀ r) ∧ ∀ s,
+      MeasurePreserving (R.see i₀ F f r s) (R.prior i₀) (μ : Measure _)) := by
+  induction r using Fin.cases with
+  | zero => exact Or.inl rfl
+  | succ r =>
+    refine Or.inr ⟨R.read_cont i₀ r,fun s => ?_⟩
+    rw [funext (R.see_row i₀ F he r s)]
+    exact (L.diagonal.row_mp r).comp (((production D a).maps.mp s (D.face r)).comp
+      ((D.href _).comp (R.origin_mp i₀)))
+
+include he in
+theorem actual (r : Fin (d+1)) (A : Set (ShiftSpace k)) (hA : MeasurableSet A) :
+    Tendsto (fun s : D.Times Gamma => (R.prior i₀).real {z | ¬ (R.see i₀ F f r s z ∈ A ↔
+      (motion k (d+1) a 0).move r s.1 ((R.live i₀).row r z.1) ∈ A)})
+      (S.q : Filter (D.Times Gamma)) (𝓝 0) := by
+  induction r using Fin.cases with
+  | zero =>
+    have hz (s : D.Times Gamma) (z : lead d k Y) :
+        R.see i₀ F f 0 s z = (motion k (d+1) a 0).move 0 s.1 ((R.live i₀).row 0 z.1) := by
+      change (R.live i₀).read 0 ((R.live i₀).name z.1 (opposite 0)) =
+        symShift (active k a 0 s.1) ((R.live i₀).row 0 z.1)
+      rw [active_zero,shift_one]
+      exact (R.live i₀).read_name 0 z.1
+    simp only [hz,iff_self,not_true_eq_false,ofPred_false,measureReal_empty]
+    exact tendsto_const_nhds
+  | succ r =>
+    apply ((Presentation.admissible_iff.mp S.ok).2.1 r A hA).congr'
+    refine Eventually.of_forall fun s => ?_
+    have h := (D.href (D.face r)).comp (R.origin_mp i₀)
+    have ht := h.measureReal_preimage ((production D a).bad_meas r hA s).nullMeasurableSet
+    simp only [R.see_row i₀ F he,R.row_succ i₀]
+    exact ht.symm
+
+end Entry
+end Suffix
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphPerform -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+set_option synthInstance.maxSize 4096
+set_option maxHeartbeats 1300000
+namespace Suffix
+
+open Replicas
+
+variable {k d a : ℕ} {Y : Type} [MeasurableSpace Y] [TopologicalSpace Y]
+    [BorelSpace Y] [MetrizableSpace Y] [SecondCountableTopology Y] [CompactSpace Y]
+    [StandardBorelSpace Y] [Nonempty Y]
+    {D : DiagramAt k d Y} {μ : ProbabilityMeasure (ShiftSpace k)}
+    {p : Ultrafilter Gamma} {α β : ProbabilityMeasure (space d Y)}
+    (L : Level D μ a) (S : Selected D a p)
+
+
+namespace Entry
+
+open Parts MeasurableSpace
+open Seeds.Grid (gridRef gridWit Scene Extra total uses visibleRule segment sceneInfo)
+open Moments.Listing (Record B)
+
+variable {L S} {K : Hierarchy.Keys D.ref} (R : Entry L S (gridRef K) (gridWit K D.wit))
+    (i₀ : Fin d)
+
+set_option linter.unusedSectionVars false
+
+open Seeds.Grid (visibleLaw scenario Success visibleLaw_prob each)
+open Moments.Listing (Family before after before_meas after_meas)
+variable {W : Seeds.Grid.Trial d (Record Y) → space d Y}
+    (F : Family d (D.Times Gamma))
+
+/-! # Both input laws produce the very same reference output -/
+
+theorem perform_mp (hu : uses W) (hs : good K L S F W) (l : Bool) :
+    MeasurePreserving (perform K W)
+      ((sourceLaw K R F l : Measure (Frame d k Y)).prod (total d)) (R.ref : Measure _) := by
+  let _ := visibleLaw_prob K (marks K S F l) before_meas
+  let _ := visibleLaw_prob K (marks K S F l) after_meas
+  have h := ((observe_mp K R F l).prod (MeasurePreserving.id (total d))).comp swap_right
+  have hp := (film_physical K R F l).comp (((hs l).output).prod (MeasurePreserving.id Rejoin.V))
+  apply Seeds.Grid.push_mp h (perform_meas hu)
+  refine ⟨(perform_meas hu).comp h.measurable,?_⟩
+  refine (Measure.map_congr ?_).trans hp.map_eq
+  have h0 := Seeds.Grid.visibleLaw_origin K (marks K S F l) before_meas
+  have he := ((measurePreserving_fst (μ := visibleLaw K before (marks K S F l)) (ν := total d)).comp
+    (measurePreserving_fst (ν := Rejoin.V))).quasiMeasurePreserving.ae h0
+  filter_upwards [he] with z hz
+  refine Prod.ext rfl ?_
+  change (feed R l (z.1.1.1,z.2)).2 = physical R l (z.1.1.2,z.2)
+  change view 0 z.1.1.1 = each before z.1.1.2 at hz
+  simp only [feed,physical,originLabel,Function.comp_apply,hz]
+
+end Entry
+end Suffix
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphInsert -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+set_option synthInstance.maxSize 4096
+set_option maxHeartbeats 1300000
+namespace Suffix
+
+open Replicas
+
+variable {k d a : ℕ} {Y : Type} [MeasurableSpace Y] [TopologicalSpace Y]
+    [BorelSpace Y] [MetrizableSpace Y] [SecondCountableTopology Y] [CompactSpace Y]
+    [StandardBorelSpace Y] [Nonempty Y]
+    {D : DiagramAt k d Y} {μ : ProbabilityMeasure (ShiftSpace k)}
+    {p : Ultrafilter Gamma} {α β : ProbabilityMeasure (space d Y)}
+    (L : Level D μ a) (S : Selected D a p)
+
+
+namespace Entry
+
+open Parts MeasurableSpace
+open Seeds.Grid (gridRef gridWit Scene Extra total uses visibleRule segment sceneInfo)
+open Moments.Listing (Record B)
+
+variable {L S} {K : Hierarchy.Keys D.ref} (R : Entry L S (gridRef K) (gridWit K D.wit))
+    (i₀ : Fin d)
+
+set_option linter.unusedSectionVars false
+
+open Seeds.Grid (visibleLaw scenario Success visibleLaw_prob each)
+open Moments.Listing (Family before after before_meas after_meas)
+variable {W : Seeds.Grid.Trial d (Record Y) → space d Y}
+    (F : Family d (D.Times Gamma))
+
+open Hierarchy (Aux uniform)
+open Moments.Listing (move move_local pack encode_meas)
+
+/-! # Inserting one physical row without a sampling hypothesis -/
+
+def rule {f : Face d → Y → ShiftSpace k} (hf : ∀ i, Measurable (f i))
+    (he : ∀ i, f (opposite i) = D.row i) (hu : uses W) (hs : good K L S F W) :
+    Rule (R.live i₀) S.q Prod.fst (Mask d (B k)) (data d Y) (total d) (uniform (Face d)) where
+  box := wrap f
+  box_meas := wrap_meas hf
+  move := presentMarks K a F
+  local_move := R.local_move i₀ F hf
+  law := sourceLaw K R F
+  converge := R.moving_limit i₀ F hf
+  run := perform K W
+  sample := R.perform_mp F hu hs
+  locality := R.locality i₀ F f hu hs
+  read := R.readRow i₀
+  read_meas := R.read_meas i₀
+  fixed := R.seen i₀ F he
+  actual := R.actual i₀ F he
+  physical := R.realization i₀ F he hs
+
+include R in
+theorem insert_row (i : Fin d) : Reached μ p a (d+1) := by
+  obtain ⟨f,hf,he⟩ := readers D
+  obtain ⟨G,hc⟩ := Moments.Listing.capture K (production D a).maps
+  obtain ⟨ht,_,href,_⟩ := Presentation.admissible_iff.mp S.ok
+  obtain ⟨V,hu,h1,h2⟩ := Moments.Listing.realize K (production D a).maps G S.q hc
+    L.hierarchy D.href D.hwit href S.idem (S.stationary L)
+  have hs : good K L S G V := by
+    intro l
+    cases l
+    · exact h1
+    · exact h2
+  have hq : Tendsto Prod.fst (S.q : Filter (D.Times Gamma)) (p : Filter Gamma) := by
+    have heq := congrArg (fun u : Ultrafilter Gamma => (u : Filter Gamma)) ht
+    simp only [Ultrafilter.coe_map] at heq
+    exact heq.le
+  exact (R.rule i G hf he hu hs).trial.reached hq 0
+
+end Entry
+
+theorem extend_rows (k : ℕ) : ExtendRows k := by
+  intro ν _ r hr n b hn _ X m t bo co sc me sb E H h
+  let i : Fin n := ⟨0,hn⟩
+  let _ : Nonempty X := nonempty_of_isProbabilityMeasure (E.marg (opposite i) : Measure X)
+  obtain ⟨Q⟩ := select hr h
+  obtain ⟨K'⟩ := Hierarchy.keys_exist H.hierarchy
+  obtain ⟨J⟩ := make_entry H Q hn (Seeds.Grid.gridLaw K' H.hierarchy)
+  exact J.insert_row i
+
+end Suffix
+end Szemeredi.Graph
+end
+end
+
+/-! ## Main -/
+
+/-! # The mixed recurrence theorem in every length and the comparison bound -/
+
+section
+noncomputable section
+open Set MeasureTheory Filter
+open scoped Topology
+namespace Szemeredi
+
+universe u v
+
+/-- Unconditional realization of the limiting multiple self-joining. -/
+theorem seed_realization (k : ℕ) : Seeds.Realizable k :=
+  (Graph.Suffix.extend_rows k).realizable
+
+/-- Idempotent recurrence on the single universal symbolic system. -/
+theorem symbolic_recurrence (k : ℕ) : IdempotentRecurrence k :=
+  (Graph.Suffix.extend_rows k).recurrence
+
+/-- The mixed theorem. All numerical witnesses precede the group and system. -/
+theorem mixed_szemeredi (k : ℕ) (δ : ℝ) (hd : 0 < δ) : UniformMixed.{u,v} k δ :=
+  (Graph.Suffix.extend_rows k).mixed δ hd
+
+/-- Both positive and uniformly large intersections have the mixed property. -/
+theorem mixed_corners (k : ℕ) (δ : ℝ) (hd : 0 < δ) : UniformCorners.{u} k δ :=
+  (Graph.Suffix.extend_rows k).corners δ hd
+
+namespace Simplex
+attribute [local instance] Ultrafilter.semigroup
+
+theorem comparison (k : ℕ) : Comparison k :=
+  comparison_of_insertion (Graph.Suffix.extend_rows k)
+
+/-- Proposition A.1 and the idempotent limit assertion, for all groups. -/
+theorem quantitative_recurrence {k : ℕ} {δ : ℝ} (hδ : 0 < δ)
+    {G : Type u} [Group G] {X : Type v} [MeasurableSpace X] (P : PSystem k G X)
+    {A : Set X} (ha : MeasurableSet A) (hm : δ ≤ P.μ.real A)
+    (p : Ultrafilter G) (hp : p*p = p) :
+    ∃ c : ℝ, Tendsto (P.corr A) p (𝓝 c) ∧ envelope k δ ≤ c ∧
+      δ / (2-δ) * removal k (δ/2) ≤ envelope k δ ∧ 0 < δ / (2-δ) * removal k (δ/2) :=
+  (comparison k).proposition hδ P ha hm p hp
+
+end Simplex
+end Szemeredi
+end
+end
+
+/-! ## MixedConsequences -/
+
+/-! # Ordered finite unions and consequences of the mixed property -/
+section
+noncomputable section
+open Set
+namespace Szemeredi
+
+/-- The finite unions lemma with literal sets of indices. The range is
+zero-based. Only the nonempty subsets of this range are coloured. -/
+theorem finite_unions_finset {m : ℕ} (hm : 0 < m) (k : ℕ)
+    (c : ∀ A : Finset ℕ, A.Nonempty → A ⊆ Finset.range (U m k) → Fin m) :
+    ∃ T : List (Finset ℕ), T.length = k ∧
+      (∀ A ∈ T, A.Nonempty ∧ A ⊆ Finset.range (U m k)) ∧
+      T.Pairwise (fun A B => ∀ x ∈ A, ∀ y ∈ B, x < y) ∧
+      ∃ i, ∀ D : Finset (Finset ℕ), D ⊆ T.toFinset → D.Nonempty →
+        ∃ (hn : (D.biUnion id).Nonempty) (hs : D.biUnion id ⊆ Finset.range (U m k)),
+          c _ hn hs = i := by
+  let extend (A : Finset ℕ) :=
+    if h : A.Nonempty ∧ A ⊆ Finset.range (U m k) then c A h.1 h.2 else ⟨0,hm⟩
+  obtain ⟨T,⟨hl,hs,hn⟩,i,hi⟩ := finite_unions m k fun t => extend t.toFinset
+  have hblocks (A : Finset ℕ) (hA : A ∈ T.map List.toFinset) :
+      A.Nonempty ∧ A ⊆ Finset.range (U m k) := by
+    obtain ⟨t,ht,rfl⟩ := List.mem_map.mp hA
+    obtain ⟨x,hx⟩ := List.exists_mem_of_ne_nil t (hn t ht)
+    refine ⟨⟨x,List.mem_toFinset.mpr hx⟩,fun y hy => Finset.mem_range.mpr (List.mem_range.mp ?_)⟩
+    exact hs.subset (List.mem_flatten.mpr ⟨t,ht,List.mem_toFinset.mp hy⟩)
+  refine ⟨T.map List.toFinset,by simp [hl],hblocks,?_,i,?_⟩
+  · rw [List.pairwise_map]
+    have h := (List.pairwise_flatten.mp (List.pairwise_lt_range.sublist hs)).2
+    exact h.imp fun hh x hx y hy =>
+      hh x (List.mem_toFinset.mp hx) y (List.mem_toFinset.mp hy)
+  intro D hd hd'
+  let V := T.filter (fun t => decide (t.toFinset ∈ D))
+  have hV (t : List ℕ) : t ∈ V ↔ t ∈ T ∧ t.toFinset ∈ D := by simp [V]
+  have ht (A : Finset ℕ) (hA : A ∈ D) : ∃ t ∈ V, t.toFinset = A := by
+    obtain ⟨t,hT,rfl⟩ := List.mem_map.mp (List.mem_toFinset.mp (hd hA))
+    exact ⟨t,(hV _).mpr ⟨hT,hA⟩,rfl⟩
+  obtain ⟨A,hA⟩ := hd'
+  obtain ⟨x,hx⟩ := (hblocks _ (List.mem_toFinset.mp (hd hA))).1
+  have hne : (D.biUnion id).Nonempty := ⟨x,Finset.mem_biUnion.mpr ⟨A,hA,hx⟩⟩
+  have hsb : D.biUnion id ⊆ Finset.range (U m k) := by
+    intro y hy
+    obtain ⟨B,hB,hy'⟩ := Finset.mem_biUnion.mp hy
+    exact (hblocks B (List.mem_toFinset.mp (hd hB))).2 hy'
+  have he : V.flatten.toFinset = D.biUnion id := by
+    ext y
+    rw [List.mem_toFinset,List.mem_flatten,Finset.mem_biUnion]
+    constructor
+    · rintro ⟨t,ht,hy⟩
+      exact ⟨t.toFinset,((hV t).mp ht).2,List.mem_toFinset.mpr hy⟩
+    · rintro ⟨B,hB,hy⟩
+      obtain ⟨t,hv,rfl⟩ := ht B hB
+      exact ⟨t,hv,List.mem_toFinset.mp hy⟩
+  obtain ⟨t,hv,_⟩ := ht A hA
+  have hh := hi V List.filter_sublist (List.ne_nil_of_mem hv)
+  refine ⟨hne,hsb,?_⟩
+  simpa only [he,extend,dite_eq_left (And.intro hne hsb)] using hh
+
+variable {G : Type*} [Group G] {N : Set G} {r q s : ℕ} {γ : ℝ}
+
+theorem IPstar.one_mem (h : IPstar q N) : (1 : G) ∈ N := by
+  obtain ⟨_,⟨t,ht,_,rfl⟩,hn⟩ := h (List.replicate q 1) (List.length_replicate ..)
+  obtain ⟨n,_,rfl⟩ := List.sublist_replicate_iff.mp ht
+  simpa using hn
+
+theorem common_subset (F : Finset G) (hF : 1 ∈ F) : common N F ⊆ N := by
+  intro g hg
+  simpa using hg 1 hF
+
+theorem one_mem_common (F : Finset G) : 1 ∈ common N F ↔ (↑F : Set G) ⊆ N := by
+  constructor
+  · exact fun h x hx => by simpa using h x hx
+  · exact fun h x hx => by simpa using h hx
+
+theorem IPstar.common_subset {F : Finset G} (h : IPstar q (common N F)) : (↑F : Set G) ⊆ N :=
+  (one_mem_common F).mp h.one_mem
+
+theorem Mixed.rank (hn : Mixed s r q γ N) (hs : 0 < s) : IPstar r N := by
+  intro l hl
+  obtain ⟨t,hb,ht,hF,_⟩ := hn l hl
+  have hne : t ≠ [] := List.ne_nil_of_length_pos (ht.symm ▸ hs)
+  have hm : t.prod ∈ FP t := ⟨t,.refl _,hne,rfl⟩
+  exact ⟨_,hb.subset hm,hF (mem_fullFP.mpr (Or.inr hm))⟩
+
+theorem Mixed.density [Countable G] (hn : Mixed s r q γ N) : γ ≤ dmp N := by
+  obtain ⟨t,_,_,_,_,hd⟩ := hn (List.replicate r 1) (List.length_replicate ..)
+  exact hd.trans (dmp_mono (common_subset (fullFP t) (mem_fullFP.mpr (Or.inl rfl))))
+
+theorem common_single (N : Set G) (a : G) :
+    common N (fullFP [a]) = N ∩ ((a * ·) ⁻¹' N) := by
+  classical
+  ext g
+  simp [common,fullFP,List.sublists]
+
+theorem Mixed.order_one (hn : Mixed 1 r q γ N) (l : List G) (hl : l.length = r) :
+    ∃ a ∈ FP l, a ∈ N ∧ IPstar q (N ∩ ((a * ·) ⁻¹' N)) ∧
+      γ ≤ dmp (N ∩ ((a * ·) ⁻¹' N)) := by
+  obtain ⟨t,hb,ht,hN,hq,hd⟩ := hn l hl
+  obtain ⟨a,rfl⟩ := List.length_eq_one_iff.mp ht
+  have hm : a ∈ FP [a] := ⟨[a],.refl _,by simp,by simp⟩
+  rw [common_single] at hq hd
+  exact ⟨_,hb.subset hm,hN (mem_fullFP.mpr (Or.inr hm)),hq,hd⟩
+
+end Szemeredi
+end
+end
+
+/-! ## TreeSharp -/
+
+/-! # The radius-two dependency neighbourhood and its exact cardinality -/
+section
+noncomputable section
+open Set FreeGroup MeasureTheory Filter ProbabilityTheory
+namespace Szemeredi.Tree
+open NullIP (Letter letter flip)
+
+theorem offset_some (a : Letter) : offset (some a) = letter a := by
+  apply FreeGroup.toWord_injective
+  rcases a with ⟨i,_|_⟩ <;> simp [offset,FreeGroup.toWord_inv,FreeGroup.invRev]
+
+def walkWord : Site (Fin 2) × Site (Fin 2) → List Letter
+  | (none,none) => []
+  | (some a,none) => [a]
+  | (none,some b) => [flip b]
+  | (some a,some b) => if a = b then [] else [flip b,a]
+
+theorem walk_toWord (s : Site (Fin 2) × Site (Fin 2)) :
+    ((offset s.2)⁻¹ * offset s.1).toWord = walkWord s := by
+  rcases s with ⟨_|a,_|b⟩
+  · simp [offset,walkWord]
+  · change ((offset (some b))⁻¹ * 1).toWord = [flip b]
+    rw [offset_some,mul_one,← NullIP.letter_flip,NullIP.toWord_letter]
+  · change ((1:F)⁻¹ * offset (some a)).toWord = [a]
+    rw [offset_some,inv_one,one_mul,NullIP.toWord_letter]
+  · simp only [walkWord,offset_some]
+    split
+    · next h => simp [h]
+    · next h =>
+        have he := (NullIP.ends_letter (flip b)).concat (NullIP.ends_letter a)
+          (NullIP.link_flip.mpr h).symm
+        rw [← NullIP.letter_flip,he]
+        simp only [NullIP.toWord_letter,List.singleton_append]
+
+set_option maxRecDepth 4096 in
+theorem walk_word_count : (Finset.univ.image walkWord).card = 17 := by decide
+
+theorem near_exact (x : F) : (near x).card = 17 := by
+  let f (y : F) := (y*x⁻¹).toWord
+  have hf : Function.Injective f := fun _ _ he => mul_right_cancel (FreeGroup.toWord_injective he)
+  rw [← Finset.card_image_of_injective _ hf,near,Finset.image_image]
+  have he : f ∘ (fun p : Site (Fin 2) × Site (Fin 2) => (offset p.2)⁻¹ * (offset p.1*x)) =
+      walkWord := by
+    funext p
+    simp only [Function.comp_apply,f,← mul_assoc,mul_inv_cancel_right,walk_toWord]
+  rw [he,walk_word_count]
+
+theorem near_iff (x y : F) : y ∈ near x ↔ (y*x⁻¹).norm ≤ 2 := by
+  constructor
+  · intro h
+    obtain ⟨p,_,rfl⟩ := Finset.mem_image.mp h
+    rw [← mul_assoc,mul_inv_cancel_right,FreeGroup.norm,walk_toWord]
+    rcases p with ⟨_|a,_|b⟩ <;> simp [walkWord]
+    split <;> simp
+  · intro h
+    have hr : FreeGroup.mk (y*x⁻¹).toWord = y*x⁻¹ := FreeGroup.mk_toWord
+    rw [FreeGroup.norm] at h
+    apply Finset.mem_image.mpr
+    have he : ∀ a b : Site (Fin 2), (offset b)⁻¹ * offset a = y*x⁻¹ →
+        (offset b)⁻¹ * (offset a*x) = y := by
+      intro a b hab
+      rw [← mul_assoc,hab,inv_mul_cancel_right]
+    cases hw : (y*x⁻¹).toWord with
+    | nil =>
+      rw [hw] at hr
+      refine ⟨(none,none),Finset.mem_univ _,he _ _ ?_⟩
+      change (1 : F) = y*x⁻¹ at hr
+      simpa [offset] using hr
+    | cons a l =>
+      cases l with
+      | nil =>
+        rw [hw] at hr
+        refine ⟨(some a,none),Finset.mem_univ _,he _ _ ?_⟩
+        rw [offset_some,show (offset none : F) = 1 from rfl,inv_one,one_mul]
+        exact hr
+      | cons b l =>
+        have hl : l = [] := by rw [hw] at h; simpa using h
+        subst l
+        rw [hw,show [a,b] = [a] ++ [b] from rfl,← FreeGroup.mul_mk] at hr
+        refine ⟨(some b,some (flip a)),Finset.mem_univ _,he _ _ ?_⟩
+        rw [offset_some,offset_some,NullIP.letter_flip,inv_inv]
+        exact hr
+
+theorem ball_two : (ball 2).card = 17 := by
+  have h : ball 2 = near (1 : F) := by ext; simp [near_iff]
+  rw [h,near_exact]
+
+variable {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω} [IsProbabilityMeasure μ]
+  {U : F → Ω → ℝ}
+
+theorem variance_seventeen (hm : ∀ x, Measurable (U x)) (hi : iIndepFun U μ)
+    (hl : ∀ x, μ.map (U x) = unitLaw) {W : Finset F} (hw : W.Nonempty) :
+    (∫ ω, (frequency (minima (fun x => U x ω)) W - 1/5)^2 ∂μ) ≤ 17 / (W.card : ℝ) := by
+  have hp : IsProbabilityMeasure unitLaw := by
+    constructor
+    simp [unitLaw,Real.volume_Icc]
+  have h := (variance_bound (selected U) (selected_meas hm) (selected_mass hm hi hl)
+    near (K := 17) (fun x => (near_exact x).le) (selected_pair hm hi)
+    W (Finset.card_pos.mpr hw)).2
+  simpa [observed_eq,Site] using h
+
+end Szemeredi.Tree
+end
+end
+
+/-! ## WAPDual -/
+
+/-! # Decomposing real bounded linear functionals into differences of means -/
+section
+noncomputable section
+open Set
+open scoped BoundedContinuousFunction
+namespace Szemeredi.Amenable
+
+variable (S : Type*) [Monoid S] [TopologicalSpace S]
+
+abbrev Pair := (S →ᵇ ℝ) × (S →ᵇ ℝ)
+
+def pairCone : PointedCone ℝ (Pair S) where
+  carrier := {x | (∀ s, 0 ≤ x.1 s) ∧ ∀ s, 0 ≤ x.2 s}
+  zero_mem' := ⟨fun _ => le_rfl,fun _ => le_rfl⟩
+  add_mem' := by
+    rintro x y ⟨a,b⟩ ⟨c,d⟩
+    exact ⟨fun s => add_nonneg (a s) (c s),fun s => add_nonneg (b s) (d s)⟩
+  smul_mem' := by
+    rintro ⟨r,hr⟩ x ⟨a,b⟩
+    exact ⟨fun s => mul_nonneg hr (a s),fun s => mul_nonneg hr (b s)⟩
+
+def constantSum : Submodule ℝ (Pair S) where
+  carrier := {x | ∀ s, x.1 s + x.2 s = x.1 1 + x.2 1}
+  zero_mem' := fun _ => rfl
+  add_mem' := by
+    intro x y hx hy s
+    change x.1 s + y.1 s + (x.2 s + y.2 s) = x.1 1 + y.1 1 + (x.2 1 + y.2 1)
+    linarith [hx s,hy s]
+  smul_mem' := by
+    intro c x hx s
+    change c * x.1 s + c * x.2 s = c * x.1 1 + c * x.2 1
+    rw [← mul_add,hx, mul_add]
+
+variable {S}
+
+def pairValue (L : (S →ᵇ ℝ) →L[ℝ] ℝ) : Pair S →ₗ[ℝ] ℝ where
+  toFun x := L x.1 + (‖L‖+1) * (x.1 1+x.2 1)
+  map_add' x y := by simp only [Prod.fst_add,Prod.snd_add,add_apply,map_add]; ring
+  map_smul' r x := by
+    simp only [Prod.smul_fst,Prod.smul_snd,smul_apply,map_smul,RingHom.id_apply,smul_eq_mul]
+    ring
+
+theorem norm_bound (L : (S →ᵇ ℝ) →L[ℝ] ℝ) {f : S →ᵇ ℝ} {b : ℝ}
+    (hf : ∀ x, 0 ≤ f x) (hb : ∀ x, f x ≤ b) :
+    -(‖L‖ * b) ≤ L f := by
+  have h : ‖f‖ ≤ b := (BoundedContinuousFunction.norm_le ((hf 1).trans (hb 1))).mpr
+    (fun x => by rw [Real.norm_of_nonneg (hf x)]; exact hb x)
+  have hh := (L.le_opNorm f).trans (mul_le_mul_of_nonneg_left h (norm_nonneg _))
+  rw [Real.norm_eq_abs] at hh
+  exact (abs_le.mp hh).1
+
+omit [Monoid S] in
+theorem mean_of_positive (P : (S →ᵇ ℝ) →ₗ[ℝ] ℝ)
+    (hp : ∀ f, (∀ x, 0 ≤ f x) → 0 ≤ P f) (hn : 0 < P 1) :
+    ∃ m : Mean S, ∀ f, P f = P 1 * m.M f := by
+  refine ⟨⟨(P 1)⁻¹ • P,?_,?_⟩,?_⟩
+  · exact inv_mul_cancel₀ hn.ne'
+  · intro f g h
+    have h' := hp (g-f) (fun x => sub_nonneg.mpr (h x))
+    rw [map_sub] at h'
+    exact mul_le_mul_of_nonneg_left (sub_nonneg.mp h') (inv_nonneg.mpr hn.le)
+  intro f
+  exact (mul_inv_cancel_left₀ hn.ne' (P f)).symm
+
+/-- A positive extension on pairs whose sum is constant gives the
+difference decomposition with strictly positive coefficients. -/
+theorem dual_means (L : (S →ᵇ ℝ) →L[ℝ] ℝ) :
+    ∃ (a b : ℝ) (m n : Mean S), ∀ f, L f = a * m.M f - b * n.M f := by
+  let e := (pairValue L).toPMap (constantSum S)
+  have hpos : ∀ v : e.domain, (v : Pair S) ∈ pairCone S → 0 ≤ e v := by
+    rintro v ⟨h₁,h₂⟩
+    let b := v.val.1 1 + v.val.2 1
+    have hb : 0 ≤ b := add_nonneg (h₁ 1) (h₂ 1)
+    have hc : ∀ x, v.val.1 x + v.val.2 x = b := v.prop
+    have h := norm_bound L h₁ (b := b) (fun x => by linarith [h₂ x,hc x])
+    change 0 ≤ L v.val.1 + (‖L‖+1)*b
+    linarith
+  have hd : ∀ y : Pair S, ∃ v : e.domain, (v : Pair S) + y ∈ pairCone S := by
+    intro y
+    refine ⟨⟨(BoundedContinuousFunction.const S ‖y.1‖,BoundedContinuousFunction.const S ‖y.2‖),
+      fun _ => rfl⟩,?_,?_⟩
+    · intro x
+      change 0 ≤ ‖y.1‖ + y.1 x
+      have h := y.1.norm_coe_le_norm x
+      rw [Real.norm_eq_abs] at h
+      linarith [(abs_le.mp h).1]
+    intro x
+    change 0 ≤ ‖y.2‖ + y.2 x
+    have h := y.2.norm_coe_le_norm x
+    rw [Real.norm_eq_abs] at h
+    linarith [(abs_le.mp h).1]
+  obtain ⟨P,he,hP⟩ := riesz_extension (pairCone S) e hpos hd
+  let A := P.comp (LinearMap.inl ℝ (S →ᵇ ℝ) (S →ᵇ ℝ))
+  let B := P.comp (LinearMap.inr ℝ (S →ᵇ ℝ) (S →ᵇ ℝ))
+  have ha : 0 < A 1 := by
+    change 0 < P (1,0)
+    rw [he ⟨(1,0),fun _ => rfl⟩]
+    change 0 < L 1 + (‖L‖+1) * (1+0)
+    linarith [norm_bound L (f := 1) (fun _ => zero_le_one) (b := 1) (fun _ => le_rfl)]
+  have hb : 0 < B 1 := by
+    change 0 < P (0,1)
+    rw [he ⟨(0,1),fun _ => rfl⟩]
+    change 0 < L 0 + (‖L‖+1) * (0+1)
+    rw [map_zero]
+    positivity
+  obtain ⟨m,hm⟩ := mean_of_positive A (fun f hf => hP (f,0) ⟨hf,fun _ => le_rfl⟩) ha
+  obtain ⟨n,hn⟩ := mean_of_positive B (fun f hf => hP (0,f) ⟨fun _ => le_rfl,hf⟩) hb
+  refine ⟨A 1,B 1,m,n,fun f => ?_⟩
+  rw [← hm,← hn]
+  change L f = P (f,0) - P (0,f)
+  rw [← map_sub,show ((f,0) : Pair S) - (0,f) = (f,-f) by simp]
+  have h : (f,-f) ∈ constantSum S := by
+    intro x
+    simp
+  rw [he ⟨_,h⟩]
+  change L f = L f + (‖L‖+1) * (f 1 + -f 1)
+  simp
+
+end Szemeredi.Amenable
+end
+end
+
+/-! ## WAPWeak -/
+
+/-! # The weak compactness definition and the iterated-limit criterion -/
+section
+noncomputable section
+open Set Filter MeasureTheory TopologicalSpace
+open scoped Topology BoundedContinuousFunction
+namespace Szemeredi.Amenable
+
+variable {S : Type*} [TopologicalSpace S]
+
+section
+variable {𝕜 : Type*} [RCLike 𝕜]
+
+abbrev weak (f : S →ᵇ 𝕜) := toWeakSpace 𝕜 (S →ᵇ 𝕜) f
+abbrev unweak (w : WeakSpace 𝕜 (S →ᵇ 𝕜)) := (toWeakSpace 𝕜 (S →ᵇ 𝕜)).symm w
+
+theorem weak_eval (L : (S →ᵇ 𝕜) →L[𝕜] 𝕜) :
+    Continuous (fun w : WeakSpace 𝕜 (S →ᵇ 𝕜) => L (unweak w)) :=
+  WeakBilin.eval_continuous (topDualPairing 𝕜 (S →ᵇ 𝕜)).flip L
+
+theorem weak_t2 : T2Space (WeakSpace 𝕜 (S →ᵇ 𝕜)) := by
+  constructor
+  intro x y h
+  obtain ⟨s,hs⟩ : ∃ s, unweak x s ≠ unweak y s := by
+    by_contra! he
+    exact h ((toWeakSpace 𝕜 _).symm.injective (BoundedContinuousFunction.ext he))
+  let e := fun w : WeakSpace 𝕜 (S →ᵇ 𝕜) => unweak w s
+  have hc : Continuous e := weak_eval (BoundedContinuousFunction.evalCLM 𝕜 s)
+  obtain ⟨U,V,hu,hv,hx,hy,hd⟩ := t2_separation hs
+  exact ⟨_,_,hu.preimage hc,hv.preimage hc,hx,hy,hd.preimage e⟩
+
+def RelWeakCompact {I : Type*} (v : I → S →ᵇ 𝕜) : Prop :=
+  IsCompact (closure (range fun i => weak (v i)))
+
+end
+
+def ultraEval (p : Ultrafilter S) : (S →ᵇ ℝ) →L[ℝ] ℝ :=
+  LinearMap.mkContinuous
+    { toFun := fun f : S →ᵇ ℝ => bLim f p
+      map_add' := fun f g => bLim_of_tendsto
+        ((tendsto_bLim f.norm_coe_le_norm p).add (tendsto_bLim g.norm_coe_le_norm p))
+      map_smul' := fun c f => bLim_of_tendsto ((tendsto_bLim f.norm_coe_le_norm p).const_mul c) }
+    1 (fun f => by rw [one_mul]; exact bLim_norm f.norm_coe_le_norm p)
+
+theorem double_limit {I : Type*} {v : I → S →ᵇ ℝ} (h : RelWeakCompact v)
+    (p : Ultrafilter S) (q : Ultrafilter I) :
+    bLim (fun s => bLim (fun i => v i s) q) p = bLim (fun i => bLim (v i) p) q := by
+  let F i := weak (v i)
+  have hl : (↑(q.map F) : Filter _) ≤ 𝓟 (closure (range F)) := by
+    rw [Ultrafilter.coe_map,le_principal_iff,Filter.mem_map]
+    exact Eventually.of_forall fun i => subset_closure (mem_range_self i)
+  obtain ⟨z,_,hz⟩ := IsCompact.ultrafilter_le_nhds h _ hl
+  rw [Ultrafilter.coe_map] at hz
+  have he (L : (S →ᵇ ℝ) →L[ℝ] ℝ) : bLim (fun i => L (v i)) q = L (unweak z) :=
+    bLim_of_tendsto ((weak_eval L).continuousAt.tendsto.comp (show Tendsto F q (𝓝 z) from hz))
+  have hh (s) : bLim (fun i => v i s) q = unweak z s := he (BoundedContinuousFunction.evalCLM ℝ s)
+  rw [show (fun s => bLim (fun i => v i s) q) = unweak z from funext hh]
+  exact (he (ultraEval p)).symm
+
+variable [Monoid S] [DiscreteTopology S]
+
+section
+variable {X Y : Type*} [TopologicalSpace X] [CompactSpace X] [T2Space X]
+    [MeasurableSpace X] [BorelSpace X] [TopologicalSpace Y] [FirstCountableTopology Y]
+
+/-- A bounded separately continuous matrix on compact charts is weakly
+continuous in the column variable when restricted to any set of rows. -/
+theorem weak_continuous (i : S → X) (u : Y → S →ᵇ ℝ) (P : X → Y → ℝ)
+    (hx : ∀ y, Continuous (fun x => P x y)) (hy : ∀ x, Continuous (P x))
+    {M : ℝ} (hb : ∀ x y, ‖P x y‖ ≤ M) (he : ∀ y s, u y s = P (i s) y) :
+    Continuous (fun y => weak (u y)) := by
+  have hc (m : Mean S) : Continuous (fun y => m.M (u y)) := by
+    obtain ⟨μ,hμ⟩ := realize m i
+    have hf : Continuous (fun y => ∫ x, P x y ∂(μ : Measure X)) :=
+      continuous_of_dominated (F := fun y x => P x y) (fun y => (hx y).aestronglyMeasurable)
+        (fun y => Eventually.of_forall fun x => hb x y) (integrable_const M)
+        (Eventually.of_forall hy)
+    exact hf.congr (fun y => (hμ _ (hx y)).trans (congrArg m.M
+      (BoundedContinuousFunction.ext fun s => (he y s).symm)))
+  apply WeakBilin.continuous_of_continuous_eval (topDualPairing ℝ (S →ᵇ ℝ)).flip
+  intro L
+  obtain ⟨a,b,m,n,hL⟩ := dual_means L
+  exact ((continuous_const.mul (hc m)).sub (continuous_const.mul (hc n))).congr
+    (fun y => (hL (u y)).symm)
+
+end
+
+def WeakWAP (f : S →ᵇ ℝ) : Prop := RelWeakCompact (fun t => rightTr t f)
+def WeakWAPLeft (f : S →ᵇ ℝ) : Prop := RelWeakCompact (fun t => tr t f)
+
+theorem WeakWAP.wap {f : S →ᵇ ℝ} (h : WeakWAP f) : WAP f := fun p q => double_limit h p q
+
+theorem WeakWAPLeft.wap {f : S →ᵇ ℝ} (h : WeakWAPLeft f) : WAP f :=
+  fun p q => (double_limit h q p).symm
+
+def asFunction {g : S → S → ℝ} {M : ℝ} (h : ∀ s t, ‖g s t‖ ≤ M) (x : chart g) : S →ᵇ ℝ :=
+  BoundedContinuousFunction.mkOfDiscrete x.val (M+M) fun a b => by
+    rw [dist_eq_norm]
+    exact (norm_sub_le _ _).trans (add_le_add (chart_bound h x _) (chart_bound h x _))
+
+omit [Monoid S] in
+theorem compact_chart {g : S → S → ℝ} {M : ℝ} (h : ∀ s t, ‖g s t‖ ≤ M)
+    (hc : Continuous fun x => weak (asFunction h x))
+    (v : S → S →ᵇ ℝ) (he : ∀ t s, v t s = g s t) : RelWeakCompact v := by
+  have := chart_compact h
+  have := weak_t2 (𝕜 := ℝ) (S := S)
+  have hr := isCompact_range hc
+  apply hr.of_isClosed_subset isClosed_closure
+  apply closure_minimal _ hr.isClosed
+  rintro _ ⟨t,rfl⟩
+  refine ⟨chartPoint g t,?_⟩
+  exact congrArg weak (BoundedContinuousFunction.ext fun s =>
+    (chartPoint_val g t s).trans (he t s).symm)
+
+variable [Countable S] {f : S →ᵇ ℝ}
+
+theorem WAP.weak_right (hf : WAP f) : WeakWAP f := by
+  have := chart_compact (rowBound f)
+  apply compact_chart (matBound f) _ _ (fun _ _ => rfl)
+  refine weak_continuous (chartPoint (Function.swap (mat f))) _ (pairing f)
+    (pairing_cont_left hf) (pairing_cont_right hf) pairing_bound ?_
+  intro y s
+  change y.val s = pairing f (chartProj _ (pure s)) y
+  rw [pairing_left hf,bLim_pure]
+
+theorem WAP.weak_left (hf : WAP f) : WeakWAPLeft f := by
+  have := chart_compact (matBound f)
+  apply compact_chart (rowBound f) _ _ (fun _ _ => rfl)
+  refine weak_continuous (chartPoint (mat f)) _ (fun y x => pairing f x y)
+    (pairing_cont_right hf) (pairing_cont_left hf) (fun y x => pairing_bound x y) ?_
+  intro x t
+  change x.val t = pairing f x (chartProj _ (pure t))
+  rw [pairing_right hf,bLim_pure]
+
+theorem weak_iff_double : WeakWAP f ↔ WAP f := ⟨WeakWAP.wap,WAP.weak_right⟩
+
+theorem weak_iff_left : WeakWAP f ↔ WeakWAPLeft f :=
+  ⟨fun h => h.wap.weak_left,fun h => h.wap.weak_right⟩
+
+end Szemeredi.Amenable
+end
+end
+
+/-! ## WAPAlgebra -/
+
+/-! # The closed translation-invariant algebra of real WAP functions -/
+section
+noncomputable section
+open Set Filter
+open scoped Topology BoundedContinuousFunction
+namespace Szemeredi.Amenable
+
+section
+variable {S : Type*} [TopologicalSpace S] [DiscreteTopology S]
+
+def reindex (a : S → S) (f : S →ᵇ ℝ) : S →ᵇ ℝ :=
+  f.compContinuous ⟨a,continuous_of_discreteTopology⟩
+
+theorem reindex_norm (a : S → S) (f : S →ᵇ ℝ) : ‖reindex a f‖ ≤ ‖f‖ :=
+  f.norm_compContinuous_le _
+
+def along (a : S → S → S) (p : Ultrafilter S) (f : S →ᵇ ℝ) : S →ᵇ ℝ :=
+  BoundedContinuousFunction.mkOfDiscrete (fun s => ultraEval p (reindex (a s) f))
+    (‖f‖+‖f‖) fun s t => by
+      rw [dist_eq_norm]
+      have h (x) : ‖ultraEval p (reindex (a x) f)‖ ≤ ‖f‖ :=
+        bLim_norm (fun t => f.norm_coe_le_norm (a x t)) p
+      exact (norm_sub_le _ _).trans (add_le_add (h s) (h t))
+
+def alongL (a : S → S → S) (p : Ultrafilter S) : (S →ᵇ ℝ) →L[ℝ] (S →ᵇ ℝ) :=
+  LinearMap.mkContinuous
+    { toFun := along a p
+      map_add' := fun f g => BoundedContinuousFunction.ext fun s =>
+        map_add (ultraEval p) (reindex (a s) f) (reindex (a s) g)
+      map_smul' := fun c f => BoundedContinuousFunction.ext fun s =>
+        map_smul (ultraEval p) c (reindex (a s) f) }
+    1 (fun f => by
+      rw [one_mul]
+      exact (BoundedContinuousFunction.norm_le (norm_nonneg f)).mpr fun s =>
+        bLim_norm (fun t => f.norm_coe_le_norm (a s t)) p)
+
+omit [DiscreteTopology S] in
+theorem ultraEval_mul (p : Ultrafilter S) (f g : S →ᵇ ℝ) :
+    ultraEval p (f*g) = ultraEval p f * ultraEval p g :=
+  bLim_of_tendsto ((tendsto_bLim f.norm_coe_le_norm p).mul (tendsto_bLim g.norm_coe_le_norm p))
+
+theorem alongL_mul (a : S → S → S) (p : Ultrafilter S) (f g : S →ᵇ ℝ) :
+    alongL a p (f*g) = alongL a p f * alongL a p g :=
+  BoundedContinuousFunction.ext fun s => ultraEval_mul p (reindex (a s) f) (reindex (a s) g)
+
+omit [TopologicalSpace S] [DiscreteTopology S] in
+theorem bLim_map {I : Type*} {f : S → ℝ}
+    (a : I → S) (p : Ultrafilter I) {C : ℝ} (hc : ∀ x, ‖f x‖ ≤ C) :
+    bLim f (p.map a) = bLim (fun i => f (a i)) p := by
+  have ht := tendsto_bLim hc (p.map a)
+  rw [Ultrafilter.coe_map] at ht
+  exact (bLim_of_tendsto (show Tendsto (fun i => f (a i)) p (𝓝 (bLim f (p.map a))) from
+    ht.comp (show Tendsto a p (Filter.map a p) from le_rfl))).symm
+
+end
+
+variable {S : Type*} [Monoid S] [TopologicalSpace S] [DiscreteTopology S] {f g : S →ᵇ ℝ}
+
+def test (p q : Ultrafilter S) :=
+  (ultraEval p).comp (alongL (· * ·) q) - (ultraEval q).comp (alongL (fun t s => s*t) p)
+
+theorem test_iff : WAP f ↔ ∀ p q, test p q f = 0 :=
+  ⟨fun h p q => sub_eq_zero.mpr (h p q),fun h p q => sub_eq_zero.mp (h p q)⟩
+
+theorem closed_wap : IsClosed {f : S →ᵇ ℝ | WAP f} := by
+  simp only [test_iff,ofPred_forall]
+  exact isClosed_iInter fun p => isClosed_iInter fun q =>
+    isClosed_eq (test p q).continuous continuous_const
+
+theorem WAP.add (hf : WAP f) (hg : WAP g) : WAP (f+g) := by
+  rw [test_iff] at hf hg ⊢
+  intro p q
+  rw [map_add,hf,hg,zero_add]
+
+theorem WAP.mul (hf : WAP f) (hg : WAP g) : WAP (f*g) := by
+  intro p q
+  change ultraEval p (alongL (· * ·) q (f*g)) = ultraEval q (alongL (fun t s => s*t) p (f*g))
+  rw [alongL_mul,alongL_mul,ultraEval_mul,ultraEval_mul]
+  exact congrArg₂ (· * ·) (hf p q) (hg p q)
+
+theorem WAP.left (hf : WAP f) (a : S) : WAP (tr a f) := by
+  intro p q
+  have h := hf (p.map (a * ·)) q
+  rw [bLim_map _ _ (fun s => bLim_norm (fun t => f.norm_coe_le_norm (s*t)) q)] at h
+  simp_rw [bLim_map (a * ·) p (fun s => f.norm_coe_le_norm (s*_))] at h
+  simpa only [tr_apply,mul_assoc] using h
+
+theorem WAP.right (hf : WAP f) (a : S) : WAP (rightTr a f) := by
+  intro p q
+  have h := hf p (q.map (· * a))
+  rw [bLim_map _ _ (fun t => bLim_norm (fun s => f.norm_coe_le_norm (s*t)) p)] at h
+  simp_rw [bLim_map (· * a) q (fun t => f.norm_coe_le_norm (_*t))] at h
+  change bLim (fun s => bLim (fun t => f (s*t*a)) q) p =
+    bLim (fun t => bLim (fun s => f (s*t*a)) p) q
+  simpa only [mul_assoc] using h
+
+def wapAlgebra (S : Type*) [Monoid S] [TopologicalSpace S] [DiscreteTopology S] :
+    Subalgebra ℝ (S →ᵇ ℝ) where
+  carrier := {f | WAP f}
+  mul_mem' := WAP.mul
+  add_mem' := WAP.add
+  algebraMap_mem' r := by
+    have h : algebraMap ℝ (S →ᵇ ℝ) r = BoundedContinuousFunction.const S r := by
+      ext
+      simp
+    rw [h]
+    exact wap_const _
+  zero_mem' := wap_const _
+  one_mem' := wap_const _
+
+end Szemeredi.Amenable
+end
+end
+
+/-! ## WAPContents -/
+
+/-! # Intrinsic means on the weakly almost periodic algebra
+
+The hypothesis on a mean in §2.5 only concerns the weakly almost periodic
+algebra. Positive extension to the full bounded-function space is a theorem,
+and does not impose any invariance outside that algebra.
+-/
+
+section
+noncomputable section
+open Set
+open scoped BoundedContinuousFunction
+namespace Szemeredi.Amenable
+
+variable {S : Type*} [Monoid S] [TopologicalSpace S] [DiscreteTopology S] [Countable S]
+
+def weakAlgebra (S : Type*) [Monoid S] [TopologicalSpace S] [DiscreteTopology S]
+    [Countable S] : Subalgebra ℝ (S →ᵇ ℝ) where
+  carrier := {f | WeakWAP f}
+  mul_mem' := fun hf hg => (WeakWAP.wap hf |>.mul (WeakWAP.wap hg)).weak_right
+  add_mem' := fun hf hg => (WeakWAP.wap hf |>.add (WeakWAP.wap hg)).weak_right
+  algebraMap_mem' r := WAP.weak_right ((wapAlgebra S).algebraMap_mem r)
+  zero_mem' := (wap_const (S := S) 0).weak_right
+  one_mem' := (wap_const (S := S) 1).weak_right
+
+theorem weakAlgebra_eq : weakAlgebra S = wapAlgebra S :=
+  SetLike.ext fun _ => weak_iff_double
+
+def leftOnWeak (s : S) (f : weakAlgebra S) : weakAlgebra S :=
+  ⟨tr s f.val, ((show WeakWAP f.val from f.prop).wap.left s).weak_right⟩
+
+def rightOnWeak (s : S) (f : weakAlgebra S) : weakAlgebra S :=
+  ⟨rightTr s f.val, ((show WeakWAP f.val from f.prop).wap.right s).weak_right⟩
+
+structure WAPMean (S : Type*) [Monoid S] [TopologicalSpace S] [DiscreteTopology S]
+    [Countable S] where
+  M : ↥(weakAlgebra S) →ₗ[ℝ] ℝ
+  normed : M 1 = 1
+  positive : ∀ f : weakAlgebra S, (∀ s, 0 ≤ f.val s) → 0 ≤ M f
+
+namespace WAPMean
+
+def Left (m : WAPMean S) := ∀ s f, m.M (leftOnWeak s f) = m.M f
+def Right (m : WAPMean S) := ∀ s f, m.M (rightOnWeak s f) = m.M f
+def Invariant (m : WAPMean S) := m.Left ∧ m.Right
+
+/-- Positive extension, with no assumption of invariance. -/
+theorem extension (m : WAPMean S) :
+    ∃ n : Mean S, ∀ f : weakAlgebra S, n.M f.val = m.M f := by
+  let C : PointedCone ℝ (S →ᵇ ℝ) :=
+    { carrier := {f | ∀ s, 0 ≤ f s}
+      zero_mem' := fun _ => le_rfl
+      add_mem' := fun hf hg s => add_nonneg (hf s) (hg s)
+      smul_mem' := fun c _ hf s => mul_nonneg c.prop (hf s) }
+  let e : (S →ᵇ ℝ) →ₗ.[ℝ] ℝ := ⟨(weakAlgebra S).toSubmodule,m.M⟩
+  have hp : ∀ v : e.domain, (v : S →ᵇ ℝ) ∈ C → 0 ≤ e v := m.positive
+  have hd : ∀ y : S →ᵇ ℝ, ∃ v : e.domain, (v : S →ᵇ ℝ) + y ∈ C := by
+    intro y
+    refine ⟨⟨BoundedContinuousFunction.const S ‖y‖,
+      (wap_const (S := S) ‖y‖).weak_right⟩, fun s => ?_⟩
+    change 0 ≤ ‖y‖ + y s
+    have h : |y s| ≤ ‖y‖ := by simpa only [Real.norm_eq_abs] using y.norm_coe_le_norm s
+    linarith [(abs_le.mp h).1]
+  obtain ⟨M,hM,hpM⟩ := riesz_extension C e hp hd
+  have hm : M 1 = 1 := (hM (1 : weakAlgebra S)).trans m.normed
+  have hmono : ∀ f g : S →ᵇ ℝ, (∀ x, f x ≤ g x) → M f ≤ M g := by
+    intro f g h
+    exact sub_nonneg.mp ((map_sub M g f) ▸ hpM (g-f) (fun x => sub_nonneg.mpr (h x)))
+  exact ⟨⟨M,hm,hmono⟩,hM⟩
+
+theorem extend_invariant {m : WAPMean S} (hm : m.Invariant) :
+    ∃ n : Mean S, WAPInvariant n ∧ ∀ f : weakAlgebra S, n.M f.val = m.M f := by
+  obtain ⟨n,hn⟩ := m.extension
+  refine ⟨n,?_,hn⟩
+  intro f hf s
+  let w : weakAlgebra S := ⟨f,hf.weak_right⟩
+  exact ⟨(hn (leftOnWeak s w)).trans ((hm.1 s w).trans (hn w).symm),
+    (hn (rightOnWeak s w)).trans ((hm.2 s w).trans (hn w).symm)⟩
+
+def lower (m : WAPMean S) (B : Set S) :=
+  sSup {r | ∃ f : weakAlgebra S, (∀ x, f.val x ≤ ind B x) ∧ m.M f = r}
+
+def upper (m : WAPMean S) (B : Set S) :=
+  sInf {r | ∃ f : weakAlgebra S, (∀ x, ind B x ≤ f.val x) ∧ m.M f = r}
+
+variable {m : WAPMean S} {n : Mean S}
+
+theorem lower_eq (hn : ∀ f : weakAlgebra S, n.M f.val = m.M f) (B : Set S) :
+    m.lower B = lowerWAP n B := by
+  apply congrArg sSup
+  ext r
+  constructor
+  · rintro ⟨f,hf,rfl⟩
+    exact ⟨_, WeakWAP.wap f.prop,hf,hn f⟩
+  · rintro ⟨f,hf,hb,rfl⟩
+    exact ⟨⟨f,hf.weak_right⟩,hb,(hn ⟨f,hf.weak_right⟩).symm⟩
+
+theorem upper_eq (hn : ∀ f : weakAlgebra S, n.M f.val = m.M f) (B : Set S) :
+    m.upper B = upperWAP n B := by
+  apply congrArg sInf
+  ext r
+  constructor
+  · rintro ⟨f,hf,rfl⟩
+    exact ⟨_, WeakWAP.wap f.prop,hf,hn f⟩
+  · rintro ⟨f,hf,hb,rfl⟩
+    exact ⟨⟨f,hf.weak_right⟩,hb,(hn ⟨f,hf.weak_right⟩).symm⟩
+
+/-- Proposition 2.10 with an intrinsic invariant mean. -/
+theorem bounds (hm : m.Invariant) (B : Set S) :
+    0 ≤ m.lower B ∧ m.lower B ≤ dmp B ∧ dmp B ≤ m.upper B ∧ m.upper B ≤ 1 := by
+  obtain ⟨p,hp,h⟩ := extend_invariant hm
+  rw [lower_eq h,upper_eq h]
+  obtain ⟨l,u⟩ := wap_bounds p hp B
+  exact ⟨lowerWAP_nonneg p hp B,l,u,upperWAP_le_one p hp B⟩
+
+theorem indicator (hm : m.Invariant) {B : Set S} (hB : WeakWAP (ind B)) :
+    dmp B = m.M ⟨ind B,hB⟩ := by
+  obtain ⟨p,hp,h⟩ := extend_invariant hm
+  exact (wap_indicator p hp B hB.wap).trans (h ⟨_,hB⟩)
+
+theorem complement (hm : m.Invariant) (B : Set S) : m.upper B = 1 - m.lower Bᶜ := by
+  obtain ⟨p,hp,h⟩ := extend_invariant hm
+  rw [upper_eq h,lower_eq h]
+  apply le_antisymm
+  · apply le_sub_comm.mp
+    refine csSup_le ⟨_,_,wap_const 0,ind_nonneg _,rfl⟩ ?_
+    rintro _ ⟨f,hf,hb,rfl⟩
+    apply le_sub_comm.mpr
+    have hcomp : ∀ x, ind B x ≤ (1 - f) x := by
+      intro x
+      have hh := hb x
+      by_cases hx : x ∈ B <;> simp [ind_apply,hx] at hh ⊢ <;> linarith
+    refine csInf_le ⟨dmp B,?_⟩ ⟨_,wap_compl hf,hcomp,by rw [map_sub,p.normed]⟩
+    rintro _ ⟨g,hg,hb,rfl⟩
+    exact majorant p hp hg B hb
+  · refine le_csInf ⟨_,_,wap_const 1,ind_le_one _,rfl⟩ ?_
+    rintro _ ⟨f,hf,hb,rfl⟩
+    apply sub_le_comm.mp
+    have hcomp : ∀ x, (1 - f) x ≤ ind Bᶜ x := by
+      intro x
+      have hh := hb x
+      by_cases hx : x ∈ B <;> simp [ind_apply,hx] at hh ⊢ <;> linarith
+    refine le_csSup ⟨dmp Bᶜ,?_⟩ ⟨_,wap_compl hf,hcomp,by rw [map_sub,p.normed]⟩
+    rintro _ ⟨g,hg,hb,rfl⟩
+    exact minorant g p hp hg Bᶜ hb
+
+end WAPMean
+end Szemeredi.Amenable
+end
+end
+
+/-! ## WAPCommutation -/
+
+/-! # Commutation of means and uniform approximation in the WAP algebra -/
+
+section
+noncomputable section
+open Set MeasureTheory Filter TopologicalSpace
+open scoped Topology BoundedContinuousFunction
+namespace Szemeredi.Amenable
+
+variable {S : Type*} [Monoid S] [TopologicalSpace S] [DiscreteTopology S]
+
+def leftAverage (m : Mean S) (f : S →ᵇ ℝ) : S →ᵇ ℝ :=
+  BoundedContinuousFunction.mkOfDiscrete (fun t => m.M (rightTr t f)) (‖f‖+‖f‖) fun a b => by
+    have h (u : S) : |m.M (rightTr u f)| ≤ ‖f‖ :=
+      (m.bound _).trans (reindex_norm (fun t => t*u) f)
+    rw [Real.dist_eq]
+    exact (abs_sub _ _).trans (add_le_add (h a) (h b))
+
+variable [Countable S] {f : S →ᵇ ℝ}
+
+/-- Commutation of arbitrary bounded means on the multiplication matrix
+of a WAP function. The double integral is on the compact orbit charts. -/
+theorem commute_means (hf : WAP f) (m q : Mean S) :
+    m.M (smooth q f) = q.M (leftAverage m f) := by
+  let X := chart (Function.swap (mat f))
+  let Y := chart (mat f)
+  have : CompactSpace X := chart_compact (rowBound f)
+  have : CompactSpace Y := chart_compact (matBound f)
+  let i := chartPoint (Function.swap (mat f))
+  let j := chartPoint (mat f)
+  obtain ⟨μ,hμ⟩ := realize m i
+  obtain ⟨ν,hν⟩ := realize q j
+  let P := pairing f
+  have hleft (y : Y) : Continuous (fun x => P x y) := pairing_cont_left hf y
+  have hright (x : X) : Continuous (P x) := pairing_cont_right hf x
+  have hI : Integrable (Function.uncurry P) ((μ : Measure X).prod (ν : Measure Y)) := by
+    have hmeas := measurable_uncurry_of_continuous_of_measurable (u := P)
+      hleft (fun x => (hright x).measurable)
+    exact Integrable.of_bound hmeas.aestronglyMeasurable ‖f‖
+      (Eventually.of_forall fun z => pairing_bound z.1 z.2)
+  have hF : Continuous (fun x : X => ∫ y, P x y ∂(ν : Measure Y)) :=
+    continuous_of_dominated (F := P) (fun x => (hright x).aestronglyMeasurable)
+      (fun x => Eventually.of_forall fun y => pairing_bound x y) (integrable_const ‖f‖)
+      (Eventually.of_forall hleft)
+  have hG : Continuous (fun y : Y => ∫ x, P x y ∂(μ : Measure X)) :=
+    continuous_of_dominated (F := fun y x => P x y) (fun y => (hleft y).aestronglyMeasurable)
+      (fun y => Eventually.of_forall fun x => pairing_bound x y) (integrable_const ‖f‖)
+      (Eventually.of_forall hright)
+  have h₁ : observe i _ hF = smooth q f := by
+    ext s
+    change (∫ y, P (i s) y ∂(ν : Measure Y)) = q.M (tr s f)
+    rw [hν _ (hright _)]
+    exact congrArg q.M (BoundedContinuousFunction.ext fun t => pairing_eval hf s t)
+  have h₂ : observe j _ hG = leftAverage m f := by
+    ext t
+    change (∫ x, P x (j t) ∂(μ : Measure X)) = m.M (rightTr t f)
+    rw [hμ _ (hleft _)]
+    exact congrArg m.M (BoundedContinuousFunction.ext fun s => pairing_eval hf s t)
+  rw [← h₁,← h₂,← hμ _ hF,← hν _ hG]
+  exact integral_integral_swap hI
+
+omit [Monoid S] [Countable S] [DiscreteTopology S] in
+theorem in_hull_of_dual_eval {v : S → S →ᵇ ℝ} {u : S →ᵇ ℝ} (m : Mean S)
+    (he : ∀ L : (S →ᵇ ℝ) →L[ℝ] ℝ,
+      ∃ w : S →ᵇ ℝ, L u = m.M w ∧ ∀ s, w s = L (v s)) :
+    u ∈ closure (convexHull ℝ (range v)) := by
+  by_contra hu
+  obtain ⟨L,r,hlo,hhi⟩ := geometric_hahn_banach_closed_point
+    (convex_convexHull _ _).closure isClosed_closure hu
+  obtain ⟨w,hw,hs⟩ := he L
+  have h : m.M w ≤ m.M (BoundedContinuousFunction.const S r) :=
+    m.mono _ _ fun s => (hs s).le.trans (hlo _ (subset_closure
+      (subset_convexHull ℝ _ (mem_range_self s)))).le
+  rw [m.const_value,← hw] at h
+  exact hhi.not_ge h
+
+/-- Even an arbitrary mean acting on right translates produces a function
+in the norm-closed convex hull of those translates. -/
+theorem smooth_in_hull (hf : WAP f) (q : Mean S) :
+    smooth q f ∈ closure (convexHull ℝ (range fun t => rightTr t f)) := by
+  apply in_hull_of_dual_eval q
+  intro L
+  obtain ⟨a,b,m,n,hL⟩ := dual_means L
+  refine ⟨a • leftAverage m f - b • leftAverage n f,?_,fun s => (hL (rightTr s f)).symm⟩
+  rw [hL,commute_means hf,commute_means hf,map_sub,map_smul,map_smul,smul_eq_mul,smul_eq_mul]
+
+theorem leftAverage_in_hull (hf : WAP f) (m : Mean S) :
+    leftAverage m f ∈ closure (convexHull ℝ (range fun s => tr s f)) := by
+  apply in_hull_of_dual_eval m
+  intro L
+  obtain ⟨a,b,q,r,hL⟩ := dual_means L
+  refine ⟨a • smooth q f - b • smooth r f,?_,fun s => (hL (tr s f)).symm⟩
+  rw [hL,← commute_means hf,← commute_means hf,map_sub,map_smul,map_smul,smul_eq_mul,smul_eq_mul]
+
+theorem WAP.smooth (hf : WAP f) (q : Mean S) : WAP (Amenable.smooth q f) := by
+  apply closure_minimal _ closed_wap (smooth_in_hull hf q)
+  refine convexHull_min ?_ (wapAlgebra S).toSubmodule.convex
+  rintro _ ⟨t,rfl⟩
+  exact hf.right t
+
+namespace WAPMean
+variable {m n : WAPMean S}
+
+theorem uniform_approx (hm : m.Right) (w : weakAlgebra S) :
+    BoundedContinuousFunction.const S (m.M w) ∈
+      closure (convexHull ℝ (range fun s => tr s w.val)) := by
+  obtain ⟨p,hp⟩ := m.extension
+  have he : BoundedContinuousFunction.const S (m.M w) = leftAverage p w.val := by
+    ext t
+    exact ((hp (rightOnWeak t w)).trans (hm t w)).symm
+  rw [he]
+  exact leftAverage_in_hull (WeakWAP.wap w.prop) p
+
+theorem unique (hm : m.Right) (hn : n.Left) (w : weakAlgebra S) : m.M w = n.M w := by
+  obtain ⟨p,hp⟩ := m.extension
+  obtain ⟨q,hq⟩ := n.extension
+  have h₁ : leftAverage p w.val = BoundedContinuousFunction.const S (m.M w) := by
+    ext t
+    exact (hp (rightOnWeak t w)).trans (hm t w)
+  have h₂ : smooth q w.val = BoundedContinuousFunction.const S (n.M w) := by
+    ext t
+    exact (hq (leftOnWeak t w)).trans (hn t w)
+  have h := commute_means (WeakWAP.wap w.prop) p q
+  rwa [h₁,h₂,p.const_value,q.const_value,eq_comm] at h
+
+end WAPMean
+end Szemeredi.Amenable
+end
+end
+
+/-! ## WAPExtremes -/
+
+/-! # Vanishing lower WAP content for either orientation of thickness -/
+
+section
+noncomputable section
+open Set Filter
+open scoped Topology BoundedContinuousFunction
+namespace Szemeredi.Amenable
+
+theorem RelWeakCompact.value_nonpos {S I : Type*} [TopologicalSpace S]
+    {v : I → S →ᵇ ℝ} (hv : RelWeakCompact v) (m : Mean S) {c : ℝ}
+    (hconst : ∀ i, m.M (v i) = c) (h : ∀ F : Finset S, ∃ i, ∀ s ∈ F, v i s ≤ 0) :
+    c ≤ 0 := by
+  classical
+  choose i hi using h
+  let p := Ultrafilter.of (atTop : Filter (Finset S))
+  let g := fun F => weak (v (i F))
+  have hl : (↑(p.map g) : Filter _) ≤ 𝓟 (closure (range fun j => weak (v j))) := by
+    rw [Ultrafilter.coe_map,le_principal_iff,Filter.mem_map]
+    exact Eventually.of_forall fun F => subset_closure (mem_range_self (i F))
+  obtain ⟨w,_,hw⟩ := IsCompact.ultrafilter_le_nhds hv _ hl
+  rw [Ultrafilter.coe_map] at hw
+  have he (L : (S →ᵇ ℝ) →L[ℝ] ℝ) :
+      Tendsto (fun F => L (v (i F))) p (𝓝 (L (unweak w))) :=
+    (weak_eval L).continuousAt.tendsto.comp (show Tendsto g p (𝓝 w) from hw)
+  have hn (s : S) : unweak w s ≤ 0 := by
+    apply le_of_tendsto (he (BoundedContinuousFunction.evalCLM ℝ s))
+    have hs : ∀ᶠ F : Finset S in p, {s} ≤ F :=
+      (eventually_ge_atTop {s}).filter_mono (Ultrafilter.of_le _)
+    filter_upwards [hs] with F hF
+    exact hi F s (hF (Finset.mem_singleton_self s))
+  let L := m.M.mkContinuous 1 fun f => by rw [one_mul,Real.norm_eq_abs]; exact m.bound f
+  have ht : Tendsto (fun F => m.M (v (i F))) p (𝓝 (m.M (unweak w))) := he L
+  simp_rw [hconst] at ht
+  rw [← tendsto_nhds_unique ht tendsto_const_nhds]
+  exact (m.mono _ 0 hn).trans_eq (map_zero _)
+
+namespace WAPMean
+variable {S : Type*} [Monoid S] [TopologicalSpace S] [DiscreteTopology S] [Countable S]
+  {m : WAPMean S} {B : Set S}
+
+theorem lower_zero_left (hm : m.Invariant)
+    (h : ∀ F : Finset S, ∃ t, ∀ s ∈ F, t*s ∈ Bᶜ) : m.lower B = 0 := by
+  apply le_antisymm _ (bounds hm B).1
+  obtain ⟨p,hp,hp'⟩ := extend_invariant hm
+  rw [lower_eq hp']
+  refine csSup_le ⟨_,_,wap_const 0,ind_nonneg _,rfl⟩ ?_
+  rintro _ ⟨f,hf,hb,rfl⟩
+  refine RelWeakCompact.value_nonpos hf.weak_left p (fun i => (hp f hf i).1) ?_
+  intro F
+  obtain ⟨t,ht⟩ := h F
+  refine ⟨t,fun s hs => (hb (t*s)).trans ?_⟩
+  have hts : t*s ∉ B := ht s hs
+  simp [ind_apply,hts]
+
+theorem lower_zero_right (hm : m.Invariant) (h : RightThick Bᶜ) : m.lower B = 0 := by
+  obtain ⟨p,hp,hp'⟩ := extend_invariant hm
+  rw [lower_eq hp']
+  exact lowerWAP_zero p hp B ((dmp_one_iff _).mpr h)
+
+end WAPMean
+end Szemeredi.Amenable
+end
+end
+
+/-! ## WAPMinimal -/
+
+/-! # A compact minimal subsystem of a weakly compact orbit
+
+For a countable group the uniform norm on a WAP orbit hull is separable.
+Baire's theorem supplies a relatively open set small for this norm.
+Minimality and the isometric translation action then yield a finite
+uniform net made of translates of a single element.
+-/
+
+section
+noncomputable section
+open Set Filter TopologicalSpace
+open scoped Topology BoundedContinuousFunction
+namespace Szemeredi.Amenable.Ryll
+
+variable {G : Type*} [Group G]
+
+def shift (a : G) (x : G → ℝ) : G → ℝ := fun t => x (t*a)
+
+theorem shift_cont (a : G) : Continuous (shift a) :=
+  continuous_pi fun t => continuous_apply (t*a)
+
+def Stable (K : Set (G → ℝ)) := ∀ a x, x ∈ K → shift a x ∈ K
+
+def pieces (K : Set (G → ℝ)) : Set (Set (G → ℝ)) :=
+  {H | H ⊆ K ∧ IsCompact H ∧ H.Nonempty ∧ Stable H}
+
+variable {K H : Set (G → ℝ)}
+
+theorem minimal (hk : IsCompact K) (hn : K.Nonempty) (hs : Stable K) :
+    ∃ H, Minimal (· ∈ pieces K) H := by
+  have ch : ∀ c ⊆ pieces K, IsChain (· ⊆ ·) c → c.Nonempty →
+      ∃ Z ∈ pieces K, ∀ s ∈ c, Z ⊆ s := by
+    intro c hc hd hn'
+    have : Nonempty c := hn'.to_subtype
+    have he : IsClosed (⋂₀ c) := isClosed_sInter fun _ h => (hc h).2.1.isClosed
+    obtain ⟨P,hP⟩ := hn'
+    have hu := (sInter_subset_of_mem hP).trans (hc hP).1
+    refine ⟨⋂₀ c,⟨hu,hk.of_isClosed_subset he hu,?_,?_⟩,fun _ h => sInter_subset_of_mem h⟩
+    · exact IsCompact.nonempty_sInter_of_directed_nonempty_isCompact_isClosed
+        (show IsChain (· ⊇ ·) c from hd.symm).directedOn
+        (fun _ h => (hc h).2.2.1) (fun _ h => (hc h).2.1)
+        (fun _ h => (hc h).2.1.isClosed)
+    · exact fun a x hx => mem_sInter.mpr fun _ h => (hc h).2.2.2 a x (mem_sInter.mp hx _ h)
+  obtain ⟨H,_,hH⟩ := zorn_superset_nonempty (pieces K) ch K ⟨Subset.rfl,hk,hn,hs⟩
+  exact ⟨H,hH⟩
+
+/-- Any relatively open nonempty piece is hit within a common finite
+set of right shifts of every element of a minimal subsystem. -/
+theorem returns (hm : Minimal (· ∈ pieces K) H) {U : Set (G → ℝ)}
+    (ho : IsOpen U) (hu : (H ∩ U).Nonempty) :
+    ∃ D : Finset G, ∀ x ∈ H, ∃ a ∈ D, shift a x ∈ U := by
+  obtain ⟨hK,hc,_,hs⟩ := hm.prop
+  let E := ⋂ a : G, shift a ⁻¹' Uᶜ
+  have he : IsClosed E := isClosed_iInter fun a => ho.isClosed_compl.preimage (shift_cont a)
+  have hsE : Stable E := by
+    intro a x hx
+    refine mem_iInter.mpr fun b => ?_
+    have hh : shift b (shift a x) = shift (b*a) x := by
+      ext t
+      simp [shift,mul_assoc]
+    exact show shift b (shift a x) ∈ Uᶜ from hh.symm ▸
+      (show shift (b*a) x ∈ Uᶜ from mem_iInter.mp hx (b*a))
+  have cover : H ⊆ ⋃ a : G, shift a ⁻¹' U := by
+    intro x hx
+    by_contra hn
+    have hxE : x ∈ E := mem_iInter.mpr fun a h => hn (mem_iUnion.mpr ⟨a,h⟩)
+    have hmin : H ∩ E = H :=
+      hm.eq_of_subset ⟨inter_subset_left.trans hK,hc.inter_right he,⟨x,hx,hxE⟩,
+        fun a y hy => ⟨hs a y hy.1,hsE a y hy.2⟩⟩ inter_subset_left
+    obtain ⟨v,hv,hvU⟩ := hu
+    have hve : v ∈ H ∩ E := hmin.symm ▸ hv
+    have hv' : shift 1 v ∈ Uᶜ := mem_iInter.mp hve.2 1
+    have hv1 : shift 1 v = v := by ext t; simp [shift]
+    exact hv' (hv1.symm ▸ hvU)
+  obtain ⟨D,hD⟩ := hc.elim_finite_subcover _ (fun a => ho.preimage (shift_cont a)) cover
+  refine ⟨D,fun x hx => ?_⟩
+  obtain ⟨a,ha,hax⟩ := mem_iUnion₂.mp (hD hx)
+  exact ⟨a,ha,hax⟩
+
+variable [TopologicalSpace G] [Countable G]
+
+omit [Group G] in
+theorem small (hc : IsCompact H) (hn : H.Nonempty)
+    {V : Set (G →ᵇ ℝ)} (hV : IsSeparable V) (hv : ∀ x ∈ H, ∃ v ∈ V, ⇑v = x)
+    (ε : ℝ) (he : 0 < ε) :
+    ∃ U : Set (G → ℝ), IsOpen U ∧ (H ∩ U).Nonempty ∧
+      ∀ x ∈ H ∩ U, ∀ y ∈ H ∩ U, ∀ t, dist (x t) (y t) ≤ ε := by
+  have : CompactSpace H := isCompact_iff_compactSpace.mp hc
+  have : Nonempty H := hn.to_subtype
+  obtain ⟨D,_,hD,hd⟩ := hV.exists_countable_dense_subset
+  have : Countable D := hD.to_subtype
+  let E (d : D) : Set H := ⋂ t, {x | dist (x.val t) (d.val t) ≤ ε/2}
+  have hE (d) : IsClosed (E d) := isClosed_iInter fun t =>
+    isClosed_le (((continuous_apply t).comp continuous_subtype_val).dist continuous_const)
+      continuous_const
+  have hcov : ⋃ d, E d = univ := by
+    refine eq_univ_of_forall fun x => ?_
+    obtain ⟨v,hvV,hx⟩ := hv x.val x.prop
+    obtain ⟨d,hdD,hdv⟩ := Metric.mem_closure_iff.mp (hd hvV) _ (half_pos he)
+    refine mem_iUnion.mpr ⟨⟨d,hdD⟩,mem_iInter.mpr fun t => ?_⟩
+    change dist (x.val t) (d t) ≤ ε/2
+    rw [← hx]
+    exact (BoundedContinuousFunction.dist_coe_le_dist t).trans hdv.le
+  obtain ⟨d,x,hx⟩ := nonempty_interior_of_iUnion_of_closed hE hcov
+  obtain ⟨U,ho,hu⟩ := isOpen_induced_iff.mp (show IsOpen (interior (E d)) from isOpen_interior)
+  have hh (y : G → ℝ) (hy : y ∈ H ∩ U) (t : G) : dist (y t) (d.val t) ≤ ε/2 := by
+    have h : (⟨y,hy.1⟩ : H) ∈ interior (E d) := by rw [← hu]; exact hy.2
+    exact mem_iInter.mp (interior_subset h) t
+  rw [← hu] at hx
+  refine ⟨U,ho,⟨x.val,x.prop,hx⟩,fun y hy z hz t => ?_⟩
+  exact (dist_triangle_right (y t) (z t) (d.val t)).trans
+    ((add_le_add (hh y hy t) (hh z hz t)).trans_eq (add_halves ε))
+
+/-- Every nonconstant point has a finite collection of right shifts which
+simultaneously lower at least one sample at each argument. -/
+theorem low (hm : Minimal (· ∈ pieces K) H)
+    {V : Set (G →ᵇ ℝ)} (hV : IsSeparable V) (hv : ∀ x ∈ H, ∃ v ∈ V, ⇑v = x)
+    {x : G → ℝ} (hx : x ∈ H) {s : G} {c : ℝ} (hl : x s < c) :
+    ∃ F : Finset G, ∀ t, ∃ a ∈ F, x (t*a) ≤ c := by
+  classical
+  obtain ⟨_,hc,hn,hs⟩ := hm.prop
+  obtain ⟨U,ho,hu,hd⟩ := small hc hn hV hv _ (sub_pos.mpr hl)
+  obtain ⟨D,hD⟩ := returns hm ho hu
+  obtain ⟨b,_,hb⟩ := hD x hx
+  refine ⟨D.image (fun a => a⁻¹ * b),fun t => ?_⟩
+  have hy := hs (t⁻¹*s) x hx
+  obtain ⟨a,ha,haz⟩ := hD _ hy
+  refine ⟨_,Finset.mem_image_of_mem _ ha,?_⟩
+  have h := hd _ ⟨hs b x hx,hb⟩ _ ⟨hs a _ hy,haz⟩ (t*a⁻¹)
+  simp only [shift,Real.dist_eq,mul_assoc,inv_mul_cancel_left,mul_inv_cancel_left] at h
+  linarith [le_abs_self (x (t*(a⁻¹*b)) - x s)]
+
+end Szemeredi.Amenable.Ryll
+end
+end
+
+/-! ## WAPGroup -/
+
+/-! # The Ryll–Nardzewski conclusion for a countable discrete group -/
+
+section
+noncomputable section
+open Set Filter TopologicalSpace
+open scoped Topology BoundedContinuousFunction
+namespace Szemeredi.Amenable.Ryll
+
+variable {G : Type*} [Group G] [TopologicalSpace G] [DiscreteTopology G]
+
+def point (a : G) : Mean G where
+  M := (BoundedContinuousFunction.evalCLM ℝ a (β := ℝ)).toLinearMap
+  normed := rfl
+  mono := fun _ _ h => h a
+
+def average (F : Finset G) (hF : F.Nonempty) : Mean G where
+  M := {
+    toFun f := (∑ s ∈ F, f s) / F.card
+    map_add' := fun f g => by simp [Finset.sum_add_distrib,add_div]
+    map_smul' := fun c f => by simp [smul_eq_mul]; rw [← Finset.mul_sum,mul_div_assoc] }
+  normed := by
+    have hn : (F.card : ℝ) ≠ 0 := by exact_mod_cast (Finset.card_pos.mpr hF).ne'
+    simp [hn]
+  mono f g h := div_le_div_of_nonneg_right (Finset.sum_le_sum fun s _ => h s) (by positivity)
+
+theorem smooth_blend (q p : Mean G) (f : G →ᵇ ℝ) (s : G) :
+    smooth (blend q p) f s = q.M (tr s (smooth p f)) := by
+  change q.M (smooth p (tr s f)) = _
+  apply congrArg q.M
+  ext t
+  rw [smooth_apply,tr_tr]
+  rfl
+
+def body (f : G →ᵇ ℝ) : Set (G → ℝ) := range fun p => ⇑(smooth p f)
+
+theorem body_compact (f : G →ᵇ ℝ) : IsCompact (body f) := by
+  classical
+  have hw (x : G → ℝ) : ∃ p : Mean G, x ∈ body f → ⇑(smooth p f) = x := by
+    by_cases h : x ∈ body f
+    · obtain ⟨p,hp⟩ := h
+      exact ⟨p,fun _ => hp⟩
+    exact ⟨point 1,fun hx => (h hx).elim⟩
+  choose q hq using hw
+  refine isCompact_iff_ultrafilter_le_nhds.mpr fun u hu => ?_
+  obtain ⟨p,hp⟩ := ultralimit_means q u
+  refine ⟨_,mem_range_self (f := fun p => ⇑(smooth p f)) p,?_⟩
+  rw [le_principal_iff] at hu
+  change Tendsto id u (𝓝 ⇑(smooth p f))
+  refine tendsto_pi_nhds.mpr fun s => (hp (tr s f)).congr' ?_
+  filter_upwards [hu] with x hx
+  exact congrFun (hq x hx) s
+
+theorem body_stable (f : G →ᵇ ℝ) : Stable (body f) := by
+  rintro a _ ⟨p,rfl⟩
+  exact ⟨blend (point a) p,funext fun s => smooth_blend _ _ _ _⟩
+
+variable [Countable G]
+
+theorem body_separable {f : G →ᵇ ℝ} (hf : WAP f) :
+    ∃ V : Set (G →ᵇ ℝ), IsSeparable V ∧ ∀ x ∈ body f, ∃ v ∈ V, ⇑v = x := by
+  let R := range fun t => rightTr t f
+  have hs : IsSeparable (↑(Submodule.span ℝ R) : Set (G →ᵇ ℝ)) :=
+    (Set.countable_range _).isSeparable.span
+  have hb : convexHull ℝ R ⊆ (Submodule.span ℝ R : Set (G →ᵇ ℝ)) :=
+    convexHull_min Submodule.subset_span (Submodule.span ℝ R).convex
+  refine ⟨_,hs.closure,?_⟩
+  rintro _ ⟨q,rfl⟩
+  exact ⟨_,closure_mono hb (smooth_in_hull hf q),rfl⟩
+
+omit [Countable G] in
+theorem no_drop (p : Mean G)
+    (hp : ∀ q : Mean G, supportValue p ≤ supportValue (blend q p))
+    (f : G →ᵇ ℝ) {x : G → ℝ} (hx : x ∈ body (smooth p f)) {c : ℝ}
+    (hc : c < supportValue p f) (F : Finset G) (hF : ∀ t, ∃ a ∈ F, x (t*a) ≤ c) : False := by
+  obtain ⟨q,rfl⟩ := hx
+  let r := supportValue p f
+  have hb (t : G) : smooth q (smooth p f) t ≤ r := by
+    rw [smooth_apply,← smooth_blend]
+    exact (le_supportValue (blend q p) _ _).trans (blend_le q p f)
+  obtain ⟨a,ha,_⟩ := hF 1
+  have hn : F.Nonempty := ⟨a,ha⟩
+  have hn' : 0 < (F.card : ℝ) := by exact_mod_cast Finset.card_pos.mpr hn
+  let m := average F hn
+  have hle : r ≤ r - (r-c) / F.card := by
+    refine (hp (blend m q) f).trans (supportValue_le _ _ ?_)
+    intro t
+    change smooth (blend (blend m q) p) f t ≤ _
+    rw [smooth_blend]
+    change smooth (blend m q) (smooth p f) t ≤ _
+    rw [smooth_blend]
+    change (∑ s ∈ F, smooth q (smooth p f) (t*s)) / F.card ≤ _
+
+    obtain ⟨b,hbF,hb'⟩ := hF t
+    have hsmall : r - c ≤ ∑ s ∈ F, (r - smooth q (smooth p f) (t*s)) := by
+      exact (sub_le_sub_left hb' r).trans
+        (Finset.single_le_sum (f := fun s => r - smooth q (smooth p f) (t*s))
+          (fun s _ => sub_nonneg.mpr (hb _)) hbF)
+    rw [Finset.sum_sub_distrib,Finset.sum_const,nsmul_eq_mul] at hsmall
+    apply (div_le_iff₀ hn').mpr
+    rw [sub_mul,div_mul_cancel₀ _ hn'.ne']
+    linarith
+  exact (sub_lt_self r (div_pos (sub_pos.mpr hc) hn')).not_ge hle
+
+/-- A minimal support mean is left invariant on every WAP observable. -/
+theorem constant (p : Mean G)
+    (hp : ∀ q : Mean G, supportValue p ≤ supportValue (blend q p))
+    {f : G →ᵇ ℝ} (hf : WAP f) (t : G) : p.M (tr t f) = supportValue p f := by
+  obtain ⟨V,hV,hv⟩ := body_separable (hf.smooth p)
+  obtain ⟨H,hm⟩ := minimal (body_compact (smooth p f))
+    ⟨_,mem_range_self (f := fun q => ⇑(smooth q (smooth p f))) (point 1)⟩
+    (body_stable (smooth p f))
+  obtain ⟨hK,_,⟨x,hx⟩,_⟩ := hm.prop
+  have hvH := fun y (hy : y ∈ H) => hv y (hK hy)
+  have hconst (s : G) : supportValue p f ≤ x s := by
+    by_contra! h
+    obtain ⟨c,hsc,hc⟩ := exists_between h
+    obtain ⟨F,hF⟩ := low hm hV hvH hx hsc
+    exact no_drop p hp f (hK hx) hc F hF
+  obtain ⟨q,hq⟩ := hK hx
+
+  have hval (s : G) : (blend q p).M (tr s f) = supportValue p f := by
+    refine le_antisymm ((le_supportValue _ _ _).trans (blend_le _ _ _)) ?_
+    rw [← hq] at hconst
+    change supportValue p f ≤ smooth (blend q p) f s
+    rw [smooth_blend]
+    exact hconst s
+  have hneg (s : G) : (blend q p).M (tr s (-f)) = -supportValue p f := by
+    change (blend q p).M (-tr s f) = _
+    rw [map_neg,hval]
+  have hb := (le_supportValue p (-f) t).trans
+    ((hp q (-f)).trans (supportValue_le _ _ fun s => (hneg s).le))
+  change p.M (-tr t f) ≤ _ at hb
+  rw [map_neg,neg_le_neg_iff] at hb
+  exact le_antisymm (le_supportValue _ _ _) hb
+
+
+omit [Countable G] in
+theorem wap_inverse {f : G →ᵇ ℝ} (hf : WAP f) : WAP (reindex Inv.inv f) := by
+  intro p q
+  have h := hf (q.map Inv.inv) (p.map Inv.inv)
+  rw [bLim_map _ _ (fun s => bLim_norm (fun t => f.norm_coe_le_norm (s*t)) _),
+    bLim_map _ _ (fun t => bLim_norm (fun s => f.norm_coe_le_norm (s*t)) _)] at h
+  simp_rw [bLim_map Inv.inv p (fun t => f.norm_coe_le_norm (_*t)),
+    bLim_map Inv.inv q (fun s => f.norm_coe_le_norm (s*_))] at h
+  change bLim (fun s => bLim (fun t => f (s*t)⁻¹) q) p =
+    bLim (fun t => bLim (fun s => f (s*t)⁻¹) p) q
+  simpa only [mul_inv_rev] using h.symm
+
+def flip (p : Mean G) : Mean G where
+  M := {
+    toFun f := p.M (reindex Inv.inv f)
+    map_add' := fun f g => map_add p.M (reindex Inv.inv f) (reindex Inv.inv g)
+    map_smul' := fun c f => map_smul p.M c (reindex Inv.inv f) }
+  normed := p.normed
+  mono := fun _ _ h => p.mono _ _ fun s => h s⁻¹
+
+def restrict (p : Mean G) : WAPMean G where
+  M := p.M.comp (weakAlgebra G).toSubmodule.subtype
+  normed := p.normed
+  positive := fun f h => (map_zero p.M).symm.le.trans (p.mono 0 f.val h)
+
+/-- Existence and uniqueness for the intrinsic WAP algebra of a countable
+discrete group. No invariant mean on all bounded functions is assumed. -/
+theorem invariant (G : Type*) [Group G] [TopologicalSpace G] [DiscreteTopology G]
+    [Countable G] : ∃ m : WAPMean G, m.Invariant ∧
+      ∀ n : WAPMean G, n.Left → ∀ f, n.M f = m.M f := by
+  obtain ⟨p,hp⟩ := minimal_mean G
+  have hl (f : G →ᵇ ℝ) (hf : WAP f) (a : G) : p.M (tr a f) = p.M f := by
+    have h : tr 1 f = f := by ext x; simp [tr_apply]
+    exact (constant p hp hf a).trans ((constant p hp hf 1).symm.trans (congrArg p.M h))
+  have h₁ : (restrict p).Left := fun s f => hl f.val (WeakWAP.wap f.prop) s
+  have h₂ : (restrict (flip p)).Right := by
+    intro a f
+    change p.M (reindex Inv.inv (rightTr a f.val)) = p.M (reindex Inv.inv f.val)
+    refine Eq.trans ?_ (hl _ (wap_inverse (WeakWAP.wap f.prop)) a⁻¹)
+    apply congrArg p.M
+    ext s
+    change f.val (s⁻¹*a) = f.val (a⁻¹*s)⁻¹
+    rw [mul_inv_rev,inv_inv]
+  have he (w) := WAPMean.unique h₂ h₁ w
+  refine ⟨restrict (flip p),⟨?_,h₂⟩,fun _ hn w => (WAPMean.unique h₂ hn w).symm⟩
+  intro s f
+  exact (he _).trans ((h₁ s f).trans (he f).symm)
+
+theorem invariant_mean (G : Type*) [Group G] [TopologicalSpace G] [DiscreteTopology G]
+    [Countable G] : ∃ p : Mean G, WAPInvariant p := by
+  obtain ⟨m,hm,_⟩ := invariant G
+  obtain ⟨n,hn,_⟩ := WAPMean.extend_invariant hm
+  exact ⟨n,hn⟩
+
+end Szemeredi.Amenable.Ryll
+end
+end
+
+/-! ## WAPComplex -/
+
+/-! # Complex-valued weakly almost periodic functions -/
+
+section
+noncomputable section
+open Set Szemeredi.Bebutov
+open scoped BoundedContinuousFunction
+namespace Szemeredi.Amenable.ComplexWAP
+
+variable {S : Type*} [TopologicalSpace S]
+
+abbrev WR (S : Type*) [TopologicalSpace S] := WeakSpace ℝ (S →ᵇ ℝ)
+abbrev WC (S : Type*) [TopologicalSpace S] := WeakSpace ℂ (S →ᵇ ℂ)
+
+theorem complex_cont {X : Type*} [TopologicalSpace X] {f : X → ℂ}
+    (hr : Continuous fun x => (f x).re) (hi : Continuous fun x => (f x).im) : Continuous f :=
+  ((Complex.continuous_ofReal.comp hr).add
+    ((Complex.continuous_ofReal.comp hi).mul continuous_const)).congr
+      (fun x => Complex.re_add_im (f x))
+
+def extend (L : (S →ᵇ ℝ) →L[ℝ] ℝ) : (S →ᵇ ℂ) →L[ℂ] ℂ where
+  toFun f := ⟨L (Bebutov.realPart f),L (imagPart f)⟩
+  map_add' f g := by simp only [map_add]; rfl
+  map_smul' z f := by
+    simp only [RingHom.id_apply,smul_eq_mul,real_smul,imag_smul,map_sub,map_add,map_smul]
+    apply Complex.ext <;> simp [Complex.mul_re,Complex.mul_im]
+  cont := complex_cont (L.continuous.comp Bebutov.realPart.continuous) (L.continuous.comp imagPart.continuous)
+
+theorem real_cont : Continuous (fun x : WC S => weak (Bebutov.realPart (unweak x))) := by
+  apply WeakBilin.continuous_of_continuous_eval (topDualPairing ℝ (S →ᵇ ℝ)).flip
+  intro L
+  exact Complex.continuous_re.comp (weak_eval (extend L))
+
+theorem imag_cont : Continuous (fun x : WC S => weak (imagPart (unweak x))) := by
+  apply WeakBilin.continuous_of_continuous_eval (topDualPairing ℝ (S →ᵇ ℝ)).flip
+  intro L
+  exact Complex.continuous_im.comp (weak_eval (extend L))
+
+theorem embed_cont : Continuous (fun x : WR S => weak (embed (unweak x))) := by
+  apply WeakBilin.continuous_of_continuous_eval (topDualPairing ℂ (S →ᵇ ℂ)).flip
+  intro L
+  let T := (L.restrictScalars ℝ).comp (embed (G := S))
+  exact complex_cont (weak_eval (Complex.reCLM.comp T)) (weak_eval (Complex.imCLM.comp T))
+
+def combine (z : WR S × WR S) : WC S :=
+  weak (embed (unweak z.1) + Complex.I • embed (unweak z.2))
+
+theorem combine_cont : Continuous (combine (S := S)) := by
+  apply WeakBilin.continuous_of_continuous_eval (topDualPairing ℂ (S →ᵇ ℂ)).flip
+  intro L
+  have he : Continuous fun x : WR S => L (embed (unweak x)) := (weak_eval L).comp embed_cont
+  change Continuous fun z : WR S × WR S =>
+    L (embed (unweak z.1) + Complex.I • embed (unweak z.2))
+  simp_rw [map_add,map_smul,smul_eq_mul]
+  exact (he.comp continuous_fst).add (continuous_const.mul (he.comp continuous_snd))
+
+theorem split (f : S →ᵇ ℂ) : embed (Bebutov.realPart f) + Complex.I • embed (imagPart f) = f := by
+  ext s
+  change ↑(f s).re + Complex.I * ↑(f s).im = f s
+  rw [mul_comm,Complex.re_add_im]
+
+set_option maxHeartbeats 1000000 in
+theorem compact_iff {I : Type*} {v : I → S →ᵇ ℂ} :
+    RelWeakCompact v ↔ RelWeakCompact (fun i => Bebutov.realPart (v i)) ∧
+      RelWeakCompact (fun i => imagPart (v i)) := by
+  have := weak_t2 (𝕜 := ℝ) (S := S)
+  have := weak_t2 (𝕜 := ℂ) (S := S)
+  constructor
+  · intro h
+    constructor
+    · have hr := IsCompact.image h real_cont
+      refine hr.of_isClosed_subset isClosed_closure (closure_minimal ?_ hr.isClosed)
+      rintro _ ⟨i,rfl⟩
+      exact ⟨_,subset_closure (mem_range_self i),rfl⟩
+    · have hi := IsCompact.image h imag_cont
+      refine hi.of_isClosed_subset isClosed_closure (closure_minimal ?_ hi.isClosed)
+      rintro _ ⟨i,rfl⟩
+      exact ⟨_,subset_closure (mem_range_self i),rfl⟩
+  · rintro ⟨hr,hi⟩
+    have hh := (IsCompact.prod hr hi).image combine_cont
+    refine hh.of_isClosed_subset isClosed_closure (closure_minimal ?_ hh.isClosed)
+    rintro _ ⟨i,rfl⟩
+    exact ⟨(weak (Bebutov.realPart (v i)),weak (imagPart (v i))),⟨subset_closure (mem_range_self i),subset_closure (mem_range_self i)⟩,
+      congrArg weak (split (v i))⟩
+
+variable [Monoid S] [DiscreteTopology S]
+
+def right (a : S) (f : S →ᵇ ℂ) : S →ᵇ ℂ :=
+  f.compContinuous ⟨fun t => t*a,continuous_of_discreteTopology⟩
+
+def left (a : S) (f : S →ᵇ ℂ) : S →ᵇ ℂ :=
+  f.compContinuous ⟨fun t => a*t,continuous_of_discreteTopology⟩
+
+def Weak (f : S →ᵇ ℂ) := RelWeakCompact (fun t => right t f)
+def WeakLeft (f : S →ᵇ ℂ) := RelWeakCompact (fun t => left t f)
+
+variable [Countable S] {f g : S →ᵇ ℂ}
+
+theorem parts : Weak f ↔ WAP (Bebutov.realPart f) ∧ WAP (imagPart f) := by
+  rw [← weak_iff_double,← weak_iff_double]
+  exact compact_iff (v := fun t => right t f)
+
+theorem weak_iff_left : Weak f ↔ WeakLeft f := by
+  rw [parts,← weak_iff_double,← weak_iff_double,Amenable.weak_iff_left,Amenable.weak_iff_left]
+  exact (compact_iff (v := fun t => left t f)).symm
+
+theorem Weak.left (hf : Weak f) (s : S) : Weak (ComplexWAP.left s f) :=
+  parts.mpr ⟨(parts.mp hf).1.left s,(parts.mp hf).2.left s⟩
+
+theorem Weak.right (hf : Weak f) (s : S) : Weak (ComplexWAP.right s f) :=
+  parts.mpr ⟨(parts.mp hf).1.right s,(parts.mp hf).2.right s⟩
+
+theorem Weak.add (hf : Weak f) (hg : Weak g) : Weak (f+g) := by
+  rw [parts,map_add,map_add]
+  exact ⟨(parts.mp hf).1.add (parts.mp hg).1,(parts.mp hf).2.add (parts.mp hg).2⟩
+
+theorem Weak.mul (hf : Weak f) (hg : Weak g) : Weak (f*g) := by
+  obtain ⟨hr,hi⟩ := parts.mp hf
+  obtain ⟨kr,ki⟩ := parts.mp hg
+  have hre : Bebutov.realPart (f*g) = Bebutov.realPart f * Bebutov.realPart g - imagPart f * imagPart g := by
+    ext x
+    exact Complex.mul_re _ _
+  have him : imagPart (f*g) = Bebutov.realPart f * imagPart g + imagPart f * Bebutov.realPart g := by
+    ext x
+    exact Complex.mul_im _ _
+  rw [parts,hre,him]
+  exact ⟨(wapAlgebra S).sub_mem (hr.mul kr) (hi.mul ki),(hr.mul ki).add (hi.mul kr)⟩
+
+theorem Weak.star (hf : Weak f) : Weak (Star.star f) := by
+  obtain ⟨hr,hi⟩ := parts.mp hf
+  have hre : Bebutov.realPart (Star.star f) = Bebutov.realPart f := by ext x; rfl
+  have him : imagPart (Star.star f) = -imagPart f := by ext x; rfl
+  rw [parts,hre,him]
+  exact ⟨hr,(wapAlgebra S).neg_mem hi⟩
+
+theorem constant (z : ℂ) : Weak (BoundedContinuousFunction.const S z) :=
+  parts.mpr ⟨wap_const z.re,wap_const z.im⟩
+
+def algebra (S : Type*) [Monoid S] [TopologicalSpace S] [DiscreteTopology S]
+    [Countable S] : StarSubalgebra ℂ (S →ᵇ ℂ) where
+  carrier := {f | Weak f}
+  mul_mem' := Weak.mul
+  add_mem' := Weak.add
+  algebraMap_mem' z := by
+    have he : algebraMap ℂ (S →ᵇ ℂ) z = BoundedContinuousFunction.const S z := by
+      ext
+      simp
+    rw [he]
+    exact constant z
+  zero_mem' := constant 0
+  one_mem' := constant 1
+  star_mem' := Weak.star
+
+set_option maxHeartbeats 650000 in
+theorem closed : IsClosed (algebra S : Set (S →ᵇ ℂ)) := by
+  have he : (algebra S : Set (S →ᵇ ℂ)) =
+      (Bebutov.realPart ⁻¹' {u | WAP u}) ∩ (imagPart ⁻¹' {u | WAP u}) :=
+    Set.ext fun _ => parts
+  rw [he]
+  exact (closed_wap.preimage Bebutov.realPart.continuous).inter (closed_wap.preimage imagPart.continuous)
+
+theorem embedded {u : S →ᵇ ℝ} : Weak (embed u) ↔ WeakWAP u := by
+  have hre : Bebutov.realPart (embed u) = u := by ext; rfl
+  have him : imagPart (embed u) = 0 := by ext; rfl
+  rw [parts,hre,him,weak_iff_double]
+  exact ⟨And.left,fun h => ⟨h,wap_const 0⟩⟩
+
+end Szemeredi.Amenable.ComplexWAP
+end
+end
+
+/-! ## WAPComplexMean -/
+
+/-! # States on the complex WAP algebra and their contents -/
+section
+noncomputable section
+open Set Szemeredi.Bebutov
+open scoped BoundedContinuousFunction
+namespace Szemeredi.Amenable.ComplexWAP
+
+variable {S : Type*} [Monoid S] [TopologicalSpace S] [DiscreteTopology S] [Countable S]
+
+def incl (f : weakAlgebra S) : algebra S :=
+  ⟨embed f.val,embedded.mpr f.prop⟩
+
+def re (f : algebra S) : weakAlgebra S :=
+  ⟨Bebutov.realPart f.val,(parts.mp f.prop).1.weak_right⟩
+
+def im (f : algebra S) : weakAlgebra S :=
+  ⟨imagPart f.val,(parts.mp f.prop).2.weak_right⟩
+
+def actL (s : S) (f : algebra S) : algebra S := ⟨left s f.val, Weak.left f.prop s⟩
+def actR (s : S) (f : algebra S) : algebra S := ⟨right s f.val, Weak.right f.prop s⟩
+
+structure State (S : Type*) [Monoid S] [TopologicalSpace S]
+    [DiscreteTopology S] [Countable S] where
+  M : ↥(algebra S) →ₗ[ℂ] ℂ
+  normed : M 1 = 1
+  positive : ∀ f : weakAlgebra S, (∀ s, 0 ≤ f.val s) → ∃ r : ℝ, 0 ≤ r ∧ M (incl f) = r
+
+namespace State
+
+def Left (m : State S) := ∀ s f, m.M (actL s f) = m.M f
+def Right (m : State S) := ∀ s f, m.M (actR s f) = m.M f
+def Invariant (m : State S) := m.Left ∧ m.Right
+
+theorem incl_one : incl (1 : weakAlgebra S) = 1 := by
+  apply Subtype.ext
+  change embed (1 : S →ᵇ ℝ) = 1
+  ext x
+  simp [embed]
+
+theorem incl_add (f g : weakAlgebra S) : incl (f+g) = incl f + incl g :=
+  Subtype.ext (map_add embed f.val g.val)
+
+theorem incl_smul (c : ℝ) (f : weakAlgebra S) : incl (c • f) = (c : ℂ) • incl f := by
+  apply Subtype.ext
+  change embed (c • f.val) = (c : ℂ) • embed f.val
+  rw [map_smul]
+  ext s
+  exact Complex.real_smul
+
+def real (m : State S) : WAPMean S where
+  M := {
+    toFun f := (m.M (incl f)).re
+    map_add' := fun f g => by rw [incl_add,map_add,Complex.add_re]
+    map_smul' := fun c f => by rw [incl_smul,map_smul]; simp }
+  normed := by
+    change (m.M (incl 1)).re = 1
+    rw [incl_one,m.normed,Complex.one_re]
+  positive f hf := by
+    obtain ⟨r,hr,he⟩ := m.positive f hf
+    change 0 ≤ (m.M (incl f)).re
+    rwa [he,Complex.ofReal_re]
+
+variable {m : State S}
+
+theorem Left.real (h : m.Left) : m.real.Left := fun s f => congrArg Complex.re (h s (incl f))
+
+theorem Right.real (h : m.Right) : m.real.Right := fun s f => congrArg Complex.re (h s (incl f))
+
+theorem Invariant.real (h : m.Invariant) : m.real.Invariant := ⟨h.1.real,h.2.real⟩
+
+theorem eval (m : State S) (f : weakAlgebra S) : m.M (incl f) = (m.real.M f : ℂ) := by
+  let c := ‖f.val‖
+  have h (s : S) : 0 ≤ (f + c • (1 : weakAlgebra S)).val s := by
+    change 0 ≤ f.val s + c * 1
+    have hb : |f.val s| ≤ c := by simpa only [Real.norm_eq_abs] using f.val.norm_coe_le_norm s
+    rw [mul_one]
+    linarith [(abs_le.mp hb).1]
+  obtain ⟨r,_,he⟩ := m.positive _ h
+  rw [incl_add,incl_smul,incl_one,map_add,map_smul,m.normed,smul_eq_mul,mul_one] at he
+  apply Complex.ext
+  · rfl
+  · have hi := congrArg Complex.im he
+    simpa using hi
+
+theorem reconstruct (m : State S) (f : algebra S) :
+    m.M f = ↑(m.real.M (re f)) + Complex.I * ↑(m.real.M (im f)) := by
+  have he : incl (re f) + Complex.I • incl (im f) = f := Subtype.ext (split f.val)
+  exact (congrArg m.M he.symm).trans (by rw [map_add,map_smul,eval,eval,smul_eq_mul])
+
+theorem unique (hm : m.Right) {n : State S} (hn : n.Left) (f : algebra S) :
+    m.M f = n.M f := by
+  rw [reconstruct,reconstruct n,WAPMean.unique hm.real hn.real,WAPMean.unique hm.real hn.real]
+
+/-- The real functions used for the two contents are exactly the real
+subspace embedded in the complex algebra. -/
+def lower (m : State S) (B : Set S) : ℝ :=
+  sSup {r | ∃ f : weakAlgebra S, (∀ x, f.val x ≤ ind B x) ∧ m.M (incl f) = (r : ℂ)}
+
+def upper (m : State S) (B : Set S) : ℝ :=
+  sInf {r | ∃ f : weakAlgebra S, (∀ x, ind B x ≤ f.val x) ∧ m.M (incl f) = (r : ℂ)}
+
+theorem lower_eq (m : State S) (B : Set S) : m.lower B = m.real.lower B := by
+  simp only [lower,WAPMean.lower,eval,Complex.ofReal_inj]
+
+theorem upper_eq (m : State S) (B : Set S) : m.upper B = m.real.upper B := by
+  simp only [upper,WAPMean.upper,eval,Complex.ofReal_inj]
+
+/-- Proposition 2.10 in terms of the complex algebra, for any of its
+two-sided invariant states. -/
+theorem bounds (hm : m.Invariant) (B : Set S) :
+    0 ≤ m.lower B ∧ m.lower B ≤ dmp B ∧ dmp B ≤ m.upper B ∧ m.upper B ≤ 1 ∧
+    m.upper B = 1 - m.lower Bᶜ := by
+  rw [lower_eq,upper_eq,lower_eq]
+  obtain ⟨h₁,h₂,h₃,h₄⟩ := WAPMean.bounds hm.real B
+  exact ⟨h₁,h₂,h₃,h₄,WAPMean.complement hm.real B⟩
+
+theorem indicator (hm : m.Invariant) {B : Set S} (hB : Weak (embed (ind B))) :
+    m.M ⟨embed (ind B),hB⟩ = ↑(dmp B) := by
+  rw [WAPMean.indicator hm.real (embedded.mp hB)]
+  exact m.eval ⟨_,embedded.mp hB⟩
+
+def from_mean (p : Mean S) : State S where
+  M := (complexify p).M.comp (algebra S).toSubalgebra.toSubmodule.subtype
+  normed := (complexify p).normed
+  positive f h := (complexify p).positive f.val h
+
+theorem invariant_of_mean {p : Mean S} (hp : WAPInvariant p) : (from_mean p).Invariant := by
+  constructor
+  · intro s f
+    obtain ⟨hr,hi⟩ := parts.mp (show Weak f.val from f.prop)
+    exact Complex.ext (hp _ hr s).1 (hp _ hi s).1
+  · intro s f
+    obtain ⟨hr,hi⟩ := parts.mp (show Weak f.val from f.prop)
+    exact Complex.ext (hp _ hr s).2 (hp _ hi s).2
+
+theorem ryll_nardzewski (G : Type*) [Group G] [TopologicalSpace G] [DiscreteTopology G]
+    [Countable G] : ∃ m : State G, m.Invariant ∧
+      ∀ n : State G, n.Left → ∀ f, m.M f = n.M f := by
+  obtain ⟨p,hp⟩ := Ryll.invariant_mean G
+  have hm := invariant_of_mean hp
+  exact ⟨from_mean p,hm,fun _ hn => unique hm.2 hn⟩
+
+end State
+end Szemeredi.Amenable.ComplexWAP
+end
+end
+
+/-! ## QuotientObstruction -/
+
+/-! # The role of a nontrivial kernel in the coset obstruction -/
+section
+noncomputable section
+open Set
+namespace Szemeredi.QuotientObstruction
+
+variable {G H : Type*} [Group G] [Group H]
+
+def NoCoset (B : Set G) :=
+  ∀ (w : G) (N : Subgroup G) [N.Normal], N ≠ ⊥ → ∃ z ∈ N, w*z ∉ B
+
+theorem kernel_coset (π : G →* H) (D : Set H) {w : G} (hw : w ∈ π ⁻¹' D) :
+    ∀ z ∈ π.ker, w*z ∈ π ⁻¹' D := by
+  intro z hz
+  rw [mem_preimage,map_mul,MonoidHom.mem_ker.mp hz,mul_one]
+  exact hw
+
+theorem NoCoset.no_pullback {B : Set G} (hb : NoCoset B)
+    (π : G →* H) (hp : ¬Function.Injective π) (D : Set H) (hd : (π ⁻¹' D).Nonempty) :
+    ¬π ⁻¹' D ⊆ B := by
+  obtain ⟨w,hw⟩ := hd
+  obtain ⟨z,hz,hbad⟩ := hb w π.ker (mt π.ker_eq_bot_iff.mp hp)
+  exact fun hs => hbad (hs (kernel_coset π D hw z hz))
+
+theorem NoCoset.no_positive [Countable H] {B : Set G} (hb : NoCoset B)
+    (π : G →* H) (hp : ¬Function.Injective π) (hs : Function.Surjective π)
+    (D : Set H) (hd : 0 < dmp D) : ¬π ⁻¹' D ⊆ B := by
+  apply hb.no_pullback π hp D
+  have hn : D.Nonempty := Set.nonempty_iff_ne_empty.mpr (by rintro rfl; simp at hd)
+  obtain ⟨y,hy⟩ := hn
+  obtain ⟨w,rfl⟩ := hs y
+  exact ⟨w,hy⟩
+
+/-- The embedding at integer height zero. -/
+def inclusion (G : Type*) [Group G] : G →* G × Multiplicative ℤ where
+  toFun g := (g,Multiplicative.ofAdd 0)
+  map_one' := rfl
+  map_mul' := fun _ _ => Prod.ext rfl (one_mul (1 : Multiplicative ℤ)).symm
+
+theorem inclusion_injective : Function.Injective (inclusion G) :=
+  fun _ _ h => congrArg Prod.fst h
+
+def above (B : Set G) : Set (G × Multiplicative ℤ) :=
+  {z | z.1 ∈ B ∧ z.2.toAdd = 0 ∨ 0 < z.2.toAdd}
+
+theorem preimage_above (B : Set G) : inclusion G ⁻¹' above B = B := by
+  ext g
+  change ((g ∈ B ∧ (0 : ℤ) = 0) ∨ (0 : ℤ) < 0) ↔ _
+  simp
+
+theorem thick_above (B : Set G) : RightThick (above B) := by
+  intro F
+  let N := F.sup (fun z => z.2.toAdd.natAbs)
+  refine ⟨(1,Multiplicative.ofAdd ((N : ℤ)+1)),fun a ha => Or.inr ?_⟩
+  have h : a.2.toAdd.natAbs ≤ N := Finset.le_sup (f := fun z => z.2.toAdd.natAbs) ha
+  change (0 : ℤ) < a.2.toAdd + (N + 1)
+  omega
+
+local instance mult_countable : Countable (Multiplicative ℤ) := inferInstanceAs (Countable ℤ)
+
+theorem pullback_of_density_one [Countable G] (B : Set G) :
+    ∃ D : Set (G × Multiplicative ℤ), inclusion G ⁻¹' D = B ∧ RightThick D ∧ dmp D = 1 :=
+  ⟨above B,preimage_above B,thick_above B,(dmp_one_iff _).mpr (thick_above B)⟩
+
+end Szemeredi.QuotientObstruction
+end
+end
+
+/-! ## FreeExamples -/
+
+/-! # The four examples and the obstruction to a positive quotient source -/
+section
+noncomputable section
+open Set Filter
+open scoped Topology
+namespace Szemeredi.FreeExamples
+open QuotientObstruction
+abbrev F := FreeGroup (Fin 2)
+
+local instance : Countable F := inferInstanceAs (Countable (Quot _))
+local instance : TopologicalSpace F := ⊥
+local instance : DiscreteTopology F := ⟨rfl⟩
+
+/-- In the annular example an invariant mean exists unconditionally. For
+every such mean the lower content vanishes and the upper content is one. -/
+theorem annuli :
+    let B := Annuli.retained (Fin 2)
+    dmp B = 1 ∧ dmp Bᶜ = 1 ∧
+    (∃ m : Amenable.ComplexWAP.State F, m.Invariant) ∧
+    ∀ m : Amenable.ComplexWAP.State F, m.Invariant →
+      m.lower B = 0 ∧ m.upper B = 1 ∧ m.upper Bᶜ = 1 := by
+  obtain ⟨hB,hD⟩ := Annuli.full_density (α := Fin 2)
+  obtain ⟨m,hm,_⟩ := Amenable.ComplexWAP.State.ryll_nardzewski F
+  refine ⟨hB,hD,⟨m,hm⟩,fun n hn => ?_⟩
+  have hb := Amenable.ComplexWAP.State.bounds hn (Annuli.retained (Fin 2))
+  have hd := Amenable.ComplexWAP.State.bounds hn (Annuli.retained (Fin 2))ᶜ
+  rw [Amenable.ComplexWAP.State.lower_eq]
+  exact ⟨Amenable.WAPMean.lower_zero_right hn.real Annuli.removed_thick,
+    le_antisymm hb.2.2.2.1 (hB.ge.trans hb.2.2.1),
+    le_antisymm hd.2.2.2.1 (hD.ge.trans hd.2.2.1)⟩
+
+theorem all_four {c : ℝ} (hc : -1 < c) :
+    ∃ u : F → ℝ, (∀ x, u x ∈ Set.Icc 0 1) ∧ dmp (Tree.minima u) = 1/2 ∧
+      Tendsto (fun n => Tree.frequency (Tree.minima u) (Tree.ball n)) atTop (𝓝 (1/5)) ∧
+      Tendsto (fun n => Tree.frequency (Tree.minima u) (Tree.sphere n)) atTop (𝓝 (1/5)) ∧
+      ∀ B ∈ ({NullIP.B,Cap.B c,Tree.minima u,Annuli.retained (Fin 2)} : Set (Set F)),
+        NoCoset B := by
+  obtain ⟨u,hu,hd,hb,hs,hn,_⟩ := Tree.tree_example
+  refine ⟨u,hu,hd,hb,hs,?_⟩
+  rintro _ (rfl|rfl|rfl|h)
+  · exact fun w N _ => NullIP.no_coset w N
+  · exact fun w N _ => Cap.no_coset hc w N
+  · exact fun w N _ => hn w N
+  · rw [Set.mem_singleton_iff] at h
+    rw [h]
+    exact fun w N _ => Annuli.no_coset w N
+
+end Szemeredi.FreeExamples
+end
+end
+
+/-! ## MonoidHull -/
+
+/-! # Orbit closure, continuous pattern maps and restriction of ergodicity -/
+
+section
+noncomputable section
+open Set MeasureTheory Filter
+open scoped Topology
+namespace Szemeredi
+
+variable {S : Type*} [Monoid S]
+
+def shiftPoint (B : Set S) (t : S) : S → Bool := fun a => B.boolIndicator (a*t)
+
+/-- On every monoid the hereditary hull is the downward closure of the
+ordinary shift orbit closure. -/
+theorem hull_iff_subconfiguration {B : Set S} {x : S → Bool} :
+    x ∈ hull B ↔ ∃ y ∈ closure (range (shiftPoint B)), ∀ s, x s = true → y s = true := by
+  classical
+  constructor
+  · intro hx
+    have ht (F : Finset S) : ∃ t, ∀ s ∈ F, x s = true → shiftPoint B t s = true := by
+      obtain ⟨t,ht⟩ := hx (F.filter (fun s => x s = true)) fun _ h => (Finset.mem_filter.mp h).2
+      exact ⟨t,fun s hs h => (B.mem_iff_boolIndicator _).mp (ht _ (Finset.mem_filter.mpr ⟨hs,h⟩))⟩
+    choose t ht using ht
+    let p := Ultrafilter.of (atTop : Filter (Finset S))
+    let y := Ultrafilter.extend (shiftPoint B ∘ t) p
+    have he : Tendsto (shiftPoint B ∘ t) p (𝓝 y) := by
+      have h := (ultrafilter_extend_eq_iff (f := shiftPoint B ∘ t) (b := p)).mp rfl
+      rwa [Ultrafilter.coe_map] at h
+    refine ⟨y,mem_closure_of_tendsto he (Eventually.of_forall fun _ => mem_range_self _),?_⟩
+    intro s hs
+    apply tendsto_nhds_unique (tendsto_pi_nhds.mp he s)
+    apply tendsto_const_nhds.congr'
+    have hF : ∀ᶠ F : Finset S in p, {s} ≤ F :=
+      (eventually_ge_atTop {s}).filter_mono (Ultrafilter.of_le _)
+    filter_upwards [hF] with F hf
+    exact (ht F s (hf (Finset.mem_singleton_self _)) hs).symm
+  · rintro ⟨y,hy,h⟩
+    apply hereditary _ h
+    refine closure_minimal ?_ (hull_closed B) hy
+    rintro _ ⟨t,rfl⟩ F hF
+    exact ⟨t,fun s hs => (B.mem_iff_boolIndicator _).mpr (hF s hs)⟩
+
+namespace Pattern
+
+def base (B : Set S) (D : Finset S) : Set S := {t | ∀ a ∈ D, a*t ∈ B}
+
+def read (B : Set S) (D : Finset S) (x : hull B) : hull (base B D) := by
+  classical
+  refine ⟨fun t => (QuotientLaw.cyl B D).boolIndicator (shift B t x),fun F hF => ?_⟩
+  obtain ⟨w,hw⟩ := x.prop ((D ×ˢ F).image (fun p => p.1*p.2)) (by
+    intro a ha
+    obtain ⟨⟨d,s⟩,hds,rfl⟩ := Finset.mem_image.mp ha
+    obtain ⟨hd,hs⟩ := Finset.mem_product.mp hds
+    exact ((QuotientLaw.cyl B D).mem_iff_boolIndicator _).mpr (hF s hs) d hd)
+  refine ⟨w,fun s hs d hd => ?_⟩
+  rw [← mul_assoc]
+  exact hw _ (Finset.mem_image.mpr ⟨(d,s),Finset.mem_product.mpr ⟨hd,hs⟩,rfl⟩)
+
+theorem read_cont (B : Set S) (D : Finset S) : Continuous (read B D) := by
+  have hc : Continuous ((QuotientLaw.cyl B D).boolIndicator) := by
+    exact (continuous_boolIndicator_iff_isClopen _).mpr (QuotientLaw.clopen D)
+  exact (continuous_pi fun t => hc.comp (continuous_shift B t)).subtype_mk _
+
+theorem equivariant (B : Set S) (D : Finset S) (s : S) (x : hull B) :
+    read B D (shift B s x) = shift (base B D) s (read B D x) := by
+  apply Subtype.ext
+  funext t
+  exact congrArg (QuotientLaw.cyl B D).boolIndicator (shift_mul B t s x).symm
+
+theorem preimage (B : Set S) (D : Finset S) :
+    read B D ⁻¹' hit (base B D) = QuotientLaw.cyl B D := by
+  ext x
+  change (QuotientLaw.cyl B D).boolIndicator (shift B 1 x) = true ↔ _
+  rw [shift_one]
+  exact ((QuotientLaw.cyl B D).mem_iff_boolIndicator x).symm
+
+end Pattern
+
+theorem compact_laws [Countable S] (B : Set S) :
+    IsCompact {μ : ProbabilityMeasure (hull B) | Invariant μ} :=
+  (invariant_laws_closed (shift B) (continuous_shift _)).isCompact
+
+/-- A maximizing ergodic law need not be ergodic after restriction along
+a homomorphism. Here the homomorphism is the constant-one endomorphism. -/
+theorem restriction_not_ergodic [Countable S] {B : Set S}
+    (h : 0 < dmp B) (h' : dmp B < 1) :
+    ∃ μ : ProbabilityMeasure (hull B), Invariant μ ∧ JointlyErgodic μ ∧
+      (μ : Measure (hull B)).real (hit B) = dmp B ∧
+      ∃ φ : S →* S, ∃ E : Set (hull B), MeasurableSet E ∧
+        (∀ s : S, shift B (φ s) ⁻¹' E = E) ∧
+        0 < (μ : Measure (hull B)).real E ∧ (μ : Measure (hull B)).real E < 1 := by
+  obtain ⟨μ,hμ,he,her⟩ := attaining B
+  exact ⟨μ,hμ,her,he,1,hit B,(hit_clopen B).isClosed.measurableSet,
+    fun s => by ext x; simp,h.trans_eq he.symm,he.trans_lt h'⟩
+
+section
+local instance : Countable Tree.F := inferInstanceAs (Countable (Quot _))
+
+theorem restriction_example :
+    ∃ (B : Set Tree.F) (μ : ProbabilityMeasure (hull B)), Invariant μ ∧ JointlyErgodic μ ∧
+      (μ : Measure (hull B)).real (hit B) = dmp B ∧
+      ∃ φ : Tree.F →* Tree.F, ∃ E : Set (hull B), MeasurableSet E ∧
+        (∀ s, shift B (φ s) ⁻¹' E = E) ∧
+        0 < (μ : Measure (hull B)).real E ∧ (μ : Measure (hull B)).real E < 1 := by
+  obtain ⟨u,_,hd,_⟩ := Tree.tree_example
+  exact ⟨Tree.minima u,restriction_not_ergodic (by rw [hd]; norm_num) (by rw [hd]; norm_num)⟩
+end
+
+end Szemeredi
+end
+end
+
+/-! ## StrictBinary -/
+
+/-! # Example 3.4 on the direct sum of binary vector spaces
+
+The index is a nonzero vector of H.  Every indexed summand is again H.
+The multiplicative wrapper permits direct application of the finite-products
+definitions to this additive example.
+-/
+section
+noncomputable section
+open Set
+namespace Szemeredi.BinaryExample
+
+abbrev H := ℕ →₀ ZMod 2
+abbrev Index := {a : H // a ≠ 0}
+abbrev K := Index →₀ H
+abbrev G := Multiplicative (H × K)
+
+theorem countable_vectors (A B : Type) [Countable A] [Countable B] [Zero B] :
+    Countable (A →₀ B) := by
+  classical
+  let code := fun f : A →₀ B => f.support.image (fun i => (i,f i))
+  have h (f : A →₀ B) (i) (z) : (i,z) ∈ code f ↔ i ∈ f.support ∧ f i = z := by
+    simp [code]
+  refine Function.Injective.countable (f := code) ?_
+  intro f g he
+  ext i
+  by_cases hf : i ∈ f.support
+  · have hh := (h f i (f i)).mpr ⟨hf,rfl⟩
+    rw [he,h] at hh
+    exact hh.2.symm
+  rw [Finsupp.notMem_support_iff.mp hf]
+  by_contra hne
+  have hh := (h g i (g i)).mpr ⟨Finsupp.mem_support_iff.mpr (Ne.symm hne),rfl⟩
+  rw [← he,h] at hh
+  exact hf hh.1
+
+instance group_countable : Countable G := by
+  have : Countable H := countable_vectors _ _
+  have : Countable K := countable_vectors _ _
+  exact inferInstanceAs (Countable (H × K))
+
+def e (i : ℕ) : H := Finsupp.single i 1
+
+theorem e_ne (i : ℕ) : e i ≠ 0 := by
+  intro h
+  have he := DFunLike.congr_fun h i
+  simp [e] at he
+
+instance infinite_index : Infinite Index := by
+  apply Infinite.of_injective (fun i : ℕ => (⟨e i,e_ne i⟩ : Index))
+  intro i j h
+  by_contra hn
+  have he := DFunLike.congr_fun (congrArg Subtype.val h) i
+  simp [e,Finsupp.single_eq_of_ne hn] at he
+
+def base (a : H) : G := Multiplicative.ofAdd (a,0)
+
+def side (a : Index) (b : H) : G := Multiplicative.ofAdd (0,Finsupp.single a b)
+
+def C : Set G := {x | ∃ a : Index, ∃ b : H, b ≠ 0 ∧ x = base a.val * side a b}
+
+theorem twice (a : H) : a+a = 0 := by
+  have he : ∀ x : ZMod 2, x+x = 0 := by decide
+  ext i
+  simp [he]
+
+theorem sparse (x : G) (hx : x ∈ C) (a b : Index) (ha : x.toAdd.2 a ≠ 0)
+    (hb : x.toAdd.2 b ≠ 0) : a = b := by
+  obtain ⟨c,z,_,rfl⟩ := hx
+  have h (d : Index) (hd : (base c.val * side c z).toAdd.2 d ≠ 0) : d = c := by
+    by_contra hne
+    change (0 + Finsupp.single c z : K) d ≠ 0 at hd
+    rw [zero_add,Finsupp.single_eq_of_ne hne] at hd
+    exact hd rfl
+  exact (h a ha).trans (h b hb).symm
+
+theorem sum_free (x y : G) (hx : x ∈ C) (hy : y ∈ C) : x*y ∉ C := by
+  obtain ⟨a,u,hu,rfl⟩ := hx
+  obtain ⟨b,v,hv,rfl⟩ := hy
+  intro h
+  by_cases he : a = b
+  · subst b
+    obtain ⟨c,z,_,hc⟩ := h
+    have hf := congrArg (fun g : G => g.toAdd.1) hc
+    change a.val + 0 + (a.val + 0) = c.val + 0 at hf
+    rw [add_zero,twice,add_zero] at hf
+    exact c.prop hf.symm
+  apply he
+  refine sparse _ h a b ?_ ?_
+  · change ((0 + Finsupp.single a u) + (0 + Finsupp.single b v) : K) a ≠ 0
+    simpa only [zero_add,Finsupp.add_apply,Finsupp.single_eq_same,Finsupp.single_eq_of_ne he,
+      add_zero] using hu
+  change ((0 + Finsupp.single a u) + (0 + Finsupp.single b v) : K) b ≠ 0
+  simpa only [zero_add,Finsupp.add_apply,Finsupp.single_eq_same,
+    Finsupp.single_eq_of_ne (Ne.symm he)] using hv
+
+theorem two : IPstar 2 Cᶜ := by
+  rintro (_|⟨a,(_|⟨b,(_|⟨x,l⟩)⟩)⟩) hl <;> simp at hl
+  by_cases ha : a ∈ C
+  · by_cases hb : b ∈ C
+    · exact ⟨a*b,⟨[a,b],List.Sublist.refl _,by simp,by simp⟩,sum_free a b ha hb⟩
+    exact ⟨b,⟨[b],List.sublist_cons_self _ _,by simp,by simp⟩,hb⟩
+  exact ⟨a,⟨[a],(List.nil_sublist _).cons_cons _,by simp,by simp⟩,ha⟩
+
+theorem thick : dmp Cᶜ = 1 := by
+  classical
+  rw [dmp_one_iff]
+  intro F
+  let D := F.biUnion fun x => x.toAdd.2.support
+  obtain ⟨a,ha⟩ := Infinite.exists_notMem_finset D
+  obtain ⟨b,hb⟩ := Infinite.exists_notMem_finset (insert a D)
+  have he : a ≠ b := fun h => hb (Finset.mem_insert.mpr (Or.inl h.symm))
+  have hb' : b ∉ D := fun h => hb (Finset.mem_insert.mpr (Or.inr h))
+  refine ⟨side a (e 0) * side b (e 0),fun x hx h => ?_⟩
+  have hz (i : Index) (hi : i ∉ D) : x.toAdd.2 i = 0 :=
+    Finsupp.notMem_support_iff.mp (fun hm => hi (Finset.mem_biUnion.mpr ⟨x,hx,hm⟩))
+  apply he
+  refine sparse _ h a b ?_ ?_
+  · change (x.toAdd.2 + (Finsupp.single a (e 0) + Finsupp.single b (e 0))) a ≠ 0
+    simp [hz a ha,Finsupp.single_eq_of_ne he,e_ne]
+  change (x.toAdd.2 + (Finsupp.single a (e 0) + Finsupp.single b (e 0))) b ≠ 0
+  simp [hz b hb',Finsupp.single_eq_of_ne he.symm,e_ne]
+
+theorem zero_coord (l : List ℕ) {i : ℕ} (hi : i ∉ l) : (l.map e).sum i = 0 := by
+  induction l with
+  | nil => simp
+  | cons j l ih =>
+    rw [List.mem_cons,not_or] at hi
+    rw [List.map_cons,List.sum_cons,Finsupp.add_apply,ih hi.2]
+    simp [e,Finsupp.single_eq_of_ne hi.1]
+
+theorem binary_independent (l : List ℕ) (hd : l.Nodup) (hn : l ≠ []) : (l.map e).sum ≠ 0 := by
+  obtain ⟨i,t,rfl⟩ := List.exists_cons_of_ne_nil hn
+  intro he
+  have h := DFunLike.congr_fun he i
+  rw [List.map_cons,List.sum_cons,Finsupp.add_apply,zero_coord t (List.nodup_cons.mp hd).1] at h
+  simp [e] at h
+
+theorem mapped_prod (f : H → G) (hz : f 0 = 1) (ha : ∀ x y, f (x+y) = f x * f y)
+    (l : List ℕ) : (l.map (f ∘ e)).prod = f (l.map e).sum := by
+  induction l with
+  | nil => simp [hz]
+  | cons i l ih => simp [ha,ih]
+
+def word (f : H → G) (n : ℕ) := (List.range n).map (f ∘ e)
+
+theorem word_length (f : H → G) (n) : (word f n).length = n := by simp [word]
+
+theorem word_FP (f : H → G) (hz : f 0 = 1) (ha : ∀ x y, f (x+y) = f x * f y)
+    (n : ℕ) {g : G} (h : g ∈ FP (word f n)) : ∃ a : Index, g = f a.val := by
+  obtain ⟨t,ht,hn,rfl⟩ := h
+  obtain ⟨l,hl,rfl⟩ := List.sublist_map_iff.mp ht
+  exact ⟨⟨_,binary_independent l (hl.nodup List.nodup_range)
+    (fun he => hn (he ▸ rfl))⟩,mapped_prod f hz ha l⟩
+
+theorem side_zero (a) : side a 0 = 1 := by rw [side,Finsupp.single_zero]; rfl
+
+theorem side_add (a x y) : side a (x+y) = side a x * side a y := by
+  change Multiplicative.ofAdd ((0:H),Finsupp.single a (x+y)) =
+    Multiplicative.ofAdd ((0:H)+0,Finsupp.single a x + Finsupp.single a y)
+  rw [zero_add,Finsupp.single_add]
+
+theorem from_base (n : ℕ) {g : G} (hg : g ∈ FP (word base n)) : ∃ a : Index, g = base a.val :=
+  word_FP base rfl (by
+    intro x y
+    change Multiplicative.ofAdd (x+y,(0:K)) = Multiplicative.ofAdd (x+y,(0:K)+0)
+    rw [add_zero]) n hg
+
+theorem no_ip (a : Index) :
+    ∃ s : Stream' G, ∀ g, Hindman.FP s g → g ∉ Cᶜ ∩ {x | base a.val * x ∈ Cᶜ} := by
+  refine ⟨side a ∘ e,fun g hg hx => ?_⟩
+  obtain ⟨n,l,hl,hn,rfl⟩ := finite_word_of_stream hg
+  apply hx.2
+  refine ⟨a,(l.map e).sum,binary_independent l (hl.nodup List.nodup_range) hn,?_⟩
+  exact congrArg (base a.val * ·) (mapped_prod _ (side_zero a) (side_add a) l)
+
+theorem not_mixed (r q : ℕ) (γ : ℝ) : ¬ Mixed 1 r q γ Cᶜ := by
+  intro hm
+  obtain ⟨h,⟨T,hs,hn,he⟩,hh,_,hi,_⟩ := hm (word base r) (word_length _ _)
+  subst h
+  rw [List.length_map] at hh
+  obtain ⟨t,rfl⟩ := List.length_eq_one_iff.mp hh
+  have ht : t ≠ [] := hn t (by simp)
+  have hp : t.prod ∈ FP (word base r) := ⟨t,by simpa using hs,ht,rfl⟩
+  obtain ⟨a,ha⟩ := from_base _ hp
+  obtain ⟨g,hg,hg'⟩ := hi (word (side a) q) (word_length _ _)
+  obtain ⟨b,hb⟩ := word_FP (side a) (side_zero a) (side_add a) q hg
+  have hmem : t.prod ∈ fullFP ([t].map List.prod) :=
+    mem_fullFP.mpr (Or.inr ⟨[t.prod],List.Sublist.refl _,by simp,by simp⟩)
+  exact hg' _ hmem ⟨a,b.val,b.prop,congrArg₂ (· * ·) ha hb⟩
+
+theorem strictness : ∃ N : Set G, IPstar 2 N ∧ dmp N = 1 ∧
+    ∀ r q : ℕ, ∀ γ : ℝ, ¬ Mixed 1 r q γ N :=
+  ⟨Cᶜ,two,thick,not_mixed⟩
+
+end Szemeredi.BinaryExample
+end
+end
+
+/-! ## WalkVariance -/
+
+/-! # Variational proof of the stationary coefficient lemma for arbitrary weights -/
+section
+noncomputable section
+open Set Szemeredi.Amenable
+open scoped BoundedContinuousFunction
+namespace Szemeredi.Walk
+variable {G : Type*} [Group G] [TopologicalSpace G] [DiscreteTopology G]
+    {p : Weight G} {m : Mean G}
+
+/-- The weight of a single term controls its gap from the upper bound.
+No finiteness or symmetry of the support is needed. -/
+theorem StationaryFor.gap (hm : StationaryFor p m) (f : G →ᵇ ℝ)
+    {B : ℝ} (hB : ∀ x, m.M (left x f) ≤ B) (h : G) :
+    p.w h * (B - m.M (left h f)) ≤ B - m.M f := by
+  have hs := (p.sum.mul_right B).sub (hm f)
+  have hs' := hs.summable.le_tsum h (fun j _ => by
+    rw [← mul_sub]
+    exact mul_nonneg (p.pos j).le (sub_nonneg.mpr (hB _)))
+  rwa [hs.tsum_eq,one_mul,← mul_sub] at hs'
+
+/-- The boundedness of twice a linear statistic minus its Gram form is
+an algebraic substitute for the Hilbert-space representation argument. -/
+theorem StationaryFor.coefficient (hm : StationaryFor p m)
+    (c : G →ᵇ ℝ) (k : G → G → (G →ᵇ ℝ))
+    (hK : ∀ a b h, m.M (k (a*h) (b*h)) = m.M (k a b))
+    (hshift : ∀ a b h, m.M (left h (k a b)) = m.M (k a b))
+    {C : ℝ} (hb : ∀ {n : ℕ} (a : Fin n → G) (t : Fin n → ℝ),
+      energy (fun x => m.M (left x c)) (fun x y => m.M (k x y)) a t ≤ C)
+    (h : G) : m.M (left h c) = m.M c := by
+  let K (x y) := m.M (k x y)
+  let v (x) := m.M (left x c)
+  let A := {s : ℝ | ∃ n : ℕ, ∃ a : Fin n → G, ∃ t : Fin n → ℝ, energy v K a t = s}
+  have ha : A.Nonempty := ⟨_,0,Fin.elim0,Fin.elim0,rfl⟩
+  have hbd : BddAbove A := by
+    refine ⟨C,?_⟩
+    rintro _ ⟨n,a,t,rfl⟩
+    exact hb a t
+  let B := sSup A
+  have hmax {n : ℕ} (a : Fin n → G) (t : Fin n → ℝ) : energy v K a t ≤ B :=
+    le_csSup hbd ⟨n,a,t,rfl⟩
+  have hgap {n : ℕ} (a : Fin n → G) (t : Fin n → ℝ) :
+      p.w h * (B - energy v K (fun i => a i * h) t) ≤ B - energy v K a t := by
+    let W := (2 : ℝ) • (∑ i, t i • left (a i) c) - ∑ i, ∑ j, (t i * t j) • k (a i) (a j)
+    have hW (w) : m.M (left w W) = energy v K (fun i => a i * w) t := by
+      have hh (x) : left w (left x c) = left (x*w) c := by ext; simp [left_apply,mul_assoc]
+      simp only [W,energy,v,K,map_sub,map_smul,map_sum,smul_eq_mul,hh,hshift,hK]
+    have he : m.M W = energy v K a t := by
+      simp only [W,energy,v,K,map_sub,map_smul,map_sum,smul_eq_mul]
+    simpa only [he,hW] using hm.gap W (fun w => (hW w).trans_le (hmax _ _)) h
+  have hcons {n : ℕ} (a : Fin n → G) (t : Fin n → ℝ) (g : G) (b : ℝ) :
+      energy v K (Fin.cons g a) (Fin.cons b t) =
+        energy v K a t + 2*b*v g - b*b*K g g -
+        (∑ j, b * t j * K g (a j)) - ∑ i, t i * b * K (a i) g := by
+    simp only [energy,Fin.sum_univ_succ,Fin.cons_zero,Fin.cons_succ,Finset.sum_add_distrib]
+    ring
+  let b := (v h - v 1) / (|K 1 1| + 1)
+  have hp := p.pos h
+  have hh (x y) : K (x*h) (y*h) = K x y := hK x y h
+  have hv (x) : K h (x*h) = K 1 x := by simpa using hh 1 x
+  have hu (x) : K (x*h) h = K x 1 := by simpa using hh x 1
+  have hd : K h h = K 1 1 := by simpa using hh 1 1
+  have hz : B ≤ B - (p.w h * (2*b^2))/(p.w h + 1) := by
+    apply csSup_le ha
+    rintro _ ⟨n,a,t,rfl⟩
+    let a' := fun i => a i * h
+    have h₁ := hmax (Fin.cons 1 a) (Fin.cons (-b) t)
+    have h₂ := hmax (Fin.cons h a') (Fin.cons b t)
+    rw [hcons] at h₁ h₂
+    simp only [a',hv,hu,hd] at h₂
+    simp only [mul_neg,neg_mul,neg_neg,Finset.sum_neg_distrib] at h₁
+    have hle : 2*b^2 ≤ (B-energy v K a t) + (B-energy v K a' t) := by
+      have he : b * (|K 1 1|+1) = v h - v 1 := div_mul_cancel₀ _ (by positivity)
+      have hg := mul_le_mul_of_nonneg_left (le_abs_self (K 1 1)) (sq_nonneg b)
+      unfold a'
+      linarith only [h₁,h₂,hg,congrArg (fun z => b*z) he]
+    rw [le_sub_comm,div_le_iff₀ (by positivity)]
+    unfold a' at hle
+    linarith only [hgap a t,mul_le_mul_of_nonneg_left hle hp.le]
+  have he : v h = v 1 := by
+    by_contra hne
+    have hn : b ≠ 0 := div_ne_zero (sub_ne_zero.mpr hne) (by positivity)
+    exact (not_lt_of_ge hz) (sub_lt_self _ (by positivity))
+  have hone : left 1 c = c := by ext; simp [left_apply]
+  simpa only [v,hone] using he
+
+end Szemeredi.Walk
+end
+end
+
+/-! ## WalkFunctions -/
+
+/-! # Real bounded measurable inputs in the stationary correlation lemma -/
+section
+noncomputable section
+open Set MeasureTheory Szemeredi.Amenable
+open scoped BoundedContinuousFunction
+namespace Szemeredi.Walk
+
+structure Observable (X : Type*) [MeasurableSpace X] where
+  f : X → ℝ
+  meas : Measurable f
+  C : ℝ
+  bound : ∀ x, ‖f x‖ ≤ C
+
+variable {X Y : Type*} [MeasurableSpace X] [MeasurableSpace Y]
+
+namespace Observable
+
+def pull (u : Observable X) {f : Y → X} (hf : Measurable f) : Observable Y :=
+  ⟨u.f ∘ f,u.meas.comp hf,u.C,fun y => u.bound (f y)⟩
+
+def mul (u v : Observable X) : Observable X :=
+  ⟨fun x => u.f x * v.f x,u.meas.mul v.meas,u.C*v.C,fun x => by
+    rw [norm_mul]
+    exact mul_le_mul (u.bound x) (v.bound x) (norm_nonneg _) ((norm_nonneg _).trans (u.bound x))⟩
+
+def product {I : Type*} [Fintype I] (u : I → Observable X) : Observable X :=
+  ⟨fun x => ∏ i, (u i).f x, Finset.measurable_prod _ (fun i _ => (u i).meas),
+    ∏ i, (u i).C,fun x => by
+      rw [norm_prod]
+      exact Finset.prod_le_prod₀ (fun _ _ => norm_nonneg _) (fun i _ => (u i).bound x)⟩
+
+theorem integrable (μ : Measure X) [IsFiniteMeasure μ] (u : Observable X) :
+    Integrable u.f μ :=
+  Integrable.of_bound u.meas.aestronglyMeasurable u.C (Filter.Eventually.of_forall u.bound)
+
+theorem integral_bound (μ : Measure X) [IsProbabilityMeasure μ] (u : Observable X) :
+    ‖∫ x, u.f x ∂μ‖ ≤ u.C := by
+  simpa only [probReal_univ,mul_one] using
+    (norm_integral_le_of_norm_le_const (μ := μ) (Filter.Eventually.of_forall u.bound))
+
+theorem square (μ : Measure X) [IsProbabilityMeasure μ] {n : ℕ}
+    (z : Observable X) (u : Fin n → Observable X) (t : Fin n → ℝ) :
+    2 * ∑ i, t i * (∫ x, z.f x * (u i).f x ∂μ) -
+      ∑ i, ∑ j, t i * t j * (∫ x, (u i).f x * (u j).f x ∂μ) ≤ ∫ x, z.f x * z.f x ∂μ := by
+  let f := fun (i : Fin n) x => t i * (z.f x * (u i).f x)
+  let g := fun (i j : Fin n) x => t i * t j * ((u i).f x * (u j).f x)
+  have hf (i) : Integrable (f i) μ := ((z.mul (u i)).integrable μ).const_mul _
+  have hg (i j) : Integrable (g i j) μ := (((u i).mul (u j)).integrable μ).const_mul _
+  have hs (i) : Integrable (fun x => ∑ j, g i j x) μ :=
+    integrable_finsetSum _ (fun j _ => hg i j)
+  have hfi := integrable_finsetSum Finset.univ (fun i _ => hf i)
+  have hgi := integrable_finsetSum Finset.univ (fun i _ => hs i)
+  have h (x) : 2 * ∑ i, f i x - ∑ i, ∑ j, g i j x ≤ z.f x * z.f x := by
+    let v i := t i * (u i).f x
+    have ef (i) : f i x = z.f x * v i := by unfold f v; ring
+    have eg (i j) : g i j x = v i * v j := by unfold g v; ring
+    simp_rw [eg,ef,← Finset.mul_sum,← Finset.sum_mul]
+    nlinarith [sq_nonneg (z.f x - ∑ i, v i)]
+  have hi := integral_mono ((hfi.const_mul 2).sub hgi) ((z.mul z).integrable μ) h
+  rw [integral_sub' (hfi.const_mul 2) hgi,integral_const_mul,
+    integral_finsetSum _ (fun i _ => hf i),integral_finsetSum _ (fun i _ => hs i)] at hi
+  simp_rw [show ∀ i, (∫ x, ∑ j, g i j x ∂μ) = ∑ j, ∫ x, g i j x ∂μ from
+    fun i => integral_finsetSum _ (fun j _ => hg i j)] at hi
+  simpa only [f,g,integral_const_mul,mul] using hi
+
+end Observable
+
+variable {G : Type*} [Group G] [TopologicalSpace G] [DiscreteTopology G] {k : ℕ}
+
+def raw (P : PSystem k G X) (u : Fin (k+1) → Observable X) (g : G) : Observable X :=
+  Observable.product fun i => (u i).pull (P.mp (prefixMap i g)).measurable
+
+def correlation (P : PSystem k G X) (u : Fin (k+1) → Observable X) : G →ᵇ ℝ :=
+  BoundedContinuousFunction.mkOfDiscrete (fun g => ∫ x, (raw P u g).f x ∂P.μ)
+    ((∏ i, (u i).C) + ∏ i, (u i).C) (fun a b => by
+      rw [dist_eq_norm]
+      exact (norm_sub_le _ _).trans (add_le_add ((raw P u a).integral_bound _)
+        ((raw P u b).integral_bound _)))
+
+theorem correlation_apply (P : PSystem k G X) (u : Fin (k+1) → Observable X) (g : G) :
+    correlation P u g = ∫ x, ∏ i, (u i).f (P.T (prefixMap i g) x) ∂P.μ := rfl
+
+def dropAxis (P : PSystem (k+1) G X) : PSystem k G X where
+  μ := P.μ
+  prob := P.prob
+  T b := P.T (Fin.cons 1 b)
+  one x := by
+    have e : Fin.cons (α := fun _ : Fin (k+1) => G) 1 (1 : Fin k → G) = 1 := by
+      funext i; cases i using Fin.cases <;> simp
+    rw [e,P.one]
+  mul a b x := by
+    have e : Fin.cons (α := fun _ : Fin (k+1) => G) 1 (a*b) =
+        Fin.cons 1 a * Fin.cons 1 b := by
+      funext i; cases i using Fin.cases <;> simp
+    rw [e,P.mul]
+  mp b := P.mp _
+
+omit [TopologicalSpace G] [DiscreteTopology G] in
+theorem split_prefix (j : Fin (k+1)) (a g : G) :
+    prefixMap j.succ (a*g) = prefixMap j.succ a *
+      Fin.cons (α := fun _ : Fin (k+1) => G) 1 (prefixMap j g) *
+      Fin.cons g (1 : Fin k → G) := by
+  funext i
+  cases i using Fin.cases with
+  | zero => simp [prefixMap]
+  | succ i => by_cases e : i.val < j.val <;> simp [prefixMap,e]
+
+def tailProduct (P : PSystem (k+1) G X) (u : Fin (k+2) → Observable X) (g : G) : Observable X :=
+  Observable.product fun i : Fin (k+1) => (u i.succ).pull (P.mp (prefixMap i.succ g)).measurable
+
+def kernelInputs (P : PSystem (k+1) G X) (u : Fin (k+2) → Observable X) (a b : G)
+    (i : Fin (k+1)) : Observable X :=
+  ((u i.succ).pull (P.mp (prefixMap i.succ a)).measurable).mul
+    ((u i.succ).pull (P.mp (prefixMap i.succ b)).measurable)
+
+theorem correlation_tail (P : PSystem (k+1) G X) (u : Fin (k+2) → Observable X) (g : G) :
+    correlation P u g = ∫ x, (u 0).f x * (tailProduct P u g).f x ∂P.μ := by
+  have hz : prefixMap (0 : Fin (k+2)) g = 1 := by ext; simp [prefixMap]
+  rw [correlation_apply]
+  refine integral_congr_ae (Filter.Eventually.of_forall fun x => ?_)
+  dsimp only
+  rw [Fin.prod_univ_succ,hz,P.one]
+  rfl
+
+theorem kernel_correlation (P : PSystem (k+1) G X) (u : Fin (k+2) → Observable X) (a b g : G) :
+    correlation (dropAxis P) (kernelInputs P u a b) g =
+      ∫ x, (tailProduct P u (a*g)).f x * (tailProduct P u (b*g)).f x ∂P.μ := by
+  let t : Fin (k+1) → G := Fin.cons g 1
+  let f := raw (dropAxis P) (kernelInputs P u a b) g
+  have he (x) : f.f (P.T t x) =
+      (tailProduct P u (a*g)).f x * (tailProduct P u (b*g)).f x := by
+    simp only [f,raw,kernelInputs,Observable.product,Observable.pull,Observable.mul,
+      tailProduct,Function.comp_apply,dropAxis,Finset.prod_mul_distrib,t,split_prefix,P.mul]
+  simp_rw [← he]
+  rw [← integral_map (P.mp t).measurable.aemeasurable f.meas.aestronglyMeasurable,(P.mp t).map_eq]
+  rfl
+
+variable {p : Weight G} {m : Mean G}
+
+/-- Invariance of the stationary mean on correlations, without any restriction
+on the signs or ranges of the bounded measurable inputs. -/
+theorem StationaryFor.correlation_invariant (hm : StationaryFor p m) (P : PSystem k G X)
+    (u : Fin (k+1) → Observable X) (h : G) :
+    m.M (left h (correlation P u)) = m.M (correlation P u) := by
+  induction k generalizing h with
+  | zero =>
+    apply congrArg m.M
+    ext g
+    rw [left_apply,correlation_apply,correlation_apply]
+    simp_rw [show ∀ i : Fin 1, prefixMap i (h*g) = prefixMap i g from
+      fun i => Subsingleton.elim _ _]
+  | succ k ih =>
+    let c := correlation P u
+    let L := fun a b => correlation (dropAxis P) (kernelInputs P u a b)
+    have hs (a b w) : m.M (left w (L a b)) = m.M (L a b) := ih _ _ _
+    have hK (a b w) : m.M (L (a*w) (b*w)) = m.M (L a b) := by
+      refine Eq.trans ?_ (hs a b w)
+      apply congrArg m.M
+      ext g
+      simp only [L,left_apply,kernel_correlation,mul_assoc]
+    let C := ∫ x, (u 0).f x * (u 0).f x ∂P.μ
+    refine hm.coefficient c L hK hs (C := C) ?_ h
+    intro n a t
+    let W := (2 : ℝ) • (∑ i, t i • left (a i) c) -
+      ∑ i, ∑ j, (t i*t j) • L (a i) (a j)
+    have hW (g : G) : W g ≤ (BoundedContinuousFunction.const G C) g := by
+      simp only [W,sub_apply,smul_apply,sum_apply,smul_eq_mul,left_apply,c,L,
+        correlation_tail,kernel_correlation]
+      exact Observable.square P.μ (u 0) (fun i => tailProduct P u (a i * g)) t
+    have he : m.M W ≤ C := (m.mono _ _ hW).trans (m.const_value C).le
+    simpa only [W,energy,map_sub,map_sum,map_smul,smul_eq_mul] using he
+
+/-- Lemma 3.5 in unbundled notation. -/
+theorem StationaryFor.bounded (hm : StationaryFor p m) (P : PSystem k G X)
+    (f : Fin (k+1) → X → ℝ) (hf : ∀ i, Measurable (f i))
+    (hb : ∀ i, ∃ C : ℝ, ∀ x, |f i x| ≤ C) (c : G →ᵇ ℝ)
+    (hc : ∀ g, c g = ∫ x, ∏ i, f i (P.T (prefixMap i g) x) ∂P.μ) (h : G) :
+    m.M (left h c) = m.M c := by
+  choose C hC using hb
+  let u : Fin (k+1) → Observable X := fun i =>
+    ⟨f i,hf i,C i,fun x => by rw [Real.norm_eq_abs]; exact hC i x⟩
+  have he : c = correlation P u := by ext g; exact hc g
+  rw [he]
+  exact hm.correlation_invariant P u h
+
+end Szemeredi.Walk
+end
+end
+
+/-! ## WalkOrbit -/
+
+/-! # Orbit laws furnished by every full-support stationary mean -/
+section
+noncomputable section
+open Set MeasureTheory Szemeredi.Amenable
+open scoped BoundedContinuousFunction
+namespace Szemeredi.Walk
+universe u
+variable {G : Type*} [Group G] [TopologicalSpace G] [DiscreteTopology G]
+  {X : Type*} [MeasurableSpace X] {k : ℕ}
+
+def simultaneous {Y : Type*} [MeasurableSpace Y]
+    (P : PSystem k G X) (Q : PSystem k G Y) : PSystem k G (X × Y) where
+  μ := P.μ.prod Q.μ
+  prob := inferInstance
+  T a := Prod.map (P.T a) (Q.T a)
+  one x := Prod.ext (P.one x.1) (Q.one x.2)
+  mul a b x := Prod.ext (P.mul a b x.1) (Q.mul a b x.2)
+  mp a := (P.mp a).prod (Q.mp a)
+
+def evaluation (c : G → ℝ) (a : G) : C(Orbit c, ℝ) :=
+  ⟨fun x => x.val a, (continuous_apply a).comp continuous_subtype_val⟩
+
+def Observable.tensor {Y : Type*} [MeasurableSpace Y]
+    (u : Observable X) (v : Observable Y) : Observable (X × Y) :=
+  (u.pull measurable_fst).mul (v.pull measurable_snd)
+
+theorem correlation_tensor {Y : Type*} [MeasurableSpace Y]
+    (P : PSystem k G X) (Q : PSystem k G Y)
+    (u : Fin (k+1) → Observable X) (v : Fin (k+1) → Observable Y) (g : G) :
+    correlation (simultaneous P Q) (fun j => (u j).tensor (v j)) g =
+      correlation P u g * correlation Q v g := by
+  simp only [correlation_apply,simultaneous,Observable.tensor,Observable.pull,Observable.mul,
+    Function.comp_apply,Prod.map_fst,Prod.map_snd,Finset.prod_mul_distrib]
+  exact integral_prod_mul (μ := P.μ) (ν := Q.μ) (raw P u g).f (raw Q v g).f
+
+theorem monomial {X : Type u} [MeasurableSpace X] (P : PSystem k G X)
+    (u : Fin (k+1) → Observable X) {f : C(Orbit (correlation P u), ℝ)}
+    (hf : f ∈ Submonoid.closure (range (evaluation (correlation P u)))) :
+    ∃ (Y : Type u) (_ : MeasurableSpace Y) (Q : PSystem k G Y) (v : Fin (k+1) → Observable Y),
+      ∀ g, f (orbitPoint (correlation P u) g) = correlation Q v g := by
+  induction hf using Submonoid.closure_induction with
+  | mem f hf =>
+    obtain ⟨a,rfl⟩ := hf
+    refine ⟨X,inferInstance,P,fun j => (u j).pull (P.mp (prefixMap j a)).measurable,fun g => ?_⟩
+    change correlation P u (a*g) = _
+    simp only [correlation_apply,prefix_mul,P.mul,Observable.pull,Function.comp_apply]
+  | one =>
+    let w : Observable X := ⟨fun _ => 1,measurable_const,1,fun _ => (norm_one (α := ℝ)).le⟩
+    refine ⟨X,inferInstance,P,fun _ => w,fun g => ?_⟩
+    simp [correlation_apply,w]
+  | mul f₁ f₂ _ _ h₁ h₂ =>
+    obtain ⟨Y,iY,Q,v,hv⟩ := h₁
+    obtain ⟨Z,iZ,R,w,hw⟩ := h₂
+    refine ⟨Y × Z,inferInstance,simultaneous Q R,fun j => (v j).tensor (w j),fun g => ?_⟩
+    rw [ContinuousMap.mul_apply,hv,hw,correlation_tensor]
+
+variable {Y : Type*} [TopologicalSpace Y] [CompactSpace Y]
+    {p : Weight G} {m : Mean G}
+
+def restrictTo (e : G → Y) : C(Y, ℝ) →ₗ[ℝ] (G →ᵇ ℝ) where
+  toFun f := observe e f f.continuous
+  map_add' _ _ := by ext; rfl
+  map_smul' _ _ := by ext; rfl
+
+omit [Group G] in
+theorem mean_restrict (m : Mean G) (e : G → Y) :
+    Continuous (m.M.comp (restrictTo e)) := by
+  refine ((m.M.comp (restrictTo e)).mkContinuous 1 ?_).continuous
+  intro f
+  rw [one_mul,LinearMap.comp_apply,Real.norm_eq_abs]
+  exact (m.bound _).trans ((BoundedContinuousFunction.norm_le (norm_nonneg f)).mpr
+    fun x => f.norm_coe_le_norm (e x))
+
+theorem StationaryFor.orbit_observable (hm : StationaryFor p m)
+    (P : PSystem k G X) (u : Fin (k+1) → Observable X)
+    [CompactSpace (Orbit (correlation P u))] (h : G)
+    (f : C(Orbit (correlation P u), ℝ)) :
+    m.M (restrictTo (fun g => orbitPoint (correlation P u) (h*g)) f) =
+    m.M (restrictTo (orbitPoint (correlation P u)) f) := by
+  let c := correlation P u
+  let B := Algebra.adjoin ℝ (range (evaluation c))
+  have hsep : B.SeparatesPoints := by
+    intro x y hne
+    obtain ⟨a,ha⟩ : ∃ a, x.val a ≠ y.val a := by
+      by_contra! h
+      exact hne (Subtype.ext (funext h))
+    exact ⟨_,⟨evaluation c a,Algebra.subset_adjoin (mem_range_self a),rfl⟩,ha⟩
+  let L := m.M.comp (restrictTo (fun g => orbitPoint c (h*g)))
+  let R := m.M.comp (restrictTo (orbitPoint c))
+  have hcl : IsClosed {v | L v = R v} :=
+    isClosed_eq (mean_restrict m _) (mean_restrict m _)
+  have hf : f ∈ closure (B : Set C(Orbit c, ℝ)) :=
+    ContinuousMap.continuousMap_mem_subalgebra_closure_of_separatesPoints B hsep f
+  refine closure_minimal (t := {v | L v = R v}) ?_ hcl hf
+  intro v hv
+  change v ∈ (Algebra.adjoin ℝ (range (evaluation c))).toSubmodule at hv
+  rw [Algebra.adjoin_eq_span] at hv
+  change L v = R v
+  induction hv using Submodule.span_induction with
+  | zero => simp
+  | add x y _ _ hx hy => rw [map_add,map_add,hx,hy]
+  | smul a x _ hx => rw [map_smul,map_smul,hx]
+  | mem v hv =>
+    obtain ⟨Z,iZ,Q,w,he⟩ := monomial P u hv
+    have er : restrictTo (orbitPoint c) v = correlation Q w := by ext g; exact he g
+    have el : restrictTo (fun g => orbitPoint c (h*g)) v = left h (correlation Q w) := by
+      ext g; exact he (h*g)
+    simp only [L,R,LinearMap.comp_apply,er,el]
+    exact hm.correlation_invariant Q w h
+
+omit [DiscreteTopology G] in
+theorem compact_orbit (c : G →ᵇ ℝ) : CompactSpace (Orbit c) := by
+  have hs : IsCompact {y : G → ℝ | ∀ t, y t ∈ Set.Icc (-‖c‖) ‖c‖} :=
+    isCompact_pi_infinite fun _ => isCompact_Icc
+  apply isCompact_iff_compactSpace.mp
+  apply hs.of_isClosed_subset isClosed_closure
+  apply closure_minimal _ hs.isClosed
+  rintro _ ⟨g,rfl⟩
+  intro t
+  exact abs_le.mp (by simpa only [Real.norm_eq_abs] using c.norm_coe_le_norm (t*g))
+
+variable [Countable G]
+
+/-- The Riesz law of an arbitrary stationary mean is invariant under all shifts. -/
+theorem StationaryFor.orbit_law (hm : StationaryFor p m)
+    (P : PSystem k G X) (u : Fin (k+1) → Observable X) :
+    let c := correlation P u
+    let _ := compact_orbit c
+    ∃ ν : ProbabilityMeasure (Orbit c),
+      (∀ f : C(Orbit c, ℝ), (∫ x, f x ∂(ν : Measure _)) = m.M (restrictTo (orbitPoint c) f)) ∧
+      ∀ h, MeasurePreserving (rot c h) (ν : Measure _) ν := by
+  let c := correlation P u
+  let _ := compact_orbit c
+  obtain ⟨ν,hν⟩ := realize m (orbitPoint c)
+  refine ⟨ν,fun f => hν _ f.continuous,fun h => ⟨(rot_continuous c h).measurable,?_⟩⟩
+  apply ext_of_forall_integral_eq_of_IsFiniteMeasure
+  intro f
+  rw [integral_map (rot_continuous c h).measurable.aemeasurable
+    f.continuous.aestronglyMeasurable]
+  let v : C(Orbit c, ℝ) := f.toContinuousMap
+  let w := v.comp ⟨rot c h,rot_continuous c h⟩
+  change (∫ x, w x ∂(ν : Measure _)) = ∫ x, v x ∂(ν : Measure _)
+  rw [hν _ w.continuous,hν _ v.continuous]
+  have hw : observe (orbitPoint c) w w.continuous =
+      restrictTo (fun g => orbitPoint c (h*g)) v := by
+    ext g
+    change v (rot c h (orbitPoint c g)) = v (orbitPoint c (h*g))
+    rw [rot_orbitPoint]
+  rw [hw]
+  exact hm.orbit_observable P u h v
+
+theorem has_correlation_law (P : PSystem k G X) (u : Fin (k+1) → Observable X) :
+    HasOrbitLaw (correlation P u) := by
+  obtain ⟨p⟩ := weight_exists G
+  obtain ⟨m,hm⟩ := stationaryFor_exists p
+  obtain ⟨ν,_,hi⟩ := hm.orbit_law P u
+  exact ⟨ν,hi⟩
+
+/-- Proposition 3.6 for arbitrary bounded measurable real inputs. -/
+theorem common_translate_density (P : PSystem k G X) (u : Fin (k+1) → Observable X)
+    (F : Finset G) {q : ℕ} (hq : 0 < q) {b t : ℝ} (hbt : b < t)
+    (h : IPstar q (common (above (correlation P u) t) F)) :
+    lower q ≤ dmp (common (above (correlation P u) b) F) :=
+  density_common (has_correlation_law P u) F hq hbt h
+
+end Szemeredi.Walk
+end
+end
+
+/-! ## Paper -/
+
+/-! # A single set of constants for the dynamical and combinatorial formulations -/
+section
+noncomputable section
+open Set MeasureTheory Filter
+open scoped Topology
+
+namespace Szemeredi
+
+universe u v
+
+variable {G : Type u} [Group G] {X : Type v} [MeasurableSpace X] {k : ℕ}
+
+/-- The correlation for the tuple of actions as given, in prefix order. -/
+def CrossActions.correlation (C : CrossActions k G X) (A : Set X) (g : G) :=
+  C.μ.real {x | ∀ j : Fin (k+1), C.cumulative j g x ∈ A}
+
+/-- The numerical witnesses are shared across the two product orders. -/
+def BothOrders (r : ℕ) (η : ℝ) (R Q : ℕ → ℕ) (γ : ℕ → ℝ) (N : Set G) : Prop :=
+  Rich r η R Q γ N ∧ DecreasingIP r N ∧
+    ∀ s : ℕ, 0 < s → DecreasingMixed s (R s) (Q s) (γ s) N
+
+theorem Rich.both {r : ℕ} {η : ℝ} {R Q : ℕ → ℕ} {γ : ℕ → ℝ} {N : Set G}
+    (h : Rich r η R Q γ N) : BothOrders r η R Q γ N :=
+  ⟨h,h.1.decreasing,fun s hs => (h.2.2 s hs).decreasing⟩
+
+/-- Theorems 1.3 and 3.3 and Corollaries 2.5 and 3.8, simultaneously.
+The same threshold works at all block orders and for all target monoids. -/
+theorem mixed_actions_and_patterns (k : ℕ) (δ : ℝ) (hd : 0 < δ) :
+    ∃ (r : ℕ) (ε η : ℝ) (R Q : ℕ → ℕ) (γ : ℕ → ℝ),
+      0 < r ∧ 0 < ε ∧ 0 < η ∧ (∀ s, s ≤ R s ∧ 0 < Q s ∧ 0 < γ s) ∧
+      ∀ (G : Type u) [Group G] [Countable G],
+        (∀ (X : Type v) [MeasurableSpace X] (C : CrossActions k G X) (A : Set X),
+          MeasurableSet A → δ ≤ C.μ.real A → ∀ t ≤ ε,
+            BothOrders r η R Q γ (above (C.correlation A) t)) ∧
+        (∀ (S : Type v) [Monoid S] [Countable S] (θ : (Fin k → G) →* S) (B : Set S),
+          δ ≤ dmp B → ∀ t ≤ ε, BothOrders r η R Q γ (patternParameters θ B t)) := by
+  obtain ⟨r,ε,η,R,Q,γ,hr,he,hn,hG,h⟩ := mixed_szemeredi.{u,v} k δ hd
+  refine ⟨r,ε,η,R,Q,γ,hr,he,hn,hG,?_⟩
+  intro H _ _
+  constructor
+  · intro Y _ C A hA hm t ht
+    apply Rich.both
+    apply (h H Y C.joint A hA hm).mono
+    intro g hg
+    have he' : C.joint.corr A g = C.correlation A g := C.joint_corr A g
+    exact (ht.trans_lt (show ε < C.joint.corr A g from hg)).trans_eq he'
+  · intro S _ _ θ B hB t ht
+    exact (cumulative_patterns (h H) θ B hB ht).both
+
+attribute [local instance] Ultrafilter.mul
+
+/-- Proposition 3.1 for tuples of cross-commuting left actions. -/
+theorem idempotent_returns (C : CrossActions k G X) (A : Set X)
+    (hA : MeasurableSet A) (hm : 0 < C.μ.real A) (p : Ultrafilter G) (hp : p*p = p) :
+    ∃ c : ℝ, 0 < c ∧ Tendsto (C.correlation A) (p : Filter G) (𝓝 c) := by
+  obtain ⟨c,ht,h,h',h₀⟩ := Simplex.quantitative_recurrence hm C.joint hA le_rfl p hp
+  have he : C.joint.corr A = C.correlation A := funext (C.joint_corr A)
+  rw [he] at ht
+  exact ⟨c,(h₀.trans_le h').trans_le h,ht⟩
+
+/-- The strict-threshold consequence of Proposition A.1. -/
+theorem simplex_threshold (k : ℕ) {δ b : ℝ} (hd : 0 < δ) (hb : b < Simplex.envelope k δ) :
+    ∃ r : ℕ, 0 < r ∧ ∀ (G : Type u) [Group G] [Countable G]
+      (X : Type v) [MeasurableSpace X] (P : PSystem k G X) (A : Set X),
+      MeasurableSet A → δ ≤ P.μ.real A →
+      IPstar r (above (P.corr A) b) ∧ lower r ≤ dmp (above (P.corr A) b) :=
+  (Simplex.comparison k).threshold hd hb
+
+end Szemeredi
+end
+end
+
+/-! ## ClassicalNatBase -/
+
+/-!
+# Natural upper density and the two-sided shift
+
+We count the positive integers from 1 through N. A signed translate is
+tested in the integers, so a negative index cannot wrap around to zero.
+-/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter TopologicalSpace
+open scoped Classical Topology
+
+namespace Szemeredi.ClassicalNat
+
+def frequency (B : Set ℕ) (N : ℕ) : ℝ :=
+  (((Finset.Icc 1 N).filter (· ∈ B)).card : ℝ) / N
+
+def upperDensity (B : Set ℕ) : ℝ := limsup (frequency B) atTop
+
+def subtract (B : Set ℕ) (n : ℤ) : Set ℕ :=
+  {h | (h : ℤ) + n ∈ (Nat.cast : ℕ → ℤ) '' B}
+
+abbrev Space := ℤ → Bool
+
+def event : Set Space := {x | x 0 = true}
+
+def move (n : ℤ) (x : Space) : Space := fun i => x (i+n)
+
+def shift : Equiv.Perm Space where
+  toFun := move 1
+  invFun := move (-1)
+  left_inv x := by funext i; simp [move]
+  right_inv x := by funext i; simp [move]
+
+theorem move_continuous (n : ℤ) : Continuous (move n) :=
+  continuous_pi fun _ => continuous_apply _
+
+theorem event_clopen : IsClopen event :=
+  (isClopen_discrete ({true} : Set Bool)).preimage (continuous_apply (0 : ℤ))
+
+theorem shift_power (n : ℤ) : ⇑(shift ^ n : Equiv.Perm Space) = move n := by
+  induction n using Int.induction_on with
+  | zero => funext x i; simp [move]
+  | succ n ih =>
+    funext x i
+    rw [zpow_add_one]
+    change ((shift ^ (n : ℤ) : Equiv.Perm Space) (move 1 x)) i = _
+    rw [show (shift ^ (n : ℤ) : Equiv.Perm Space) (move 1 x) = move n (move 1 x) from congrFun ih _]
+    simp [move,add_assoc]
+  | pred n ih =>
+    funext x i
+    rw [zpow_sub_one]
+    change ((shift ^ (-(n : ℤ)) : Equiv.Perm Space) (move (-1) x)) i = _
+    rw [show (shift ^ (-(n : ℤ)) : Equiv.Perm Space) (move (-1) x) = move (-n : ℤ) (move (-1) x)
+      from congrFun ih _]
+    simp [move,sub_eq_add_neg,add_assoc]
+
+def name (B : Set ℕ) (h : ℕ) : Space :=
+  fun n => decide ((h : ℤ) + n ∈ (Nat.cast : ℕ → ℤ) '' B)
+
+theorem name_succ (B : Set ℕ) (h : ℕ) : shift (name B h) = name B (h+1) := by
+  funext n
+  change name B h (n+1) = _
+  have ht : (h : ℤ) + (n+1) = ↑(h+1 : ℕ) + n := by omega
+  simp only [name,ht]
+
+theorem name_event (B : Set ℕ) : name B ⁻¹' event = B := by
+  ext h
+  simp [name,event]
+
+theorem name_pattern (B : Set ℕ) {I : Type*} (n : I → ℤ) :
+    name B ⁻¹' (⋂ i, (shift ^ n i : Equiv.Perm Space) ⁻¹' event) =
+      ⋂ i, subtract B (n i) := by
+  ext h
+  simp [shift_power,event,move,name,subtract]
+
+theorem frequency_nonneg (B : Set ℕ) (N : ℕ) : 0 ≤ frequency B N := by
+  unfold frequency
+  positivity
+
+theorem frequency_le (B : Set ℕ) (N : ℕ) : frequency B N ≤ 1 := by
+  have hc := Finset.card_filter_le (Finset.Icc 1 N) (· ∈ B)
+  rw [Nat.card_Icc,Nat.add_sub_cancel] at hc
+  rcases N.eq_zero_or_pos with rfl | h
+  · simp [frequency]
+  exact (div_le_one (by exact_mod_cast h : (0 : ℝ) < N)).mpr (by exact_mod_cast hc)
+
+theorem bounded (B : Set ℕ) (l : Filter ℕ) :
+    IsBoundedUnder (· ≤ ·) l (frequency B) :=
+  ⟨1,eventually_map.mpr (Eventually.of_forall (frequency_le B))⟩
+
+theorem cobounded (B : Set ℕ) (l : Filter ℕ) [l.NeBot] :
+    IsCoboundedUnder (· ≤ ·) l (frequency B) :=
+  IsBoundedUnder.isCoboundedUnder_le
+    (show IsBoundedUnder (· ≥ ·) l (frequency B) from
+      ⟨0,eventually_map.mpr (Eventually.of_forall (frequency_nonneg B))⟩)
+
+theorem selecting (B : Set ℕ) :
+    ∃ p : Ultrafilter ℕ, (p : Filter ℕ) ≤ atTop ∧
+      Tendsto (frequency B) (p : Filter ℕ) (𝓝 (upperDensity B)) := by
+  obtain ⟨s,hs,ht⟩ := exists_seq_tendsto_limsup (cobounded B atTop) (bounded B atTop)
+  refine ⟨Ultrafilter.of (map s atTop),(Ultrafilter.of_le _).trans ht,?_⟩
+  exact (tendsto_map'_iff.mpr hs).mono_left (Ultrafilter.of_le _)
+
+end Szemeredi.ClassicalNat
+end
+end
+
+/-! ## ClassicalNatLaw -/
+
+/-! # Finite interval laws and the boundary term for translation by one -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter TopologicalSpace ProbabilityTheory
+open scoped Classical Topology ENNReal
+
+namespace Szemeredi.ClassicalNat
+
+def intervalLaw (N : ℕ) : ProbabilityMeasure ℕ := by
+  refine ⟨uniformOn (Finset.Icc 1 (max 1 N) : Finset ℕ),isProbabilityMeasure_uniformOn
+    (Finset.finite_toSet _) ?_⟩
+  exact ⟨1,Finset.mem_Icc.mpr ⟨le_rfl,le_max_left _ _⟩⟩
+
+theorem intervalLaw_real (A : Set ℕ) (N : ℕ) (hN : 1 ≤ N) :
+    (intervalLaw N : Measure ℕ).real A = frequency A N := by
+  have he : (↑(Finset.Icc 1 N) : Set ℕ) ∩ A =
+      ↑((Finset.Icc 1 N).filter (· ∈ A)) := by ext; simp
+  rw [measureReal_def]
+  change (uniformOn (Finset.Icc 1 (max 1 N) : Finset ℕ) A).toReal = _
+  rw [max_eq_right hN, uniformOn,cond_apply (Finset.measurableSet _),he,
+    Measure.count_apply_finset,Measure.count_apply_finset,Nat.card_Icc,Nat.add_sub_cancel,
+    ← ENNReal.div_eq_inv_mul,ENNReal.toReal_div,ENNReal.toReal_natCast,ENNReal.toReal_natCast]
+  rfl
+
+theorem name_meas (B : Set ℕ) : Measurable (name B) := measurable_of_countable _
+
+def empirical (B : Set ℕ) (N : ℕ) : ProbabilityMeasure Space :=
+  (intervalLaw N).map (name B)
+
+theorem empirical_real (B : Set ℕ) {A : Set Space} (ha : MeasurableSet A)
+    {N : ℕ} (hN : 1 ≤ N) :
+    (empirical B N : Measure Space).real A = frequency (name B ⁻¹' A) N := by
+  have hp : MeasurePreserving (name B) (intervalLaw N : Measure ℕ)
+      (empirical B N : Measure Space) := ⟨name_meas B,rfl⟩
+  rw [← hp.measureReal_preimage ha.nullMeasurableSet,intervalLaw_real _ _ hN]
+
+def countBit (B : Set ℕ) (A : Set Space) (n : ℕ) : ℝ :=
+  if name B n ∈ A then 1 else 0
+
+theorem countBit_bounds (B : Set ℕ) (A : Set Space) (n : ℕ) :
+    0 ≤ countBit B A n ∧ countBit B A n ≤ 1 := by
+  unfold countBit
+  split <;> simp
+
+theorem boundary_term (B : Set ℕ) (A : Set Space) {N : ℕ} (hN : 1 ≤ N) :
+    frequency (name B ⁻¹' (shift ⁻¹' A)) N - frequency (name B ⁻¹' A) N =
+      (countBit B A (N+1) - countBit B A 1) / N := by
+  unfold frequency
+  rw [← sub_div,← Finset.sum_boole,← Finset.sum_boole,← Finset.sum_sub_distrib,
+    ← Finset.sum_Icc_sub hN]
+  refine congrArg (· / (N : ℝ)) (Finset.sum_congr rfl fun n _ => ?_)
+  simp only [mem_preimage,name_succ,countBit]
+
+theorem boundary_le (B : Set ℕ) (A : Set Space) {N : ℕ} (hN : 1 ≤ N) :
+    ‖frequency (name B ⁻¹' (shift ⁻¹' A)) N - frequency (name B ⁻¹' A) N‖ ≤ 1 / (N : ℝ) := by
+  rw [boundary_term B A hN, Real.norm_eq_abs,abs_div,abs_of_nonneg (show (0 : ℝ) ≤ (N : ℝ) from Nat.cast_nonneg N)]
+  apply div_le_div_of_nonneg_right _ (Nat.cast_nonneg _)
+  obtain ⟨h₀,h₁⟩ := countBit_bounds B A (N+1)
+  obtain ⟨h₂,h₃⟩ := countBit_bounds B A 1
+  exact abs_sub_le_iff.mpr ⟨by linarith,by linarith⟩
+
+def law (B : Set ℕ) (p : Ultrafilter ℕ) : ProbabilityMeasure Space :=
+  Graph.limit p (empirical B)
+
+variable {p : Ultrafilter ℕ} (B : Set ℕ) (hp : (p : Filter ℕ) ≤ atTop)
+include hp
+
+theorem frequency_limit {A : Set Space} (ha : IsClopen A) :
+    Tendsto (frequency (name B ⁻¹' A)) (p : Filter ℕ) (𝓝 ((law B p : Measure Space).real A)) := by
+  refine (Graph.clopen_tendsto (Graph.limit_tendsto p (empirical B)) ha).congr' ?_
+  filter_upwards [hp (eventually_ge_atTop 1)] with N hN
+  exact empirical_real B ha.isClosed.measurableSet hN
+
+theorem translated_real {A : Set Space} (ha : IsClopen A) :
+    (law B p : Measure Space).real (shift ⁻¹' A) = (law B p : Measure Space).real A := by
+  have ht := (frequency_limit B hp (ha.preimage (move_continuous 1))).sub (frequency_limit B hp ha)
+  apply sub_eq_zero.mp
+  refine tendsto_nhds_unique ht (tendsto_iff_norm_sub_tendsto_zero.mpr ?_)
+  simp only [sub_zero]
+  refine squeeze_zero' (Eventually.of_forall fun _ => norm_nonneg _) ?_
+    (tendsto_one_div_atTop_nhds_zero_nat.mono_left hp)
+  filter_upwards [hp (eventually_ge_atTop 1)] with N hN
+  exact boundary_le B A hN
+
+end Szemeredi.ClassicalNat
+end
+end
+
+/-! ## ClassicalNat -/
+
+/-! # Theorem 1.1. Furstenberg correspondence for natural upper density -/
+
+section
+noncomputable section
+
+open MeasureTheory Set Filter TopologicalSpace
+open scoped Classical Topology ENNReal
+
+namespace Szemeredi
+
+namespace ClassicalNat
+
+theorem cylinder_clopen {A : Set Space} (ha : A ∈ Graph.cylinders ℤ Bool) : IsClopen A := by
+  obtain ⟨s,D,_,rfl⟩ := ha
+  rw [ofPred_forall]
+  exact isClopen_iInter_of_finite fun i => (isClopen_discrete (D i)).preimage
+    (continuous_apply i.val)
+
+variable {p : Ultrafilter ℕ} (B : Set ℕ) (hp : (p : Filter ℕ) ≤ atTop)
+include hp
+
+theorem invariant :
+    MeasurePreserving shift (law B p : Measure Space) (law B p : Measure Space) := by
+  have hm : Measurable shift := (move_continuous 1).measurable
+  have _ : IsProbabilityMeasure ((law B p : Measure Space).map shift) :=
+    (Measure.isProbabilityMeasure_map_iff hm.aemeasurable).mpr inferInstance
+  refine ⟨hm,ext_of_generate_finite (Graph.cylinders ℤ Bool) Graph.cylinders_gen.generate
+    Graph.cylinders_gen.pi ?_ (by simp)⟩
+  intro A ha
+  have hc := cylinder_clopen ha
+  rw [Measure.map_apply hm hc.isClosed.measurableSet]
+  exact (ENNReal.toReal_eq_toReal_iff' (measure_ne_top _ _)
+    (measure_ne_top _ _)).mp (translated_real B hp hc)
+
+theorem all_powers (n : ℤ) :
+    MeasurePreserving ⇑(shift ^ n : Equiv.Perm Space) (law B p : Measure Space)
+      (law B p : Measure Space) := by
+  have ht := invariant B hp
+  let e : Space ≃ᵐ Space :=
+    { toEquiv := shift
+      measurable_toFun := ht.measurable
+      measurable_invFun := (move_continuous (-1)).measurable }
+  have hi : MeasurePreserving ⇑(shift⁻¹ : Equiv.Perm Space) (law B p : Measure Space)
+      (law B p : Measure Space) := MeasurePreserving.symm e ht
+  induction n using Int.induction_on with
+  | zero =>
+    rw [zpow_zero]
+    exact MeasurePreserving.id _
+  | succ n ih =>
+    rw [zpow_add_one]
+    exact ih.comp ht
+  | pred n ih =>
+    rw [zpow_sub_one]
+    exact ih.comp hi
+
+theorem finite_pattern {I : Type*} [Finite I] (n : I → ℤ) :
+    (law B p : Measure Space).real (⋂ i, (shift ^ n i : Equiv.Perm Space) ⁻¹' event) ≤
+      upperDensity (⋂ i, subtract B (n i)) := by
+  have hc : IsClopen (⋂ i, (shift ^ n i : Equiv.Perm Space) ⁻¹' event) := by
+    simp only [shift_power]
+    exact isClopen_iInter_of_finite fun i => event_clopen.preimage (move_continuous _)
+  have ht := frequency_limit B hp hc
+  rw [name_pattern] at ht
+  rw [← ht.limsup_eq]
+  exact limsup_le_limsup_of_le hp (cobounded _ _) (bounded _ _)
+
+end ClassicalNat
+
+open ClassicalNat
+
+/-- One limit law witnesses all finite patterns, even when the upper
+density of the original set is zero. -/
+theorem classicalCorrespondence (B : Set ℕ) :
+    ∃ μ : ProbabilityMeasure ClassicalNat.Space,
+      MeasurePreserving ClassicalNat.shift (μ : Measure _) (μ : Measure _) ∧
+      (∀ n : ℤ, MeasurePreserving ⇑(ClassicalNat.shift ^ n : Equiv.Perm ClassicalNat.Space)
+        (μ : Measure _) (μ : Measure _)) ∧
+      (μ : Measure _).real event = upperDensity B ∧
+      ∀ (m : ℕ) (n : Fin m → ℤ),
+        (μ : Measure _).real (⋂ j, (ClassicalNat.shift ^ n j : Equiv.Perm ClassicalNat.Space) ⁻¹'
+          event) ≤ upperDensity (⋂ j, subtract B (n j)) := by
+  obtain ⟨p,hp,he⟩ := selecting B
+  have ht := frequency_limit B hp event_clopen
+  rw [name_event] at ht
+  exact ⟨ClassicalNat.law B p,invariant B hp,all_powers B hp,tendsto_nhds_unique ht he,
+    fun _ n => finite_pattern B hp n⟩
+
+/-- Theorem 1.1 with an invertible transformation, a positive clopen
+event, and all signed integer powers, including repeated shifts. -/
+theorem naturalFurstenberg (B : Set ℕ) (hB : 0 < upperDensity B) :
+    ∃ (μ : ProbabilityMeasure (ℤ → Bool)) (T : Equiv.Perm (ℤ → Bool)) (A : Set (ℤ → Bool)),
+      Continuous T ∧ Continuous T.symm ∧ MeasurePreserving T (μ : Measure _) (μ : Measure _) ∧
+      MeasurableSet A ∧ IsClopen A ∧ 0 < (μ : Measure _).real A ∧
+      (μ : Measure _).real A = upperDensity B ∧
+      ∀ (m : ℕ) (n : Fin m → ℤ),
+        (μ : Measure _).real (⋂ j, (T ^ n j : Equiv.Perm (ℤ → Bool)) ⁻¹' A) ≤
+          upperDensity (⋂ j, subtract B (n j)) := by
+  obtain ⟨μ,hμ,_,hm,hp⟩ := classicalCorrespondence B
+  exact ⟨μ,ClassicalNat.shift,event,move_continuous 1,move_continuous (-1),hμ,
+    event_clopen.isClosed.measurableSet,event_clopen,hm.symm ▸ hB,hm,hp⟩
+
+end Szemeredi
+end
+end
+
+/-! ## Reiter -/
+
+/-! # Finite probability weights in a left amenable monoid
+
+Separation takes place after embedding the finite signed measures into
+the bounded functions on the unit ball of test functions. Evaluating
+the separating functional on point masses gives the bounded functions
+needed for the invariant-mean contradiction. The finite-support variation
+calculation below retains all collisions under left multiplication.
+-/
+section
+noncomputable section
+open Set Filter
+open scoped Topology BoundedContinuousFunction Classical
+namespace Szemeredi.Amenable.Reiter
+
+variable {S : Type*} [TopologicalSpace S]
+
+abbrev Tests (S : Type*) [TopologicalSpace S] := {f : S →ᵇ ℝ // ∀ x, |f x| ≤ 1}
+abbrev Dual (S : Type*) [TopologicalSpace S] := Tests S →ᵇ ℝ
+def ev (s : S) : Dual S :=
+  BoundedContinuousFunction.ofNormedAddCommGroup (fun u => u.val s)
+    ((BoundedContinuousFunction.evalCLM ℝ s (β := ℝ)).continuous.comp continuous_subtype_val)
+    1 (fun u => by rw [Real.norm_eq_abs]; exact u.prop s)
+
+def spot (K : Finset S) (a : K) (x : S) : K → Dual S :=
+  fun i => if a = i then ev x else 0
+
+theorem spot_bound (K : Finset S) (a : K) (x : S) : ‖spot K a x‖ ≤ 1 := by
+  apply (pi_norm_le_iff_of_nonneg zero_le_one).mpr
+  intro i
+  unfold spot
+  split
+  · exact (BoundedContinuousFunction.norm_le zero_le_one).mpr
+      fun f => by rw [Real.norm_eq_abs]; exact f.prop x
+  rw [norm_zero]
+  exact zero_le_one
+
+variable [Monoid S] [DiscreteTopology S]
+
+def difference (K : Finset S) (x : S) : K → Dual S :=
+  fun i => ev (i.val*x) - ev x
+
+omit [DiscreteTopology S] in
+theorem difference_sum (K : Finset S) (x : S) :
+    difference K x = ∑ i : K, (spot K i (i.val*x) - spot K i x) := by
+  funext a
+  rw [Finset.sum_apply,Finset.sum_eq_single_of_mem a (Finset.mem_univ _)]
+  · simp [difference,spot]
+  intro i _ hi
+  simp [spot,hi]
+
+def test (K : Finset S) (L : (K → Dual S) →L[ℝ] ℝ) (a : K) : S →ᵇ ℝ :=
+  BoundedContinuousFunction.mkOfDiscrete (fun x => L (spot K a x)) (‖L‖+‖L‖) fun x y => by
+    rw [dist_eq_norm]
+    have h (s : S) : ‖L (spot K a s)‖ ≤ ‖L‖ :=
+      (L.le_opNorm _).trans (mul_le_of_le_one_right (norm_nonneg _) (spot_bound _ _ _))
+    exact (norm_sub_le _ _).trans (add_le_add (h _) (h _))
+
+set_option maxHeartbeats 700000 in
+theorem zero_in_hull (m : LeftMean S) (K : Finset S) :
+    (0 : K → Dual S) ∈ closure (convexHull ℝ (range (difference K))) := by
+  by_contra he
+  obtain ⟨L,r,hl,hr⟩ := geometric_hahn_banach_closed_point
+    (convex_convexHull _ _).closure isClosed_closure he
+  rw [map_zero] at hr
+  let u (i : K) := tr i.val (test K L i) - test K L i
+  have heq (x : S) : (∑ i, u i) x = L (difference K x) := by
+    rw [difference_sum,map_sum]
+    simp only [sum_apply,map_sub]
+    rfl
+  have h : m.M (∑ i, u i) ≤ m.M (BoundedContinuousFunction.const S r) := by
+    apply m.mono
+    intro x
+    rw [heq]
+    exact (hl _ (subset_closure (subset_convexHull ℝ _ (mem_range_self x)))).le
+  rw [m.toMean.const_value,map_sum] at h
+  simp only [u,map_sub,m.left,sub_self,Finset.sum_const_zero] at h
+  exact hr.not_ge h
+
+/-- Uniform error against tests in the closed unit ball. -/
+theorem finite_dual (m : LeftMean S) (K : Finset S) {ε : ℝ} (he : 0 < ε) :
+    ∃ (F : Finset S) (w : S → ℝ), (∀ s ∈ F, 0 ≤ w s) ∧ ∑ s ∈ F, w s = 1 ∧
+      ∀ s ∈ K, ∀ f : S →ᵇ ℝ, (∀ x, |f x| ≤ 1) →
+        |∑ t ∈ F, w t * (f (s*t) - f t)| < ε := by
+  obtain ⟨u,hu,he'⟩ := Metric.mem_closure_iff.mp (zero_in_hull m K) _ he
+  rw [dist_zero_left] at he'
+  rw [convexHull_range_eq_exists_affineCombination] at hu
+  obtain ⟨F,w,hw,hw',rfl⟩ := hu
+  rw [Finset.affineCombination_eq_linear_combination _ _ _ hw'] at he'
+  refine ⟨F,w,hw,hw',fun s hs f hf => ?_⟩
+  let L : Dual S := (∑ t ∈ F, w t • difference K t) ⟨s,hs⟩
+  have hL : ‖L‖ < ε := (norm_le_pi_norm _ _).trans_lt he'
+  have h := (L.norm_coe_le_norm ⟨f,hf⟩).trans_lt hL
+  simp only [L,Finset.sum_apply,sum_apply,Pi.smul_apply,
+    smul_apply,smul_eq_mul,difference,sub_apply,
+    Real.norm_eq_abs] at h
+  exact h
+
+
+structure Weight (S : Type*) where
+  support : Finset S
+  w : S → ℝ
+  nonneg : ∀ x, 0 ≤ w x
+  outside : ∀ x, x ∉ support → w x = 0
+  total : ∑ x ∈ support, w x = 1
+
+namespace Weight
+variable (p : Weight S) (s : S)
+
+def push (x : S) := ∑ t ∈ p.support, if s*t = x then p.w t else 0
+
+def window := p.support ∪ p.support.image (s * ·)
+
+def error := ∑ x ∈ p.window s, |p.push s x - p.w x|
+
+omit [TopologicalSpace S] [DiscreteTopology S] in
+theorem sum_push (f : S → ℝ) :
+    ∑ x ∈ p.window s, p.push s x * f x = ∑ t ∈ p.support, p.w t * f (s*t) := by
+  simp only [push,Finset.sum_mul]
+  rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl fun t ht => ?_
+  have hm : s*t ∈ p.window s :=
+    Finset.mem_union_right _ (Finset.mem_image_of_mem _ ht)
+  rw [Finset.sum_eq_single_of_mem _ hm]
+  · simp
+  · intro x _ hx
+    simp [Ne.symm hx]
+
+omit [TopologicalSpace S] [DiscreteTopology S] in
+theorem sum_diff (f : S → ℝ) :
+    ∑ x ∈ p.window s, (p.push s x - p.w x) * f x =
+      ∑ t ∈ p.support, p.w t * (f (s*t)-f t) := by
+  have h : ∑ x ∈ p.support, p.w x * f x = ∑ x ∈ p.window s, p.w x * f x :=
+    Finset.sum_subset Finset.subset_union_left (fun x _ hx => by rw [p.outside _ hx,zero_mul])
+  simp_rw [sub_mul,Finset.sum_sub_distrib,p.sum_push,mul_sub,Finset.sum_sub_distrib,h]
+
+theorem sign_test :
+    ∃ f : S →ᵇ ℝ, (∀ x, |f x| ≤ 1) ∧
+      p.error s = ∑ t ∈ p.support, p.w t * (f (s*t) - f t) := by
+  let r (x : S) : ℝ := if 0 ≤ p.push s x - p.w x then 1 else -1
+  have hr (x : S) : |r x| ≤ 1 := by unfold r; split <;> simp
+  let f := BoundedContinuousFunction.mkOfDiscrete r 2 (fun x y => by
+    rw [Real.dist_eq]
+    exact (abs_sub _ _).trans (by linarith [hr x,hr y]))
+  refine ⟨f,hr,?_⟩
+  rw [← p.sum_diff s f]
+  refine Finset.sum_congr rfl fun x _ => ?_
+  change _ = _ * r x
+  unfold r
+  split
+  · next h => rw [abs_of_nonneg h,mul_one]
+  · next h => rw [abs_of_neg (lt_of_not_ge h),mul_neg_one]
+
+end Weight
+
+theorem finite (m : LeftMean S) (K : Finset S) {ε : ℝ} (he : 0 < ε) :
+    ∃ p : Weight S, ∀ s ∈ K, p.error s < ε := by
+  obtain ⟨F,w,hw,ht,hb⟩ := finite_dual m K he
+  let p : Weight S :=
+    { support := F
+      w := fun x => if x ∈ F then w x else 0
+      nonneg := fun x => by split; exact hw _ ‹_›; exact le_rfl
+      outside := fun x hx => by simp [hx]
+      total := by simpa only [Finset.sum_ite_of_true fun _ hx => hx] using ht }
+  refine ⟨p,fun s hs => ?_⟩
+  obtain ⟨f,hf,hf'⟩ := p.sign_test s
+  rw [hf']
+  refine lt_of_le_of_lt ?_ (hb s hs f hf)
+  apply le_trans _ (le_abs_self _)
+  exact le_of_eq (Finset.sum_congr rfl fun t ht => by simp [p,ht])
+
+
+theorem exhaustion (S : Type*) [Monoid S] [Countable S] :
+    ∃ K : ℕ → Finset S, ∀ s, ∀ᶠ n in atTop, s ∈ K n := by
+  obtain ⟨e,he⟩ := (Set.countable_univ (α := S)).exists_eq_range Set.univ_nonempty
+  refine ⟨fun n => (Finset.range n).image e,fun s => ?_⟩
+  obtain ⟨k,rfl⟩ := (show s ∈ Set.range e by rw [← he]; trivial)
+  filter_upwards [eventually_gt_atTop k] with n hn
+  exact Finset.mem_image_of_mem _ (Finset.mem_range.mpr hn)
+
+/-- The Reiter sequence in §2.3 for the noncancellative case as well. -/
+theorem sequence [Countable S] (m : LeftMean S) :
+    ∃ p : ℕ → Weight S, ∀ s, Tendsto (fun n => (p n).error s) atTop (𝓝 0) := by
+  obtain ⟨K,hK⟩ := exhaustion S
+  choose p hp using fun n => finite m (K n) (show 0 < 1/((n:ℝ)+1) by positivity)
+  refine ⟨p,fun s => ?_⟩
+  apply squeeze_zero' _ _ tendsto_one_div_add_atTop_nhds_zero_nat
+  · exact Eventually.of_forall fun _ => Finset.sum_nonneg fun _ _ => abs_nonneg _
+  filter_upwards [hK s] with n hn
+  exact (hp n s hn).le
+
+end Szemeredi.Amenable.Reiter
+end
+end
+
+/-! ## FolnerSets -/
+
+/-! # From Reiter weights to left Følner sets by level sets -/
+section
+noncomputable section
+open Set Filter MeasureTheory
+open scoped Topology BoundedContinuousFunction Classical
+namespace Szemeredi.Amenable.Folner
+open Reiter
+
+variable {G : Type*} [Group G]
+
+def moved (s : G) (F : Finset G) := F.image (s * ·)
+def boundary (s : G) (F : Finset G) := moved s F \ F
+
+theorem moved_card (s : G) (F : Finset G) : (moved s F).card = F.card :=
+  Finset.card_image_of_injective _ (mul_right_injective s)
+
+theorem reverse_card (s : G) (F : Finset G) :
+    (F \ moved s F).card = (boundary s F).card := by
+  rw [boundary,Finset.card_sdiff,Finset.card_sdiff,Finset.inter_comm,moved_card]
+
+def level (p : Weight G) (t : ℝ) : Finset G :=
+  p.support.filter (fun x => t ∈ Set.Ico 0 (p.w x))
+
+omit [Group G] in
+theorem mem_level (p : Weight G) (t : ℝ) (x : G) :
+    x ∈ level p t ↔ t ∈ Set.Ico 0 (p.w x) := by
+  rw [level,Finset.mem_filter,and_iff_right_iff_imp]
+  intro ht
+  by_contra h
+  exact ht.2.not_ge ((p.outside x h).le.trans ht.1)
+
+omit [Group G] in
+theorem level_count (p : Weight G) (t : ℝ) : ((level p t).card : ℝ) =
+    ∑ x ∈ p.support, (Set.Ico 0 (p.w x)).indicator (1 : ℝ → ℝ) t := by
+  simp only [Set.indicator_apply,Pi.one_apply,Finset.sum_boole,level]
+
+theorem boundary_count (p : Weight G) (s : G) (t : ℝ) : ((boundary s (level p t)).card : ℝ) =
+    ∑ x ∈ p.support, (Set.Ico (p.w (s*x)) (p.w x)).indicator (1 : ℝ → ℝ) t := by
+  let F := p.support.filter (fun x => t ∈ Set.Ico (p.w (s*x)) (p.w x))
+  have he : boundary s (level p t) = moved s F := by
+    ext y
+    constructor
+    · intro hy
+      obtain ⟨hh,hn⟩ := Finset.mem_sdiff.mp hy
+      obtain ⟨x,hx,rfl⟩ := Finset.mem_image.mp hh
+      obtain ⟨h₁,h₂⟩ := Finset.mem_filter.mp hx
+      exact Finset.mem_image.mpr ⟨x,Finset.mem_filter.mpr
+        ⟨h₁,le_of_not_gt fun h => hn ((mem_level _ _ _).mpr ⟨h₂.1,h⟩),h₂.2⟩,rfl⟩
+    · intro hy
+      obtain ⟨x,hx,rfl⟩ := Finset.mem_image.mp hy
+      have hh := (Finset.mem_filter.mp hx).2
+      exact Finset.mem_sdiff.mpr ⟨Finset.mem_image_of_mem _
+        ((mem_level _ _ _).mpr ⟨(p.nonneg _).trans hh.1,hh.2⟩),
+        fun h => hh.1.not_gt ((mem_level _ _ _).mp h).2⟩
+  rw [he,moved_card]
+  simp only [F,Set.indicator_apply,Pi.one_apply,Finset.sum_boole]
+
+theorem interval_integrable (a b : ℝ) :
+    Integrable ((Set.Ico a b).indicator (1 : ℝ → ℝ)) :=
+  (integrable_indicator_iff measurableSet_Ico).mpr (integrableOn_const (C := (1:ℝ)) measure_Ico_lt_top.ne)
+
+omit [Group G] in
+theorem level_integrable (p : Weight G) : Integrable (fun t => ((level p t).card : ℝ)) := by
+  simp_rw [level_count]
+  exact integrable_finsetSum _ fun _ _ => interval_integrable _ _
+
+theorem boundary_integrable (p : Weight G) (s : G) :
+    Integrable (fun t => ((boundary s (level p t)).card : ℝ)) := by
+  simp_rw [boundary_count]
+  exact integrable_finsetSum _ fun _ _ => interval_integrable _ _
+
+omit [Group G] in
+theorem level_integral (p : Weight G) : (∫ t, ((level p t).card : ℝ)) = 1 := by
+  simp_rw [level_count]
+  rw [integral_finsetSum _ (fun _ _ => interval_integrable _ _),← p.total]
+  exact Finset.sum_congr rfl fun x _ => by
+    rw [integral_indicator_one measurableSet_Ico,Real.volume_real_Ico,sub_zero,
+      max_eq_left (p.nonneg x)]
+
+theorem boundary_integral (p : Weight G) (s : G) :
+    (∫ t, ((boundary s (level p t)).card : ℝ)) ≤ p.error s := by
+  simp_rw [boundary_count]
+  rw [integral_finsetSum _ (fun _ _ => interval_integrable _ _)]
+  apply le_trans _ (Finset.sum_le_sum_of_subset_of_nonneg
+    (show p.support.image (s * ·) ⊆ p.window s from Finset.subset_union_right)
+    (f := fun x => |p.push s x - p.w x|) (fun _ _ _ => abs_nonneg _))
+  rw [Finset.sum_image (mul_right_injective s).injOn]
+  refine Finset.sum_le_sum fun x hx => ?_
+  have hp : p.push s (s*x) = p.w x := by
+    simp [Weight.push,hx]
+  rw [integral_indicator_one measurableSet_Ico,Real.volume_real_Ico,hp]
+  exact max_le (le_abs_self _) (abs_nonneg _)
+
+theorem finite_of_weight (K : Finset G) (p : Weight G) {ε : ℝ}
+    (he : ∑ s ∈ K, p.error s < ε) :
+    ∃ F : Finset G, F.Nonempty ∧ ∀ s ∈ K, ((boundary s F).card : ℝ) / F.card < ε := by
+  by_contra h
+  have hc (t : ℝ) : ε * ((level p t).card : ℝ) ≤
+      ∑ s ∈ K, ((boundary s (level p t)).card : ℝ) := by
+    by_cases ht : (level p t).Nonempty
+    · obtain ⟨s,hs,hh⟩ := not_forall₂.mp (show ¬ ∀ s ∈ K,
+          ((boundary s (level p t)).card : ℝ) / (level p t).card < ε from
+          fun h' => h ⟨_,ht,h'⟩)
+      have ht' : 0 < ((level p t).card : ℝ) := by exact_mod_cast Finset.card_pos.mpr ht
+      exact ((le_div_iff₀ ht').mp (le_of_not_gt hh)).trans
+        (Finset.single_le_sum (f := fun s => ((boundary s (level p t)).card : ℝ))
+          (fun _ _ => Nat.cast_nonneg _) hs)
+    rw [Finset.not_nonempty_iff_eq_empty.mp ht,Finset.card_empty,Nat.cast_zero,mul_zero]
+    exact Finset.sum_nonneg fun _ _ => Nat.cast_nonneg _
+  have hh := integral_mono ((level_integrable p).const_mul ε)
+    (integrable_finsetSum K fun s _ => boundary_integrable p s) hc
+  rw [integral_const_mul,level_integral,mul_one,integral_finsetSum _ (fun s _ => boundary_integrable p s)] at hh
+  exact he.not_ge (hh.trans (Finset.sum_le_sum fun s _ => boundary_integral p s))
+
+def IsSequence (F : ℕ → Finset G) : Prop :=
+  (∀ n, (F n).Nonempty) ∧
+    ∀ s, Tendsto (fun n => ((boundary s (F n)).card : ℝ)/(F n).card) atTop (𝓝 0)
+
+variable [TopologicalSpace G] [DiscreteTopology G]
+
+theorem finite (m : LeftMean G) (K : Finset G) {ε : ℝ} (he : 0 < ε) :
+    ∃ F : Finset G, F.Nonempty ∧ ∀ s ∈ K, ((boundary s F).card : ℝ) / F.card < ε := by
+  have hd : 0 < (K.card : ℝ)+1 := by positivity
+  obtain ⟨p,hp⟩ := Reiter.finite m K (div_pos he hd)
+  apply finite_of_weight K p
+  apply lt_of_le_of_lt (Finset.sum_le_sum fun s hs => (hp s hs).le)
+  rw [Finset.sum_const,nsmul_eq_mul,← mul_div_assoc,div_lt_iff₀ hd]
+  linarith
+
+theorem exists_sequence [Countable G] (m : LeftMean G) :
+    ∃ F : ℕ → Finset G, IsSequence F := by
+  obtain ⟨K,hK⟩ := exhaustion G
+  choose F hF hf using fun n => finite m (K n) (show 0 < 1/((n:ℝ)+1) by positivity)
+  refine ⟨F,hF,fun s => ?_⟩
+  apply squeeze_zero' _ _ tendsto_one_div_add_atTop_nhds_zero_nat
+  · exact Eventually.of_forall fun n => by positivity
+  filter_upwards [hK s] with n hn
+  exact (hf n s hn).le
+
+end Szemeredi.Amenable.Folner
+end
+end
+
+/-! ## GraphAbsoluteSeed -/
+
+section
+noncomputable section
+
+open MeasureTheory Set MeasurableSpace ProbabilityTheory Filter
+open scoped Topology ENNReal
+
+/-! # Support under local absolute continuity
+
+In Appendix A the singular law only needs to preserve null sets on
+each separate observed field. For this variant the conditional
+probabilities have to be computed under the reference law, and only
+the almost-sure convergence is transported to the second law. -/
+
+namespace Szemeredi.Seeds.LocalAC
+
+variable {J Ω : Type*} [Fintype J] [m₀ : MeasurableSpace Ω]
+  (m : J → MeasurableSpace Ω) (hm : ∀ j, m j ≤ m₀)
+  (cg : ∀ j, @CountablyGenerated Ω (m j))
+
+variable {ρ ω : Measure Ω} [IsProbabilityMeasure ρ]
+
+/-- The mass identity for the conditional expectation of an event on its local box. -/
+private lemma local_mass (hm : ∀ j, m j ≤ m₀) {S : Set J} {E : Set Ω}
+    (hE : MeasurableSet[localField m S] E) (n : ℕ) (x : Ω) :
+    ρ.real (box m cg S n x ∩ E) = ρ.real (box m cg S n x) *
+      ρ[E.indicator (1 : Ω → ℝ) | filtration m cg hm S n] x := by
+  let D := box m cg S n x
+  let 𝓕 := filtration m cg hm S
+  let f := E.indicator (1 : Ω → ℝ)
+  have hD : MeasurableSet[𝓕 n] D := box_meas m cg S n x
+  have hE' : MeasurableSet E := localField_le m hm S _ hE
+  have hf : Integrable f ρ := (integrable_const (1 : ℝ)).indicator hE'
+  have hconst : EqOn ρ[f | 𝓕 n] (fun _ => ρ[f | 𝓕 n] x) D :=
+    fun _ hy => eq_of_box m cg hy stronglyMeasurable_condExp.measurable
+  calc
+    ρ.real (D ∩ E) = ∫ y in D, f y ∂ρ := by
+      rw [show f = E.indicator 1 from rfl, setIntegral_indicator hE']
+      change _ = ∫ _ in D ∩ E, (1 : ℝ) ∂ρ
+      rw [setIntegral_const, smul_eq_mul, mul_one]
+    _ = ∫ y in D, ρ[f | 𝓕 n] y ∂ρ := (setIntegral_condExp (𝓕.le n) hf hD).symm
+    _ = ∫ _ in D, ρ[f | 𝓕 n] x ∂ρ :=
+      setIntegral_congr_fun (𝓕.le n _ hD) hconst
+    _ = _ := by rw [setIntegral_const, smul_eq_mul]
+
+/-- Conditioning on an entire box leaves the local conditional probability unchanged.
+Independence is used only between the observation's nodes and the remaining nodes. -/
+private lemma global_mass (hm : ∀ j, m j ≤ m₀) (hρ : iIndep m ρ)
+    {U S : Set J} (hS : S ⊆ U) {E : Set Ω} (hE : MeasurableSet[localField m S] E)
+    (n : ℕ) (x : Ω) :
+    ρ.real (box m cg U n x ∩ E) = ρ.real (box m cg U n x) *
+      ρ[E.indicator (1 : Ω → ℝ) | filtration m cg hm S n] x := by
+  let D := box m cg S n x
+  let R := box m cg (U \ S) n x
+  have hu : box m cg U n x = D ∩ R := by
+    have he : S ∪ (U \ S) = U := by ext j; simp; grind
+    change box m cg U n x = _
+    unfold D R box
+    rw [← Set.biInter_union, he]
+  have hD : MeasurableSet[localField m S] D := box_local m cg S n x
+  have hR : MeasurableSet[localField m (U \ S)] R := box_local m cg (U \ S) n x
+  have hI : Indep (localField m S) (localField m (U \ S)) ρ :=
+    indep_iSup_of_disjoint hm hρ disjoint_sdiff_right
+  have hsplit : ∀ L, MeasurableSet[localField m S] L →
+      ρ.real (L ∩ R) = ρ.real L * ρ.real R := by
+    intro L hL
+    rw [measureReal_def, measureReal_def, measureReal_def, (Indep_iff _ _ _).mp hI _ _ hL hR,
+      ENNReal.toReal_mul]
+  rw [hu, inter_right_comm D R E, hsplit _ (hD.inter hE), hsplit _ hD,
+    local_mass m cg hm hE n x, mul_right_comm]
+
+
+omit [Fintype J] in
+private lemma convergence (hm : ∀ j, m j ≤ m₀) {S : Set J} {E : Set Ω}
+    (hE : MeasurableSet[localField m S] E)
+    (hac : ∀ D, MeasurableSet[localField m S] D → ρ D = 0 → ω D = 0) :
+    ∀ᵐ x ∂ω, Tendsto (fun n => ρ[E.indicator (1 : Ω → ℝ) | filtration m cg hm S n] x)
+      atTop (𝓝 (E.indicator (1 : Ω → ℝ) x)) := by
+  have hf : Integrable (E.indicator (1 : Ω → ℝ)) ρ :=
+    (integrable_const (1 : ℝ)).indicator (localField_le m hm S _ hE)
+  have hm' (n) : Measurable[localField m S]
+      ρ[E.indicator (1 : Ω → ℝ) | filtration m cg hm S n] :=
+    stronglyMeasurable_condExp.measurable.mono (filtration_le m cg hm S n) le_rfl
+  have ht : Measurable[localField m S] (E.indicator (1 : Ω → ℝ)) := by
+    let _ := localField m S
+    exact measurable_one.indicator hE
+  rw [ae_iff]
+  refine hac _ (by
+    let _ := localField m S
+    exact (measurableSet_tendsto_fun (l := atTop) hm' ht).compl) ?_
+  rw [← ae_iff]
+  apply Integrable.tendsto_ae_condExp hf
+  rw [filtration_full m cg hm S]
+  exact stronglyMeasurable_const.indicator hE
+
+omit [IsProbabilityMeasure ρ] in
+private lemma global_nonzero (hρ : iIndep m ρ) (U : Set J)
+    (heq : ∀ j ∈ U, ∀ D, MeasurableSet[m j] D → ρ D = 0 → ω D = 0) :
+    ∀ᵐ x ∂ω, ∀ n, ρ (box m cg U n x) ≠ 0 := by
+  classical
+  refine ae_all_iff.mpr fun n => ?_
+  have h : ∀ᵐ x ∂ω, ∀ j, ω (atom m cg n x j) ≠ 0 :=
+    ae_all_iff.mpr (atom_ae m cg ω n)
+  filter_upwards [h] with x hx
+  have hs : box m cg U n x = ⋂ j ∈ U.toFinset, atom m cg n x j := by simp [box]
+  have ha : ∀ j, MeasurableSet[m j] (atom m cg n x j) :=
+    fun j => level_le m cg n j _ (atom_meas m cg n x j)
+  rw [hs, hρ.meas_biInter (fun j _ => ha j)]
+  exact Finset.prod_ne_zero_iff.mpr fun j hj => fun hz => hx j (heq j (by simpa using hj) _ (ha j) hz)
+
+include cg in
+/-- Transfer of support for finitely many observations of independent seeds.
+The witness may be singular on the full space. It suffices that it gives zero mass
+to null events in the individual observed subfamilies. -/
+theorem support (hm : ∀ j, m j ≤ m₀) (hρ : iIndep m ρ)
+    {I : Type*} [Fintype I] (S : I → Set J)
+    (heq : ∀ i D, MeasurableSet[localField m (S i)] D → ρ D = 0 → ω D = 0)
+    (E : I → Set Ω) (hE : ∀ i, MeasurableSet[localField m (S i)] (E i))
+    (hw : 0 < ω (⋂ i, E i)) : 0 < ρ (⋂ i, E i) := by
+  let U := ⋃ i, S i
+  let p (i : I) (n : ℕ) (x : Ω) :=
+    ρ[(E i)ᶜ.indicator (1 : Ω → ℝ) | filtration m cg hm (S i) n] x
+  have ht : ∀ᵐ x ∂ω, ∀ i, Tendsto (fun n => p i n x) atTop
+      (𝓝 ((E i)ᶜ.indicator (1 : Ω → ℝ) x)) :=
+    ae_all_iff.mpr fun i => convergence m cg hm (hE i).compl (heq i)
+  have hn : ∀ᵐ x ∂ω, ∀ n, ρ (box m cg U n x) ≠ 0 := by
+    apply global_nonzero m cg hρ U
+    intro j hj D hD
+    obtain ⟨i, hi⟩ := mem_iUnion.mp hj
+    exact heq i _ (le_localField m hi _ hD)
+  obtain ⟨x, hx, hconv, hbox⟩ := Measure.exists_mem_of_measure_ne_zero_of_ae hw.ne'
+    (ae_restrict_of_ae (ht.and hn))
+  have hlim : Tendsto (fun n => ∑ i, p i n x) atTop (𝓝 (0 : ℝ)) := by
+    have hs := tendsto_finsetSum Finset.univ (fun i _ => hconv i)
+    have hz : ∀ i, (E i)ᶜ.indicator (1 : Ω → ℝ) x = 0 :=
+      fun i => indicator_of_notMem (notMem_compl_iff.mpr (mem_iInter.mp hx i)) _
+    simpa only [hz, Finset.sum_const_zero] using hs
+  obtain ⟨n, hn⟩ := (hlim.eventually (gt_mem_nhds zero_lt_one)).exists
+  let D := box m cg U n x
+  have hpos : 0 < ρ.real D := ENNReal.toReal_pos (hbox n) (measure_ne_top _ _)
+  have hmass : ∀ i, ρ.real (D ∩ (E i)ᶜ) = ρ.real D * p i n x := fun i =>
+    global_mass m cg hm hρ (subset_iUnion S i) (hE i).compl n x
+  have hu : ρ.real (⋃ i, D ∩ (E i)ᶜ) < ρ.real D := by
+    refine lt_of_le_of_lt (measureReal_iUnion_fintype_le _) ?_
+    simp_rw [hmass, ← Finset.mul_sum]
+    exact mul_lt_of_lt_one_right hpos hn
+  have sub : D ⊆ (⋂ i, E i) ∪ (⋃ i, D ∩ (E i)ᶜ) := by
+    intro y hy
+    by_cases h : y ∈ ⋂ i, E i
+    · exact Or.inl h
+    rw [mem_iInter, not_forall] at h
+    obtain ⟨i, hi⟩ := h
+    exact Or.inr (mem_iUnion.mpr ⟨i, hy, hi⟩)
+  apply pos_iff_ne_zero.mpr
+  intro hz
+  have hle := (measureReal_mono (μ := ρ) sub).trans (measureReal_union_le _ _)
+  rw [((measureReal_eq_zero_iff (measure_ne_top _ _)).mpr hz), zero_add] at hle
+  exact hu.not_ge hle
+
+include cg in
+/-- Any closed relation among finitely many locally measurable observations
+transfers from the reference law to a witness with the specified marginals. -/
+theorem closed (hm : ∀ j, m j ≤ m₀) (hρ : iIndep m ρ)
+    {I : Type*} [Fintype I] (S : I → Set J)
+    (heq : ∀ i D, MeasurableSet[localField m (S i)] D → ρ D = 0 → ω D = 0)
+    {Y : I → Type*} [∀ i, TopologicalSpace (Y i)] [∀ i, SecondCountableTopology (Y i)]
+    [∀ i, MeasurableSpace (Y i)] [∀ i, BorelSpace (Y i)]
+    (f : ∀ i, Ω → Y i) (hf : ∀ i, Measurable[localField m (S i)] (f i))
+    {C : Set (∀ i, Y i)} (hC : IsClosed C)
+    (hr : ∀ᵐ x ∂ρ, (fun i => f i x) ∈ C) :
+    ∀ᵐ x ∂ω, (fun i => f i x) ∈ C := by
+  let z := fun x i => f i x
+  have hz : Measurable z :=
+    Measurable.of_eval (fun i => (hf i).mono (localField_le m hm _) le_rfl)
+  rw [ae_iff] at hr ⊢
+  change ω (z ⁻¹' Cᶜ) = 0
+  rw [← Measure.map_apply hz hC.isOpen_compl.measurableSet]
+  apply measure_null_of_locally_null
+  intro y hy
+  obtain ⟨U, hU, hsub⟩ := isOpen_pi_iff'.mp hC.isOpen_compl y hy
+  have ho : IsOpen (univ.pi U) :=
+    isOpen_set_pi (finite_univ) fun i _ => (hU i).1
+  refine ⟨univ.pi U, mem_nhdsWithin_of_mem_nhds (ho.mem_nhds fun i _ => (hU i).2), ?_⟩
+  rw [Measure.map_apply hz ho.measurableSet]
+  let E := fun i => f i ⁻¹' U i
+  have hp : z ⁻¹' univ.pi U = ⋂ i, E i := by
+    ext x
+    simp only [z, E, mem_preimage, Set.mem_pi, mem_univ, forall_const, mem_iInter]
+  rw [hp]
+  by_contra hw
+  have hpos := support m cg hm hρ S heq E
+    (fun i => hf i (hU i).1.measurableSet) (pos_iff_ne_zero.mpr hw)
+  have hs : (⋂ i, E i) ⊆ z ⁻¹' Cᶜ := hp ▸ preimage_mono hsub
+  exact hpos.ne' (measure_mono_null hs hr)
+
+end Szemeredi.Seeds.LocalAC
+end
+end
+
+/-! ## GraphAbsoluteSupport -/
+
+section
+noncomputable section
+open MeasureTheory Filter Set TopologicalSpace
+open scoped Topology Classical
+
+namespace Szemeredi.Graph
+
+/-! # Hierarchical support with locally absolutely continuous observations -/
+
+namespace Hierarchy
+open Seeds ProbabilityTheory MeasurableSpace
+
+variable {J Y I : Type} [PartialOrder J] [MeasurableSpace Y] [Fintype J] [Fintype I]
+  {ρ σ ω : ProbabilityMeasure (Cell J Y)} {S : Set J} (K : Keys ρ)
+
+def LocalNull (ρ ω : ProbabilityMeasure (Cell J Y)) (S : Set J) : Prop :=
+  ∀ E, MeasurableSet[field Y S] E → (ρ : Measure (Cell J Y)) E = 0 →
+    (ω : Measure (Cell J Y)) E = 0
+
+omit [PartialOrder J] [Fintype I] in
+theorem LocalNull.extend (h : LocalNull ρ ω S)
+    {E : Set (World J Y)} (he : MeasurableSet E)
+    (hs : ∀ v : Aux J, MeasurableSet[field Y S] ((fun x => (x,v)) ⁻¹' E)) :
+    extended ρ E = 0 → extended ω E = 0 := by
+  rw [Measure.prod_apply_symm he, Measure.prod_apply_symm he,
+    lintegral_eq_zero_iff (measurable_measure_prodMk_right he),
+    lintegral_eq_zero_iff (measurable_measure_prodMk_right he)]
+  intro hv
+  filter_upwards [hv] with v hzero
+  exact h _ (hs v) hzero
+
+omit [Fintype J] [Fintype I] in
+theorem Keys.input_section (v : Aux J) :
+    Measurable[field Y S,localField K.info S] (fun x => (x,v)) := by
+  apply measurable_iff_comap_le.mpr
+  simp only [localField,MeasurableSpace.comap_iSup]
+  refine iSup_le fun j => iSup_le fun hj => ?_
+  rw [info,Szemeredi.Seeds.observed,MeasurableSpace.comap_comp]
+  exact (K.meas_section hj v).comap_le
+
+omit [Fintype I] in
+theorem Keys.local_null (h : LocalNull ρ ω S)
+    (E : Set (World J Y)) (he : MeasurableSet[localField K.info S] E) :
+    extended ρ E = 0 → extended ω E = 0 :=
+  h.extend (localField_le _ K.info_le S _ he) fun v => K.input_section v he
+
+omit [Fintype J] [Fintype I] in
+theorem Keys.read_lower {f : World J Y → Cell J Y}
+    (hf : ∀ j, Measurable[localField K.info (Iic j)] (fun z => f z j))
+    (hs : IsLowerSet S) :
+    Measurable[localField K.info S,field Y S] f := by
+  apply measurable_iff_comap_le.mpr
+  simp only [field,localField,MeasurableSpace.comap_iSup]
+  refine iSup_le fun j => iSup_le fun hj => ?_
+  rw [coordinate,MeasurableSpace.comap_comp]
+  exact (hf j).comap_le.trans (iSup_le fun i => iSup_le fun hi =>
+    le_localField K.info (hs (mem_Iic.mp hi) hj))
+
+omit [Fintype I] in
+theorem Keys.recover_event {f : World J Y → Cell J Y}
+    (hf : ∀ j, Measurable[localField K.info (Iic j)] (fun z => f z j))
+    (hr : f =ᵐ[extended ρ] Prod.fst)
+    (hs : IsLowerSet S) (h : LocalNull ρ ω S)
+    {E : Set (Cell J Y)} (he : MeasurableSet[field Y S] E) :
+    f ⁻¹' E =ᵐ[extended ω] Prod.fst ⁻¹' E := by
+  have hd := K.read_lower hf hs he
+  have ht := field_le Y S E he
+  have hx := localField_le _ K.info_le S _ hd
+  suffices hq : ∀ᵐ z ∂extended ω, f z ∈ E ↔ z.1 ∈ E from
+    hq.mono fun _ hz => propext hz
+  rw [ae_iff]
+  refine h.extend (hx.iff (ht.preimage measurable_fst)).compl
+    (fun v => ((K.input_section v hd).iff he).compl) ?_
+  rw [← ae_iff]
+  filter_upwards [hr] with z hz
+  rw [hz]
+
+variable [StandardBorelSpace Y]
+
+/-- In Lemma 4.1, agreeing marginals may be replaced by local absolute
+continuity, as used in the removal argument in Appendix A. No reference
+assumption at all is required on nodes outside the observed lower sets. -/
+theorem support_ac (h : Hierarchy ρ σ)
+    {S : I → Set J} (hs : ∀ i, IsLowerSet (S i))
+    (hac : ∀ i, LocalNull ρ ω (S i))
+    (E : I → Set (Cell J Y)) (he : ∀ i, MeasurableSet[field Y (S i)] (E i))
+    (hp : 0 < (ω : Measure (Cell J Y)) (⋂ i, E i)) :
+    0 < (ρ : Measure (Cell J Y)) (⋂ i, E i) := by
+  obtain ⟨L⟩ := keys_exist h
+  choose g hg hr _ using L.readable h
+  let f (z : World J Y) (j : J) := g j z
+  have ht : f =ᵐ[extended ρ] Prod.fst := (ae_all_iff.mpr hr).mono fun _ hx => funext hx
+  have hw : f ⁻¹' (⋂ i, E i) =ᵐ[extended ω] Prod.fst ⁻¹' (⋂ i, E i) := by
+    have ht' (i : I) := L.recover_event hg ht (hs i) (hac i) (he i)
+    filter_upwards [ae_all_iff.mpr ht'] with z hz
+    apply propext
+    simp only [mem_preimage,mem_iInter]
+    exact forall_congr' fun i => iff_of_eq (hz i)
+  have hm : MeasurableSet (⋂ i, E i) := MeasurableSet.iInter fun i => field_le _ _ _ (he i)
+  have hh (ν : ProbabilityMeasure (Cell J Y)) :
+      MeasurePreserving Prod.fst (extended ν) (ν : Measure (Cell J Y)) := measurePreserving_fst
+  rw [← (hh ω).measure_preimage hm.nullMeasurableSet,← measure_congr hw, preimage_iInter] at hp
+  have hE : f ⁻¹' (⋂ i, E i) =ᵐ[extended ρ] Prod.fst ⁻¹' (⋂ i, E i) :=
+    ht.mono fun _ hz => by simp [hz]
+  rw [← (hh ρ).measure_preimage hm.nullMeasurableSet,← measure_congr hE, preimage_iInter]
+  exact LocalAC.support L.info (fun j => CountablyGenerated.comap (L.key j)) L.info_le
+    (L.independent h) S (fun i => L.local_null (hac i)) _
+    (fun i => L.read_lower hg (hs i) (he i)) hp
+
+
+/-- Closed relations transfer for finitely many observations on
+arbitrary lower families of nodes, even for a singular witness. -/
+theorem closed_ac (h : Hierarchy ρ σ)
+    {S : I → Set J} (hs : ∀ i, IsLowerSet (S i))
+    (hac : ∀ i, LocalNull ρ ω (S i))
+    {X : I → Type*} [∀ i, TopologicalSpace (X i)] [∀ i, SecondCountableTopology (X i)]
+    [∀ i, MeasurableSpace (X i)] [∀ i, BorelSpace (X i)]
+    (f : ∀ i, Cell J Y → X i) (hf : ∀ i, Measurable[field Y (S i)] (f i))
+    {C : Set (∀ i, X i)} (hC : IsClosed C)
+    (hr : ∀ᵐ z ∂(ρ : Measure (Cell J Y)), (fun i => f i z) ∈ C) :
+    ∀ᵐ z ∂(ω : Measure (Cell J Y)), (fun i => f i z) ∈ C := by
+  let z := fun x i => f i x
+  have hz : Measurable z :=
+    Measurable.of_eval fun i => (hf i).mono (field_le Y _) le_rfl
+  rw [ae_iff] at hr ⊢
+  change (ω : Measure (Cell J Y)) (z ⁻¹' Cᶜ) = 0
+  rw [← Measure.map_apply hz hC.isOpen_compl.measurableSet]
+  apply measure_null_of_locally_null
+  intro y hy
+  obtain ⟨U, hU, hsub⟩ := isOpen_pi_iff'.mp hC.isOpen_compl y hy
+  have ho : IsOpen (univ.pi U) := isOpen_set_pi finite_univ fun i _ => (hU i).1
+  refine ⟨univ.pi U, mem_nhdsWithin_of_mem_nhds (ho.mem_nhds fun i _ => (hU i).2), ?_⟩
+  rw [Measure.map_apply hz ho.measurableSet]
+  let E := fun i => f i ⁻¹' U i
+  have hp : z ⁻¹' univ.pi U = ⋂ i, E i := by
+    ext x
+    simp only [z, E, mem_preimage, Set.mem_pi, mem_univ, forall_const, mem_iInter]
+  rw [hp]
+  by_contra hw
+  have hpos := support_ac h hs hac E (fun i => hf i (hU i).1.measurableSet)
+    (pos_iff_ne_zero.mpr hw)
+  have ht : (⋂ i, E i) ⊆ z ⁻¹' Cᶜ := hp ▸ preimage_mono hsub
+  exact hpos.ne' (measure_mono_null ht hr)
+
+omit [PartialOrder J] [Fintype J] [Fintype I] [StandardBorelSpace Y] in
+theorem null_of_agreed (h : agreed ρ ω S) : LocalNull ρ ω S :=
+  fun E he hz => (h E he).trans hz
+
+end Hierarchy
+
+end Szemeredi.Graph
+end
+end
+
+/-! ## GraphReplicaCounterexample -/
+
+section
+noncomputable section
+open MeasureTheory Filter Set TopologicalSpace
+open scoped Topology Classical
+
+namespace Szemeredi.Graph
+
+/-! # The example before the backward recovery lemma
+
+Time n represents deletion of n+1 bits. The second singleton is constant
+and omitted. Coordinates in a two-cell grid are the common base and
+the bits of the first singleton at two distinct indices. -/
+
+namespace LostReplicas
+open Coin ProbabilityTheory
+
+abbrev Base := ℕ → Bool
+abbrev OneCell := Base × Bool
+abbrev TwoCells := Base × Bool × Bool
+abbrev baseLaw := (law : Measure Base)
+abbrev cellLaw := baseLaw.prod bit
+abbrev twoLaw := baseLaw.prod (bit.prod bit)
+
+def cut (n : ℕ) (u : Base) : Base := fun i => u (i + n + 1)
+def draw (n : ℕ) (u : Base) : OneCell := (cut n u,u n)
+def single (n : ℕ) (z : OneCell) := draw n z.1
+def both (n : ℕ) (z : TwoCells) : TwoCells := (cut n z.1,z.1 n,z.1 n)
+
+theorem cut_mp (n : ℕ) : MeasurePreserving (cut n) baseLaw baseLaw :=
+  ⟨Measurable.of_eval fun _ => measurable_pi_apply _,
+    Measure.map_infinitePi_infinitePi_of_inj (P := fun _ : ℕ => bit)
+      (f := fun i : ℕ => i+n+1) (by intro a b h; dsimp only at h; omega)⟩
+
+theorem draw_mp (n : ℕ) : MeasurePreserving (draw n) baseLaw cellLaw := by
+  have hi : iIndepFun (fun (i : ℕ) (u : Base) => u i) baseLaw :=
+    iIndepFun_infinitePi (P := fun _ : ℕ => bit) (X := fun _ b => b) (fun _ => measurable_id)
+  have hd : Disjoint (Ioi n) {n} := by simp
+  have ht := hi.indepFun_set _ _ hd (fun i => measurable_pi_apply i)
+  let F (x : Ioi n → Bool) (i : ℕ) := x ⟨i+n+1,by rw [mem_Ioi]; omega⟩
+  let G (x : ({n} : Set ℕ) → Bool) := x ⟨n,rfl⟩
+  have hf : Measurable F := Measurable.of_eval fun i => measurable_pi_apply _
+  have hg : Measurable G := measurable_pi_apply _
+  have hind : IndepFun (cut n) (fun u : Base => u n) baseLaw := ht.comp hf hg
+  have hm := (cut_mp n).measurable
+  have hn : MeasurePreserving (fun u : Base => u n) baseLaw bit :=
+    measurePreserving_eval_infinitePi (fun _ : ℕ => bit) n
+  refine ⟨hm.prodMk hn.measurable,?_⟩
+  unfold draw cellLaw
+  rw [hind.map_prod_eq_prod_map_map hm.aemeasurable hn.measurable.aemeasurable,
+    (cut_mp n).map_eq,hn.map_eq]
+
+theorem single_mp (n : ℕ) : MeasurePreserving (single n) cellLaw cellLaw :=
+  (draw_mp n).comp measurePreserving_fst
+
+theorem shared (n : ℕ) (z : OneCell) : (single n z).1 = cut n z.1 := rfl
+
+theorem composition (n m : ℕ) :
+    cut (n+m+1) = cut n ∘ cut m ∧ single (n+m+1) = single n ∘ single m ∧
+      both (n+m+1) = both n ∘ both m := by
+  have hh : cut (n+m+1) = cut n ∘ cut m := by
+    funext u i
+    exact congrArg u (by omega : i+(n+m+1)+1 = i+n+1+m+1)
+  exact ⟨hh,funext fun z => Prod.ext (congrFun hh z.1) rfl,
+    funext fun z => Prod.ext (congrFun hh z.1) rfl⟩
+
+theorem collapse (n : ℕ) (z : TwoCells) :
+    ((both n z).1,(both n z).2.1) = single n (z.1,z.2.1) ∧
+    ((both n z).1,(both n z).2.2) = single n (z.1,z.2.2) ∧
+    (both n z).2.1 = (both n z).2.2 := ⟨rfl,rfl,rfl⟩
+
+def different : Set TwoCells := univ ×ˢ (({true} : Set Bool) ×ˢ ({false} : Set Bool))
+
+theorem measurable_different : MeasurableSet different :=
+  MeasurableSet.univ.prod ((measurableSet_singleton _).prod (measurableSet_singleton _))
+
+theorem reference_mass : twoLaw.real different = 1/4 := by
+  rw [different,twoLaw,measureReal_prod_prod,measureReal_prod_prod]
+  norm_num [bit,measureReal_def,Measure.add_apply,Measure.smul_apply,Measure.dirac_apply]
+
+theorem collapsed_mass (n : ℕ) : twoLaw.real (both n ⁻¹' different) = 0 := by
+  have he : both n ⁻¹' different = ∅ := by
+    ext x
+    simp [both,different]
+  simp [he]
+
+theorem not_preserved (n : ℕ) : ¬ MeasurePreserving (both n) twoLaw twoLaw := by
+  intro h
+  have he := h.measureReal_preimage measurable_different.nullMeasurableSet
+  rw [collapsed_mass,reference_mass] at he
+  norm_num at he
+
+/-- Even along an arbitrary ultrafilter the replicated law cannot
+produce the original rectangle probabilities. -/
+theorem not_recovered (q : Ultrafilter ℕ) :
+    ¬ Tendsto (fun n => twoLaw.real (both n ⁻¹' different)) (q : Filter ℕ)
+      (𝓝 (twoLaw.real different)) := by
+  simp only [collapsed_mass,reference_mass]
+  intro h
+  have e := tendsto_nhds_unique tendsto_const_nhds h
+  norm_num at e
+
+end LostReplicas
+
+end Szemeredi.Graph
+end
+end
+
+/-! ## ReiterTranslation -/
+
+/-! # Optimizing Reiter weights by right translation
+
+Pushforwards sum weights at collisions. The left translation defect cannot
+increase under the right pushforward, even without right cancellation.
+-/
+section
+noncomputable section
+open Set Filter
+open scoped Topology BoundedContinuousFunction Classical
+namespace Szemeredi.Amenable.Reiter
+namespace Weight
+variable {S : Type*} [Monoid S] (p : Weight S) (s : S)
+
+def pushed (t x : S) : ℝ := ∑ y ∈ p.support, if y*t = x then p.w y else 0
+
+theorem pushed_sum (t : S) (f : S → ℝ) :
+    ∑ x ∈ p.support.image (· * t), p.pushed t x * f x =
+      ∑ y ∈ p.support, p.w y * f (y*t) := by
+  simp only [pushed,Finset.sum_mul]
+  rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl fun y hy => ?_
+  rw [Finset.sum_eq_single_of_mem (y*t) (Finset.mem_image_of_mem (· * t) hy)]
+  · simp
+  · intro x _ hx
+    simp [Ne.symm hx]
+
+def right (t : S) : Weight S where
+  support := p.support.image (· * t)
+  w := p.pushed t
+  nonneg x := Finset.sum_nonneg fun y _ => by
+    split
+    · exact p.nonneg y
+    exact le_rfl
+  outside x hx := Finset.sum_eq_zero fun y hy => ite_eq_right fun he =>
+    hx (Finset.mem_image.mpr ⟨y,hy,he⟩)
+  total := by simpa only [mul_one,p.total] using p.pushed_sum t (fun _ => 1)
+
+theorem right_sum (t : S) (f : S → ℝ) :
+    ∑ x ∈ (p.right t).support, (p.right t).w x * f x =
+      ∑ y ∈ p.support, p.w y * f (y*t) := p.pushed_sum t f
+
+theorem error_nonneg : 0 ≤ p.error s :=
+  Finset.sum_nonneg fun _ _ => abs_nonneg _
+
+theorem defect (f : S → ℝ) {K : ℝ} (hf : ∀ x, |f x| ≤ K) :
+    |∑ y ∈ p.support, p.w y * (f (s*y) - f y)| ≤ p.error s * K := by
+  rw [← p.sum_diff s f,error,Finset.sum_mul]
+  apply le_trans (Finset.abs_sum_le_sum_abs _ _)
+  refine Finset.sum_le_sum fun x _ => ?_
+  rw [abs_mul]
+  exact mul_le_mul_of_nonneg_left (hf x) (abs_nonneg _)
+
+variable [TopologicalSpace S] [DiscreteTopology S]
+
+theorem right_error (t : S) : (p.right t).error s ≤ p.error s := by
+  obtain ⟨f,hf,he⟩ := (p.right t).sign_test s
+  rw [he,p.right_sum t (fun x => f (s*x)-f x)]
+
+  have h := p.defect s (fun x => f (x*t)) (fun x => hf _)
+  simp only [mul_assoc,mul_one] at h
+  exact (le_abs_self _).trans h
+
+def mean : Mean S where
+  M := {
+    toFun f := ∑ x ∈ p.support, p.w x * f x
+    map_add' := fun f g => by simp [mul_add, Finset.sum_add_distrib]
+    map_smul' := fun c f => by simp [smul_eq_mul, Finset.mul_sum,mul_left_comm] }
+  normed := by simp [p.total]
+  mono f g h := Finset.sum_le_sum fun x _ => mul_le_mul_of_nonneg_left (h x) (p.nonneg x)
+
+theorem mean_bound (f : S →ᵇ ℝ) :
+    ‖p.mean.M (tr s f) - p.mean.M f‖ ≤ p.error s * ‖f‖ := by
+  change ‖(∑ x ∈ p.support, p.w x * f (s*x)) - ∑ x ∈ p.support, p.w x * f x‖ ≤ _
+  rw [Real.norm_eq_abs,← Finset.sum_sub_distrib]
+  simp_rw [← mul_sub]
+  exact p.defect s _ (fun x => by rw [← Real.norm_eq_abs]; exact f.norm_coe_le_norm x)
+
+variable [Countable S]
+
+/-- For an arbitrary finite probability weight, a single right translate
+captures the entire hereditary hull density. -/
+theorem choose_right (B : Set S) : ∃ t, dmp B ≤ (p.right t).mean.M (ind B) := by
+  let f := ∑ s ∈ p.support, p.w s • tr s (ind B)
+  have hfe (t : S) : f t = ∑ s ∈ p.support, p.w s * ind B (s*t) := by
+    unfold f
+    rw [sum_apply]
+    rfl
+  let V := p.support.powerset.image fun K => ∑ x ∈ K, p.w x
+  let W := V.filter (· ∈ Set.range f)
+  have hw (t : S) : f t ∈ W := by
+    refine Finset.mem_filter.mpr ⟨?_,mem_range_self t⟩
+    refine Finset.mem_image.mpr ⟨p.support.filter (fun s => s*t ∈ B),
+      Finset.mem_powerset.mpr (Finset.filter_subset _ _),?_⟩
+    simp only [hfe,Finset.sum_filter,ind_apply,Set.indicator_apply,Pi.one_apply,
+      mul_ite,mul_one,mul_zero]
+  have hn : W.Nonempty := ⟨_,hw 1⟩
+  obtain ⟨t,ht⟩ := (Finset.mem_filter.mp (W.max'_mem hn)).2
+  obtain ⟨q,hq⟩ := dominating_mean B
+  have hl : dmp B ≤ q.M f := by
+    unfold f
+    rw [map_sum]
+    have hh := Finset.sum_le_sum (s := p.support) fun s _ =>
+      mul_le_mul_of_nonneg_left (hq s) (p.nonneg s)
+    simpa only [map_smul,smul_eq_mul,← Finset.sum_mul,p.total,one_mul] using hh
+  refine ⟨t,hl.trans ?_⟩
+  have hh := q.mono f (BoundedContinuousFunction.const S (W.max' hn)) fun x =>
+    Finset.le_max' _ _ (hw x)
+  rw [q.const_value,← ht,hfe,← p.right_sum t (ind B)] at hh
+  exact hh
+
+end Weight
+
+variable {S : Type*} [Monoid S] [TopologicalSpace S] [DiscreteTopology S] [Countable S]
+
+theorem optimizing_sequence (m : LeftMean S) (B : Set S) :
+    ∃ p : ℕ → Weight S, (∀ n, dmp B ≤ (p n).mean.M (ind B)) ∧
+      ∀ s, Tendsto (fun n => (p n).error s) atTop (𝓝 0) := by
+  obtain ⟨p,hp⟩ := sequence m
+  choose t ht using fun n => (p n).choose_right B
+  exact ⟨fun n => (p n).right (t n),ht,fun s => squeeze_zero
+    (fun _ => Weight.error_nonneg _ _) (fun n => (p n).right_error _ _) (hp s)⟩
+
+omit [Countable S] in
+theorem limit_mean (p : ℕ → Weight S)
+    (hp : ∀ s, Tendsto (fun n => (p n).error s) atTop (𝓝 0)) :
+    ∃ q : LeftMean S, ∀ f : S →ᵇ ℝ,
+      Tendsto (fun n => (p n).mean.M f) (Ultrafilter.of (atTop : Filter ℕ)) (𝓝 (q.M f)) := by
+  obtain ⟨q,hq⟩ := ultralimit_means (fun n => (p n).mean) (Ultrafilter.of atTop)
+  refine ⟨⟨q, fun s f => ?_⟩,hq⟩
+  apply sub_eq_zero.mp
+  apply tendsto_nhds_unique ((hq (tr s f)).sub (hq f))
+  apply Tendsto.mono_left _ (Ultrafilter.of_le _)
+  rw [tendsto_iff_norm_sub_tendsto_zero]
+  simp only [sub_zero]
+  have ht := (hp s).mul_const ‖f‖
+  rw [zero_mul] at ht
+  exact squeeze_zero (fun _ => norm_nonneg _) (fun n => (p n).mean_bound _ _) ht
+
+/-- The translated finite weights in the proof of §2.3 yield a maximizing
+left invariant mean as a weak-* cluster point. -/
+theorem optimized_limit (m : LeftMean S) (B : Set S) :
+    ∃ (p : ℕ → Weight S) (q : LeftMean S), (∀ n, dmp B ≤ (p n).mean.M (ind B)) ∧
+      (∀ s, Tendsto (fun n => (p n).error s) atTop (𝓝 0)) ∧
+      (∀ f : S →ᵇ ℝ, Tendsto (fun n => (p n).mean.M f)
+        (Ultrafilter.of (atTop : Filter ℕ)) (𝓝 (q.M f))) ∧ q.M (ind B) = dmp B := by
+  obtain ⟨p,hb,hp⟩ := optimizing_sequence m B
+  obtain ⟨q,hq⟩ := limit_mean p hp
+  exact ⟨p,q,hb,hp,hq,le_antisymm (leftMean_le_dmp _ _)
+    (ge_of_tendsto (hq _) (Eventually.of_forall hb))⟩
+
+end Szemeredi.Amenable.Reiter
+end
+end
+
+/-! ## FolnerDensity -/
+
+/-! # Agreement with upper Banach density via left Følner sequences -/
+section
+noncomputable section
+open Set Filter
+open scoped Topology BoundedContinuousFunction Classical symmDiff
+namespace Szemeredi.Amenable.Folner
+
+variable {G : Type*} [Group G]
+
+def frequency (B : Set G) (F : Finset G) : ℝ :=
+  ((F.filter (· ∈ B)).card : ℝ) / F.card
+
+omit [Group G] in
+theorem freq_nonneg (B : Set G) (F : Finset G) : 0 ≤ frequency B F := by
+  unfold frequency
+  positivity
+
+omit [Group G] in
+theorem freq_le_one (B : Set G) (F : Finset G) (hF : F.Nonempty) : frequency B F ≤ 1 := by
+  have hh : 0 < (F.card : ℝ) := by exact_mod_cast Finset.card_pos.mpr hF
+  rw [frequency,div_le_iff₀ hh,one_mul]
+  exact_mod_cast Finset.card_filter_le F _
+
+def right (F : Finset G) (t : G) : Finset G := F.image (· * t)
+
+theorem right_card (F : Finset G) (t : G) : (right F t).card = F.card :=
+  Finset.card_image_of_injective _ (mul_left_injective t)
+
+def upper (B : Set G) : ℝ := sSup {d : ℝ | ∃ F : ℕ → Finset G, IsSequence F ∧
+  limsup (fun n => frequency B (F n)) atTop = d}
+
+theorem right_boundary (s : G) (F : Finset G) (t : G) :
+    boundary s (right F t) = right (boundary s F) t := by
+  unfold boundary moved right
+  rw [Finset.image_sdiff _ _ (mul_left_injective t), Finset.image_image, Finset.image_image]
+  simp only [Function.comp_def,mul_assoc]
+
+theorem iff_symmDiff (F : ℕ → Finset G) : IsSequence F ↔
+    (∀ n, (F n).Nonempty) ∧ ∀ s : G,
+      Tendsto (fun n => ((symmDiff (moved s (F n)) (F n)).card : ℝ)/(F n).card)
+        atTop (𝓝 0) := by
+  have he (s : G) (E : Finset G) : ((symmDiff (moved s E) E).card : ℝ)/E.card =
+      2 * (((boundary s E).card : ℝ)/E.card) := by
+    have hd : Disjoint (moved s E \ E) (E \ moved s E) :=
+      Finset.disjoint_left.mpr fun _ hx hy => (Finset.mem_sdiff.mp hx).2 (Finset.mem_sdiff.mp hy).1
+    rw [Finset.symmDiff_def,Finset.card_union_of_disjoint hd,Nat.cast_add,reverse_card,boundary]
+    ring
+  simp_rw [he]
+  refine and_congr_right fun _ => forall_congr' fun s => ⟨fun h => ?_,fun h => ?_⟩
+  · simpa only [mul_zero] using h.const_mul (2:ℝ)
+  simpa only [← mul_assoc,show (2:ℝ)⁻¹ * 2 = 1 by norm_num,one_mul,mul_zero] using
+    h.const_mul ((2:ℝ)⁻¹)
+
+variable {F : ℕ → Finset G}
+
+theorem IsSequence.translate (h : IsSequence F) (t : ℕ → G) :
+    IsSequence (fun n => right (F n) (t n)) := by
+  refine ⟨fun n => (h.1 n).image _, fun s => ?_⟩
+  simp_rw [right_boundary,right_card]
+  exact h.2 s
+
+theorem IsSequence.subseq (h : IsSequence F) {k : ℕ → ℕ} (hk : Tendsto k atTop atTop) :
+    IsSequence (fun n => F (k n)) :=
+  ⟨fun n => h.1 (k n),fun s => (h.2 s).comp hk⟩
+
+variable [TopologicalSpace G] [DiscreteTopology G]
+
+omit [Group G] in
+theorem average_ind (B : Set G) (E : Finset G) (h : E.Nonempty) :
+    (Ryll.average E h).M (ind B) = frequency B E := by
+  change (∑ x ∈ E, ind B x) / E.card = _
+  simp only [ind_apply,Set.indicator_apply,Pi.one_apply,Finset.sum_boole,frequency]
+
+theorem average_bound (E : Finset G) (h : E.Nonempty) (s : G) (f : G →ᵇ ℝ) :
+    ‖(Ryll.average E h).M (tr s f) - (Ryll.average E h).M f‖ ≤
+      (2 * ‖f‖) * (((boundary s E).card : ℝ)/E.card) := by
+  have hb (D : Finset G) : ‖∑ x ∈ D, f x‖ ≤ (D.card : ℝ) * ‖f‖ := by
+    apply le_trans (norm_sum_le D f)
+    simpa only [Finset.sum_const,nsmul_eq_mul] using
+      Finset.sum_le_sum (s := D) fun x _ => f.norm_coe_le_norm x
+  have he : (∑ x ∈ E, tr s f x) = ∑ x ∈ moved s E, f x := by
+    rw [moved,Finset.sum_image (mul_right_injective s).injOn]
+    rfl
+  change ‖(∑ x ∈ E, tr s f x) / E.card - (∑ x ∈ E, f x) / E.card‖ ≤ _
+  rw [he,← sub_div,norm_div,Real.norm_of_nonneg (Nat.cast_nonneg _),← mul_div_assoc]
+  apply div_le_div_of_nonneg_right _ (Nat.cast_nonneg _)
+  rw [← Finset.sum_inter_add_sum_sdiff (moved s E) E f,
+      ← Finset.sum_inter_add_sum_sdiff E (moved s E) f,Finset.inter_comm,add_sub_add_left_eq_sub]
+  apply le_trans (norm_sub_le _ _)
+  apply le_trans (add_le_add (hb _) (hb _))
+  rw [reverse_card,boundary]
+  exact le_of_eq (by ring)
+
+theorem IsSequence.mean (h : IsSequence F) :
+    ∃ m : LeftMean G, ∀ f : G →ᵇ ℝ, Tendsto
+      (fun n => (Ryll.average (F n) (h.1 n)).M f) (Ultrafilter.of (atTop : Filter ℕ)) (𝓝 (m.M f)) := by
+  obtain ⟨q,hq⟩ := ultralimit_means (fun n => Ryll.average (F n) (h.1 n)) (Ultrafilter.of atTop)
+  refine ⟨⟨q, fun s f => ?_⟩,hq⟩
+  apply sub_eq_zero.mp
+  apply tendsto_nhds_unique ((hq (tr s f)).sub (hq f))
+  apply Tendsto.mono_left _ (Ultrafilter.of_le _)
+  rw [tendsto_iff_norm_sub_tendsto_zero]
+  simp only [sub_zero]
+  have ht := (h.2 s).const_mul (2 * ‖f‖)
+  rw [mul_zero] at ht
+  exact squeeze_zero (fun _ => norm_nonneg _) (fun n => average_bound _ _ _ _) ht
+
+variable [Countable G]
+
+theorem IsSequence.limsup_le (h : IsSequence F) (B : Set G) :
+    limsup (fun n => frequency B (F n)) atTop ≤ dmp B := by
+  by_contra! hc
+  obtain ⟨b,hb,hc'⟩ := exists_between hc
+  have hs := frequently_lt_of_lt_limsup
+    (isCoboundedUnder_le_of_le _ (fun n => freq_nonneg B (F n))) hc'
+  choose k hk hbk using frequently_atTop.mp hs
+  have ht := h.subseq (tendsto_atTop_mono hk tendsto_id)
+  obtain ⟨m,hm⟩ := ht.mean
+  apply hb.not_ge
+  apply le_trans _ (leftMean_le_dmp m B)
+  apply ge_of_tendsto (hm (ind B))
+  exact Eventually.of_forall fun n => by
+    rw [average_ind]
+    exact (hbk n).le
+
+def uniform (E : Finset G) (h : E.Nonempty) : Reiter.Weight G where
+  support := E
+  w := fun s => if s ∈ E then (E.card : ℝ)⁻¹ else 0
+  nonneg s := by split <;> positivity
+  outside s hs := by simp [hs]
+  total := by
+    have hc : (E.card : ℝ) ≠ 0 := by exact_mod_cast (Finset.card_pos.mpr h).ne'
+    simp [Finset.sum_ite_of_true fun _ hx => hx, hc]
+
+theorem translate_lower (B : Set G) (E : Finset G) (h : E.Nonempty) :
+    ∃ t : G, dmp B ≤ frequency B (right E t) := by
+  obtain ⟨t,ht⟩ := (uniform E h).choose_right B
+  refine ⟨t,ht.trans_eq ?_⟩
+  rw [← average_ind B (right E t) (h.image (· * t))]
+  let p := uniform E h
+  change (∑ x ∈ (p.right t).support, (p.right t).w x * ind B x) =
+    (∑ x ∈ right E t, ind B x) / (right E t).card
+  rw [p.right_sum t (ind B), right_card, right, Finset.sum_image (mul_left_injective t).injOn,
+    div_eq_inv_mul, Finset.mul_sum]
+  refine Finset.sum_congr rfl fun x hx => ?_
+  simp [p,uniform,hx]
+
+theorem IsSequence.attaining (h : IsSequence F) (B : Set G) :
+    ∃ t : ℕ → G, (∀ n, dmp B ≤ frequency B (right (F n) (t n))) ∧
+      Tendsto (fun n => frequency B (right (F n) (t n))) atTop (𝓝 (dmp B)) := by
+  choose t ht using fun n => translate_lower B (F n) (h.1 n)
+  have hh := h.translate t
+  refine ⟨t,ht,tendsto_order.mpr ⟨fun b hb => ?_,fun b hb => ?_⟩⟩
+  · exact Eventually.of_forall fun n => hb.trans_le (ht n)
+  apply (limsup_le_iff (isCoboundedUnder_le_of_le _ fun n => freq_nonneg B (right (F n) (t n)))
+    (isBoundedUnder_of_eventually_le (Eventually.of_forall fun n =>
+      freq_le_one B _ (hh.1 n)))).mp (hh.limsup_le B) b hb
+
+theorem dmp_eq_upper (ha : Nonempty (LeftMean G)) (B : Set G) : dmp B = upper B := by
+  obtain ⟨F,h⟩ := exists_sequence ha.some
+  obtain ⟨t,_,ht⟩ := h.attaining B
+  have hm : IsGreatest {d : ℝ | ∃ E : ℕ → Finset G, IsSequence E ∧
+      limsup (fun n => frequency B (E n)) atTop = d} (dmp B) := by
+    refine ⟨⟨_,h.translate t,ht.limsup_eq⟩,?_⟩
+    rintro _ ⟨E,hE,rfl⟩
+    exact hE.limsup_le B
+  exact hm.csSup_eq.symm
+
+theorem upperBanach_eq_upper (ha : Nonempty (LeftMean G)) (B : Set G) :
+    upperBanach B = upper B :=
+  (dmp_eq_upperBanach ha B).symm.trans (dmp_eq_upper ha B)
+
+end Szemeredi.Amenable.Folner
+end
+end
+
+/-! ## GraphAERows -/
+
+section
+noncomputable section
+open MeasureTheory Filter Set
+open scoped Classical
+
+namespace Szemeredi
+
+/-! # Cross-commuting actions given modulo null sets
+
+The group is countable, so one measurable conull domain suffices for
+all group identities, all cross relations and their finite iterates.
+The extension by the identity retains every cumulative correlation. -/
+
+structure AECrossActions (k : ℕ) (G : Type*) [Group G] (X : Type*) [MeasurableSpace X] where
+  μ : Measure X
+  prob : IsProbabilityMeasure μ
+  T : Fin k → G → X → X
+  one : ∀ i, ∀ᵐ x ∂μ, T i 1 x = x
+  mul : ∀ i g h, ∀ᵐ x ∂μ, T i (g*h) x = T i g (T i h x)
+  mp : ∀ i g, MeasurePreserving (T i g) μ μ
+  cross : ∀ i j, i ≠ j → ∀ g h, ∀ᵐ x ∂μ, T i g (T j h x) = T j h (T i g x)
+
+attribute [instance] AECrossActions.prob
+
+namespace AECrossActions
+
+variable {k : ℕ} {G X : Type*} [Group G] [MeasurableSpace X] (C : AECrossActions k G X)
+
+def word (l : List (Fin k × G)) : X → X := l.foldr (fun a f => C.T a.1 a.2 ∘ f) id
+
+theorem word_mp (l : List (Fin k × G)) : MeasurePreserving (C.word l) C.μ C.μ := by
+  induction l with
+  | nil => exact MeasurePreserving.id _
+  | cons a l ih => exact (C.mp _ _).comp ih
+
+theorem word_append (l : List (Fin k × G)) (i : Fin k) (g : G) (x : X) :
+    C.word (l ++ [(i,g)]) x = C.word l (C.T i g x) := by
+  induction l with
+  | nil => rfl
+  | cons a l ih => exact congrArg (C.T a.1 a.2) ih
+
+def cumulative (j : Fin (k+1)) (g : G) :=
+  C.word (((List.finRange k).filter (fun i => i.val < j.val)).map (fun i => (i,g)))
+
+def corr (A : Set X) (g : G) := C.μ.real {x | ∀ j, C.cumulative j g x ∈ A}
+
+def good (x : X) : Prop :=
+  (∀ i, C.T i 1 x = x) ∧ (∀ i g h, C.T i (g*h) x = C.T i g (C.T i h x)) ∧
+    ∀ i j g h, i ≠ j → C.T i g (C.T j h x) = C.T j h (C.T i g x)
+
+variable [Countable G]
+
+theorem good_ae : ∀ᵐ x ∂C.μ, C.good x := by
+  refine (ae_all_iff.mpr C.one).and (Eventually.and ?_ ?_)
+  · exact ae_all_iff.mpr fun i => ae_all_iff.mpr fun g => ae_all_iff.mpr fun h => C.mul i g h
+  · apply ae_all_iff.mpr
+    intro i
+    apply ae_all_iff.mpr
+    intro j
+    refine ae_all_iff.mpr fun g => ae_all_iff.mpr fun h => ?_
+    by_cases e : i = j
+    · exact Eventually.of_forall fun _ hn => (hn e).elim
+    · exact (C.cross i j e g h).mono fun _ hx _ => hx
+
+theorem core :
+    ∃ S : Set X, MeasurableSet S ∧ (∀ᵐ x ∂C.μ, x ∈ S) ∧
+      (∀ x ∈ S, C.good x) ∧ ∀ i g x, x ∈ S → C.T i g x ∈ S := by
+  obtain ⟨B,hB,hme,hz⟩ := exists_measurable_superset_of_null (ae_iff.mp C.good_ae)
+  let S := ⋂ l : List (Fin k × G), C.word l ⁻¹' Bᶜ
+  have h : ∀ᵐ x ∂C.μ, x ∈ Bᶜ := by simpa [ae_iff] using hz
+  refine ⟨S,MeasurableSet.iInter (fun l => hme.compl.preimage (C.word_mp l).measurable),?_,?_,?_⟩
+  · filter_upwards [ae_all_iff.mpr (fun l => (C.word_mp l).quasiMeasurePreserving.ae h)] with x hx
+    exact mem_iInter.mpr hx
+  · intro x hx
+    exact not_not.mp (fun hn => (mem_iInter.mp hx []) (hB hn))
+  · intro i g x hx
+    refine mem_iInter.mpr fun l => ?_
+    rw [mem_preimage,← C.word_append]
+    exact mem_iInter.mp hx (l ++ [(i,g)])
+
+/-- There is a pointwise version on the original measurable space.
+A single conull set works for every prefix and parameter. -/
+theorem strictify :
+    ∃ D : CrossActions k G X, D.μ = C.μ ∧
+      (∀ᵐ x ∂C.μ, ∀ j g, D.cumulative j g x = C.cumulative j g x) ∧
+      ∀ A, D.joint.corr A = C.corr A := by
+  obtain ⟨S,hS,ha,hg,hs⟩ := C.core
+  let T (i : Fin k) (g : G) (x : X) := if x ∈ S then C.T i g x else x
+  have hin (i g x) (hx : x ∈ S) : T i g x = C.T i g x := ite_eq_left hx
+  have hout (i g x) (hx : x ∉ S) : T i g x = x := ite_eq_right hx
+  have hT (i g) : MeasurePreserving (T i g) C.μ C.μ := by
+    have he : T i g =ᵐ[C.μ] C.T i g := ha.mono fun x hx => hin i g x hx
+    exact ⟨(C.mp i g).measurable.ite hS measurable_id,
+      (Measure.map_congr he).trans (C.mp i g).map_eq⟩
+  have h1 (i x) : T i 1 x = x := by
+    by_cases h : x ∈ S
+    · exact (hin i 1 x h).trans ((hg x h).1 i)
+    · exact hout _ _ _ h
+  have hm (i g h x) : T i (g*h) x = T i g (T i h x) := by
+    by_cases e : x ∈ S
+    · rw [hin _ _ _ e,hin _ _ _ e,hin _ _ _ (hs _ _ _ e)]
+      exact (hg _ e).2.1 _ _ _
+    · rw [hout _ _ _ e,hout _ _ _ e,hout _ _ _ e]
+  have hc (i j) (hij : i ≠ j) (g h x) : T i g (T j h x) = T j h (T i g x) := by
+    by_cases e : x ∈ S
+    · rw [hin _ _ _ e,hin _ _ _ (hs _ _ _ e),hin _ _ _ e,hin _ _ _ (hs _ _ _ e)]
+      exact (hg _ e).2.2 _ _ _ _ hij
+    · simp only [hout _ _ _ e]
+  let D : CrossActions k G X := ⟨C.μ,C.prob,T,h1,hm,hT,hc⟩
+  have ht (g : G) (x : X) (hx : x ∈ S) (l : List (Fin k)) :
+      D.combine l (fun _ => g) x = C.word (l.map (fun i => (i,g))) x ∧
+      D.combine l (fun _ => g) x ∈ S := by
+    induction l with
+    | nil => exact ⟨rfl,hx⟩
+    | cons i l ih =>
+      change T i g (D.combine l (fun _ => g) x) =
+        C.T i g (C.word (l.map (fun i => (i,g))) x) ∧
+          T i g (D.combine l (fun _ => g) x) ∈ S
+      rw [hin _ _ _ ih.2]
+      exact ⟨congrArg _ ih.1,hs _ _ _ ih.2⟩
+  have he : ∀ᵐ x ∂C.μ, ∀ j g, D.cumulative j g x = C.cumulative j g x :=
+    ha.mono fun x hx j g => (ht g x hx _).1
+  refine ⟨D,rfl,he,fun A => funext fun g => ?_⟩
+  rw [CrossActions.joint_corr]
+  apply measureReal_congr
+  filter_upwards [he] with x h
+  exact propext (forall_congr' fun j => by rw [h j g])
+
+end AECrossActions
+end Szemeredi
+end
+end
+
+/-! ## GraphAEMixed -/
+
+section
+noncomputable section
+open MeasureTheory Filter Set
+open scoped Topology
+
+namespace Szemeredi
+universe u v
+
+/-! # Correlations in both conventions and with actions modulo null sets
+
+Literal direct images use pointwise actions. For actions specified
+only almost everywhere, use preimages or choose the simultaneous
+pointwise version first. -/
+
+variable {k : ℕ} {G : Type u} [Group G] {X : Type v} [MeasurableSpace X]
+
+namespace CrossActions
+variable (C : CrossActions k G X)
+
+def applyForward (l : List (Fin k)) (g : G) (x : X) := l.foldl (fun z i => C.T i g z) x
+
+theorem combine_forward (l : List (Fin k)) (g : G) (x : X) :
+    C.combine l (fun _ => g⁻¹) (C.applyForward l g x) = x ∧
+    C.applyForward l g (C.combine l (fun _ => g⁻¹) x) = x := by
+  induction l generalizing x with
+  | nil => exact ⟨rfl,rfl⟩
+  | cons i l ih =>
+    have he (z) : C.applyForward (i :: l) g z = C.applyForward l g (C.T i g z) := rfl
+    constructor
+    · rw [he,combine_cons,(ih _).1,← C.mul,inv_mul_cancel,C.one]
+    · rw [he,combine_cons,← C.mul,mul_inv_cancel,C.one,(ih _).2]
+
+/-- The prefix in the order of application from the abstract. -/
+def applied (j : Fin (k+1)) (g : G) :=
+  C.applyForward ((List.finRange k).filter (fun i => i.val < j.val)) g
+
+def forwardCorrelation (A : Set X) (g : G) :=
+  C.μ.real (⋂ j : Fin (k+1), C.applied j g '' A)
+
+theorem applied_image (A : Set X) (j : Fin (k+1)) (g : G) :
+    C.applied j g '' A = C.cumulative j g⁻¹ ⁻¹' A := by
+  let l := (List.finRange k).filter (fun i => i.val < j.val)
+  ext x
+  constructor
+  · rintro ⟨y,hy,rfl⟩
+    change C.combine l (fun _ => g⁻¹) (C.applyForward l g y) ∈ A
+    rwa [(C.combine_forward l g y).1]
+  · intro hx
+    exact ⟨_,hx,(C.combine_forward l g x).2⟩
+
+theorem forward_eq {A : Set X} (ha : MeasurableSet A) :
+    C.forwardCorrelation A = C.joint.reordered.corr A := by
+  funext g
+  rw [← PSystem.corr_reordered _ ha,C.joint_corr,forwardCorrelation]
+  simp only [C.applied_image,ofPred_forall]
+  rfl
+
+end CrossActions
+
+theorem Rich.cap {r : ℕ} {η : ℝ} {R Q : ℕ → ℕ} {γ : ℕ → ℝ} {N : Set G}
+    (h : Rich r η R Q γ N) :
+    BothOrders r (min η 1) R Q (fun s => min (γ s) 1) N := by
+  apply Rich.both
+  refine ⟨h.1,(min_le_left _ _).trans h.2.1,?_⟩
+  intro s hs l hl
+  obtain ⟨w,hw,hs',hn,hq,hγ⟩ := h.2.2 s hs l hl
+  exact ⟨w,hw,hs',hn,hq,(min_le_left _ _).trans hγ⟩
+
+/-- One common threshold and one common sequence of bounds cover all
+block orders, both product orders, either correlation convention for
+pointwise actions, and preimage correlations for almost-everywhere actions. -/
+theorem mixed_all_conventions (k : ℕ) (δ : ℝ) (hd : 0 < δ) :
+    ∃ (r : ℕ) (ε η : ℝ) (R Q : ℕ → ℕ) (γ : ℕ → ℝ),
+      0 < r ∧ 0 < ε ∧ 0 < η ∧ η ≤ 1 ∧
+      (∀ s, s ≤ R s ∧ 0 < Q s ∧ 0 < γ s ∧ γ s ≤ 1) ∧
+      ∀ (G : Type u) [Group G] [Countable G] (X : Type v) [MeasurableSpace X],
+        (∀ (C : CrossActions k G X) (A : Set X), MeasurableSet A → δ ≤ C.μ.real A →
+          ∀ t ≤ ε, BothOrders r η R Q γ (above (C.correlation A) t) ∧
+            BothOrders r η R Q γ (above (C.forwardCorrelation A) t)) ∧
+        (∀ (C : AECrossActions k G X) (A : Set X), MeasurableSet A → δ ≤ C.μ.real A →
+          ∀ t ≤ ε, BothOrders r η R Q γ (above (C.corr A) t)) := by
+  obtain ⟨r,ε,η,R,Q,γ,hr,he,hη,hg,h⟩ := mixed_szemeredi.{u,v} k δ hd
+  refine ⟨r,ε,min η 1,R,Q,fun s => min (γ s) 1,hr,he,lt_min hη zero_lt_one,min_le_right _ _,
+    fun s => ⟨(hg s).1,(hg s).2.1,lt_min (hg s).2.2 zero_lt_one,min_le_right _ _⟩,?_⟩
+  intro H _ _ Y _
+  have hu (P : PSystem k H Y) (A : Set Y) (ha : MeasurableSet A) (hm : δ ≤ P.μ.real A)
+      (t : ℝ) (ht : t ≤ ε) :=
+    ((h H Y P A ha hm).mono (above_anti _ ht)).cap
+  constructor
+  · intro C A ha hm t ht
+    have hc : C.joint.corr A = C.correlation A := funext (C.joint_corr A)
+    rw [← hc,C.forward_eq ha]
+    exact ⟨hu C.joint A ha hm t ht,hu C.joint.reordered A ha hm t ht⟩
+  · intro C A ha hm t ht
+    obtain ⟨D,hD,_,hc⟩ := C.strictify
+    rw [← hc A]
+    exact hu D.joint A ha (show δ ≤ D.μ.real A by rwa [hD]) t ht
+
+attribute [local instance] Ultrafilter.mul
+
+theorem AECrossActions.quantitative [Countable G] (C : AECrossActions k G X)
+    {δ : ℝ} (hd : 0 < δ) {A : Set X} (ha : MeasurableSet A) (hm : δ ≤ C.μ.real A)
+    (p : Ultrafilter G) (hp : p*p = p) :
+    ∃ c : ℝ, Tendsto (C.corr A) p (𝓝 c) ∧ Simplex.envelope k δ ≤ c ∧
+      δ / (2-δ) * Simplex.removal k (δ/2) ≤ Simplex.envelope k δ ∧
+      0 < δ / (2-δ) * Simplex.removal k (δ/2) := by
+  obtain ⟨D,hD,_,hc⟩ := C.strictify
+  rw [← hc A]
+  exact Simplex.quantitative_recurrence hd D.joint ha
+    (show δ ≤ D.μ.real A by rwa [hD]) p hp
+
+end Szemeredi
+end
+end
+
+/-! ## GraphSampler -/
+
+section
+noncomputable section
+open MeasureTheory Set Filter TopologicalSpace
+open scoped ENNReal Topology RealInnerProductSpace
+namespace Szemeredi.Graph
+open Backward
+
+set_option synthInstance.maxSize 4096
+set_option maxHeartbeats 1300000
+namespace Suffix
+
+open Replicas
+
+variable {k d a : ℕ} {Y : Type} [MeasurableSpace Y] [TopologicalSpace Y]
+    [BorelSpace Y] [MetrizableSpace Y] [SecondCountableTopology Y] [CompactSpace Y]
+    [StandardBorelSpace Y] [Nonempty Y]
+    {D : DiagramAt k d Y} {μ : ProbabilityMeasure (ShiftSpace k)}
+    {p : Ultrafilter Gamma} {α β : ProbabilityMeasure (space d Y)}
+    (L : Level D μ a) (S : Selected D a p)
+
+
+namespace Entry
+
+open Parts MeasurableSpace
+open Seeds.Grid (gridRef gridWit Scene Extra total uses visibleRule segment sceneInfo)
+open Moments.Listing (Record B)
+
+variable {L S} {K : Hierarchy.Keys D.ref} (R : Entry L S (gridRef K) (gridWit K D.wit))
+    (i₀ : Fin d)
+
+set_option linter.unusedSectionVars false
+
+open Seeds.Grid (visibleLaw scenario Success visibleLaw_prob each)
+open Moments.Listing (Family before after before_meas after_meas)
+variable {W : Seeds.Grid.Trial d (Record Y) → space d Y}
+    (F : Family d (D.Times Gamma))
+
+/-! # Local realization with a single uniform attached at the empty face
+
+The empty face is a subset of every zero support. A single uniform there
+can generate the entire independent auxiliary vector. The equality of
+the joint laws below retains all the enlarged marks at the origin.
+-/
+
+open Seeds.Grid (Full Node zeroSupport cell)
+
+/-- The same rule and the same input mark coordinates serve both laws. -/
+theorem local_sample (hc : Moments.Listing.Captures K (production D a).maps F) :
+    ∃ U : Scene d Y (Record Y) × unitInterval → Full d Y,
+      (∀ j : Node d, Measurable[(sceneInfo Y (Record Y) (zeroSupport j)).prod inferInstance]
+        (fun z => U z j)) ∧
+      ∀ l : Bool,
+        let π := (visibleLaw K before (marks K S F l)).prod Rejoin.V
+        MeasurePreserving (fun z => (U z,z.1.2)) π (visibleLaw K after (marks K S F l)) ∧
+        (∀ᵐ z ∂π, U z ∘ cell 0 = each after z.1.2) ∧
+        (∀ᵐ z ∂π, ∀ s : Fin d → ℕ, S.label L (U z ∘ cell s) =
+          if s = 0 then labelAt K R l (z.1.1 ∘ cell 0) else S.label L (z.1.1 ∘ cell s)) := by
+  obtain ⟨_,_,href,_⟩ := Presentation.admissible_iff.mp S.ok
+  obtain ⟨V,hu,h1,h2⟩ := Moments.Listing.realize K (production D a).maps F S.q hc
+    L.hierarchy D.href D.hwit href S.idem (S.stationary L)
+  have hs : good K L S F V := by
+    intro l
+    cases l
+    · exact h1
+    · exact h2
+  obtain ⟨b⟩ := Bits.supply_exists (total d)
+  let r := Prod.fst ∘ b.use
+  have hr : MeasurePreserving r Rejoin.V (total d) := measurePreserving_fst.comp b.use_mp
+  let φ : Scene d Y (Record Y) × unitInterval → Scene d Y (Record Y) × Extra d := Prod.map id r
+  refine ⟨visibleRule K V ∘ φ,fun j => ?_,fun l => ?_⟩
+  · let _ : MeasurableSpace (Scene d Y (Record Y)) := sceneInfo Y (Record Y) (zeroSupport j)
+    exact (hu.visible K j).comp (measurable_id.prodMap hr.measurable)
+  · let ξ := visibleLaw K before (marks K S F l)
+    let _ := visibleLaw_prob K (marks K S F l) before_meas
+    have h : MeasurePreserving φ (ξ.prod Rejoin.V) (scenario K before (marks K S F l)) :=
+      (MeasurePreserving.id ξ).prod hr
+    exact ⟨(hs l).output.comp h,h.quasiMeasurePreserving.ae (hs l).center,
+      h.quasiMeasurePreserving.ae (cell_labels K R F l (hs l))⟩
+
+end Entry
+end Suffix
+end Szemeredi.Graph
+end
+end
+
+/-! ## ArrayRealBits -/
+
+/-!
+# A binary code with continuous bounded readout
+
+The affine change of scale sends the entire closed interval into [0,1),
+even at the upper endpoint and when the bound is zero. Clamping keeps the
+bound valid on all bit strings, including at limit points of the codes.
+-/
+
+section
+noncomputable section
+
+open MeasureTheory Set
+
+namespace Szemeredi.Seeds.RealBits
+
+def scale (C x : ℝ) := (x + C) / (2 * (C + 1))
+
+def encode (C x : ℝ) (i : ℕ) : Bool :=
+  decide (Real.digits (scale C x) 2 i = 1)
+
+def digit (a : Bool) : Fin 2 := if a then 1 else 0
+
+def decode (C : ℝ) (u : ℕ → Bool) : ℝ :=
+  max (-C) (min C (Real.ofDigits (digit ∘ u) * (2 * (C + 1)) - C))
+
+theorem measurable_encode (C : ℝ) : Measurable (encode C) := by
+  apply Measurable.of_eval
+  intro i
+  have hm : Measurable (scale C) :=
+    (measurable_id.add_const C).div_const _
+  exact (measurable_of_countable (fun n : ℕ => decide (Fin.ofNat 2 n = 1))).comp
+    (hm.mul_const ((2 : ℕ) ^ (i + 1) : ℝ)).nat_floor
+
+theorem continuous_decode (C : ℝ) : Continuous (decode C) := by
+  have hd : Continuous (fun u : ℕ → Bool => digit ∘ u) :=
+    continuous_pi fun i => (continuous_of_discreteTopology (f := digit)).comp (continuous_apply i)
+  exact continuous_const.max (continuous_const.min
+    (((Real.continuous_ofDigits.comp hd).mul continuous_const).sub continuous_const))
+
+theorem abs_decode_le {C : ℝ} (hc : 0 ≤ C) (u : ℕ → Bool) : |decode C u| ≤ C :=
+  abs_le.mpr ⟨le_max_left _ _, max_le (neg_le_self hc) (min_le_left _ _)⟩
+
+theorem digit_encode (C x : ℝ) :
+    digit ∘ encode C x = Real.digits (scale C x) 2 := by
+  funext i
+  simp only [Function.comp_apply, encode, digit, decide_eq_true_eq]
+  split <;> omega
+
+theorem decode_encode {C x : ℝ} (hx : |x| ≤ C) : decode C (encode C x) = x := by
+  have h := abs_le.mp hx
+  have hc := (abs_nonneg _).trans hx
+  have hp : 0 < 2 * (C + 1) := by positivity
+  have hscale : scale C x ∈ Ico 0 1 := by
+    exact ⟨div_nonneg (by linarith [h.1]) hp.le, (div_lt_one hp).mpr (by linarith [h.2])⟩
+  rw [decode, digit_encode, Real.ofDigits_digits (by decide) hscale,
+    scale, div_mul_cancel₀ _ hp.ne', add_sub_cancel_right, min_eq_right h.2, max_eq_right h.1]
+
+end Szemeredi.Seeds.RealBits
+end
+end
+
+/-! ## ArrayRealStrings -/
+
+/-!
+# Recording a family of moving binary strings
+
+The inclusion of the bits of an observation in a list is independent
+of any choice of ultrafilter. A continuous readout of the strings
+recovers the joint distribution in the limit.
+-/
+
+section
+noncomputable section
+open MeasureTheory Set Filter
+open scoped Topology
+namespace Szemeredi.Seeds
+
+variable {I Ω U J : Type*} [m₀ : MeasurableSpace Ω]
+
+theorem Lists.readout_tendsto (L : Lists I Ω) {Y : Type*}
+    [TopologicalSpace Y] [MeasurableSpace Y] [BorelSpace Y]
+    (ν : ProbabilityMeasure Ω) (p : Ultrafilter I)
+    {g : L.Space → Y} (hg : Continuous g) {h : I → Ω → Y}
+    (hh : ∀ s x, g (L.encode s x) = h s x) :
+    Tendsto (fun s => ν.map (h s)) (p : Filter I) (𝓝 ((L.law ν p).map g)) := by
+  apply (ProbabilityMeasure.tendsto_map_of_tendsto_of_continuous _ _
+    (L.law_tendsto ν p) hg).congr'
+  refine Eventually.of_forall fun s => ProbabilityMeasure.toMeasure_injective ?_
+  have he : g ∘ L.encode s = h s := funext (hh s)
+  simp only [ProbabilityMeasure.toMeasure_map, Measure.map_map hg.measurable (L.measurable_encode s), he]
+
+namespace RealBits
+
+structure Strings (I Ω J : Type*) [MeasurableSpace Ω] where
+  value : I → Ω → J → ℕ → Bool
+  meas : ∀ j s, Measurable (fun x => value s x j)
+
+namespace Strings
+
+variable (R : Strings I Ω J) (L : Lists I Ω) {μ : ProbabilityMeasure Ω} (S : Faces (μ : Measure Ω) U)
+
+def bit (a : J × ℕ) : Obs I Ω :=
+  ⟨fun s => {x | R.value s x a.1 a.2 = true},
+    fun s => ((measurable_pi_apply a.2).comp (R.meas a.1 s)) (measurableSet_singleton true)⟩
+
+def present : Prop := range R.bit ⊆ L.tests
+
+def read (z : L.Space) (j : J) (i : ℕ) := L.coord (R.bit (j,i)) z
+
+theorem continuous_read : Continuous (R.read L) :=
+  continuous_pi fun _ => continuous_pi fun _ => L.continuous_coord _
+
+theorem bit_local {j : J} {u : U}
+    (hf : ∀ s, Measurable[S.field u] (fun x => R.value s x j)) (n : ℕ) :
+    R.bit (j,n) ∈ S.observations u :=
+  fun s => ((measurable_pi_apply n).comp (hf s)) (measurableSet_singleton true)
+
+theorem read_local (hr : R.present L) {j : J} {u : U}
+    (hf : ∀ s, Measurable[S.field u] (fun x => R.value s x j)) :
+    Measurable[L.node S u] (fun z => R.read L z j) := by
+  let _ := L.node S u
+  apply Measurable.of_eval
+  intro n
+  apply measurable_to_bool
+  exact Table.event_meas L.coord (G := L.tests ∩ S.observations u) (i := R.bit (j,n))
+    ⟨hr (mem_range_self _), R.bit_local S hf n⟩
+
+theorem read_encode (hr : R.present L) (s : I) (x : Ω) :
+    R.read L (L.encode s x) = R.value s x := by
+  funext j n
+  change L.coord (R.bit (j,n)) (L.encode s x) = _
+  rw [show L.coord (R.bit (j,n)) (L.encode s x) = readBit s (R.bit (j,n)) x from
+    congrFun (L.coord_encode (hr (mem_range_self (j,n))) s) x]
+  apply Bool.eq_iff_iff.mpr
+  exact @decide_eq_true_iff (x ∈ (R.bit (j,n)).val s) (Classical.propDecidable _)
+
+theorem law [Countable J] (hr : R.present L) (ν : ProbabilityMeasure Ω) (p : Ultrafilter I) :
+    Tendsto (fun s => ν.map (R.value s)) (p : Filter I) (𝓝 ((L.law ν p).map (R.read L))) :=
+  L.readout_tendsto ν p (R.continuous_read L) (R.read_encode L hr)
+
+end Strings
+end RealBits
+end Szemeredi.Seeds
+end
+end
+
+/-! ## ArrayRealData -/
+
+/-!
+# Moving bounded real observations on node fields
+
+The bound can depend on the observation. The output is continuous
+on the entire compact binary space, with the same individual bounds.
+-/
+
+section
+noncomputable section
+open MeasureTheory Set Filter
+open scoped Topology
+namespace Szemeredi.Seeds.RealBits
+
+structure Data (I Ω J : Type*) [MeasurableSpace Ω] where
+  value : I → Ω → J → ℝ
+  bound : J → ℝ
+  nonneg : ∀ j, 0 ≤ bound j
+  estimate : ∀ j s x, |value s x j| ≤ bound j
+  meas : ∀ j s, Measurable (fun x => value s x j)
+
+namespace Data
+
+variable {I Ω U J : Type*} [m₀ : MeasurableSpace Ω] {μ : ProbabilityMeasure Ω}
+    (P : Data I Ω J) (L : Lists I Ω) (S : Faces (μ : Measure Ω) U)
+
+def codes : Strings I Ω J where
+  value := fun s x j => encode (P.bound j) (P.value s x j)
+  meas := fun j s => (measurable_encode _).comp (P.meas j s)
+
+def read (z : L.Space) (j : J) := decode (P.bound j) (P.codes.read L z j)
+
+theorem continuous_read : Continuous (P.read L) :=
+  continuous_pi fun j => (continuous_decode _).comp
+    ((continuous_apply j).comp (P.codes.continuous_read L))
+
+theorem bound_read (z : L.Space) (j : J) : |P.read L z j| ≤ P.bound j :=
+  abs_decode_le (P.nonneg j) _
+
+theorem read_local (hr : P.codes.present L) {j : J} {u : U}
+    (hf : ∀ s, Measurable[S.field u] (fun x => P.value s x j)) :
+    Measurable[L.node S u] (fun z => P.read L z j) :=
+  (continuous_decode _).measurable.comp
+    (P.codes.read_local L S hr (j := j) fun s => (measurable_encode _).comp (hf s))
+
+theorem read_encode (hr : P.codes.present L) (s : I) (x : Ω) :
+    P.read L (L.encode s x) = P.value s x := by
+  funext j
+  rw [read,P.codes.read_encode L hr]
+  exact decode_encode (P.estimate j s x)
+
+theorem law [Countable J] (hr : P.codes.present L) (ν : ProbabilityMeasure Ω) (p : Ultrafilter I) :
+    Tendsto (fun s => ν.map (P.value s)) (p : Filter I) (𝓝 ((L.law ν p).map (P.read L))) :=
+  L.readout_tendsto ν p (P.continuous_read L) (P.read_encode L hr)
+
+end Data
+end Szemeredi.Seeds.RealBits
+end
+end
+
+/-! ## ArrayRealEnlargement -/
+
+/-!
+# Enlargement for countably many moving real observations
+
+For every input law the joint limiting law includes both the selected
+lists and the observations themselves. For a law agreeing on one
+physical face, all events of its entire enlarged face keep their
+reference probabilities.
+-/
+
+section
+noncomputable section
+open MeasureTheory Set Filter
+open scoped Topology
+namespace Szemeredi.Seeds
+
+variable {I Ω U J : Type*} [m₀ : MeasurableSpace Ω] {μ : ProbabilityMeasure Ω}
+    (S : Faces (μ : Measure Ω) U)
+
+structure Lists.Represents [Countable J] (L : Lists I Ω) (C : J → ℝ)
+    (f : I → Ω → J → ℝ) (g : L.Space → J → ℝ) : Prop where
+  hierarchy : ∀ p : Ultrafilter I, L.Hierarchy S p
+  continuous : Continuous g
+  bound : ∀ z j, |g z j| ≤ C j
+  at_node : ∀ u j, (∀ s, Measurable[S.field u] (fun x => f s x j)) →
+    Measurable[L.node S u] (fun z => g z j)
+  lower : ∀ u i, L.node S (S.lower u i) ≤ L.node S u
+  recover : ∀ s x, g (L.encode s x) = f s x
+  law : ∀ (ν : ProbabilityMeasure Ω) (p : Ultrafilter I),
+    Tendsto (fun s => ν.map (f s)) (p : Filter I) (𝓝 ((L.law ν p).map g))
+  joint : ∀ (ν : ProbabilityMeasure Ω) (p : Ultrafilter I),
+    Tendsto (fun s => ν.map (fun x => (L.encode s x, f s x))) (p : Filter I)
+      (𝓝 ((L.law ν p).map (fun z => (z,g z))))
+  witness : ∀ u (ν : ProbabilityMeasure Ω),
+    (∀ D, MeasurableSet[S.field u] D → (ν : Measure Ω) D = (μ : Measure Ω) D) →
+    ∀ (p : Ultrafilter I) D, MeasurableSet[L.node S u] D →
+      (L.law ν p : Measure L.Space) D = (L.law μ p : Measure L.Space) D
+
+theorem RealBits.Data.represents [Countable J] (P : RealBits.Data I Ω J) (L : Lists I Ω)
+    (hr : P.codes.present L) (hh : ∀ p, L.Hierarchy S p) :
+    L.Represents S P.bound P.value (P.read L) where
+  hierarchy := hh
+  continuous := P.continuous_read L
+  bound := P.bound_read L
+  at_node := fun _ _ => P.read_local L S hr
+  lower := L.lower_le S
+  recover := P.read_encode L hr
+  law := P.law L hr
+  joint := fun ν p => L.readout_tendsto ν p
+    (continuous_id.prodMk (P.continuous_read L))
+    (fun s x => Prod.ext rfl (P.read_encode L hr s x))
+  witness := L.witness_face S
+
+/-- The real-observation form of enlargement. Arbitrary initial binary
+observations and countable closure rules can be included at the same
+time. The node assignment need not be injective. -/
+theorem real_enlargement [Countable U] [Countable J]
+    (loc : J → U) (C : J → ℝ) (hc : ∀ j, 0 ≤ C j)
+    (f : I → Ω → J → ℝ) (hf : ∀ j s, Measurable[S.field (loc j)] (fun x => f s x j))
+    (hb : ∀ j s x, |f s x j| ≤ C j)
+    (extra : Obs I Ω → Set (Obs I Ω)) (he : ∀ a, (extra a).Countable)
+    {base : Set (Obs I Ω)} (hbase : base.Countable) :
+    ∃ (L : Lists I Ω) (g : L.Space → J → ℝ), base ⊆ L.tests ∧
+      (∀ a ∈ L.tests, extra a ⊆ L.tests) ∧
+      (∀ j, Measurable[L.node S (loc j)] (fun z => g z j)) ∧ L.Represents S C f g := by
+  let P : RealBits.Data I Ω J :=
+    ⟨f, C, hc, hb, fun j s => (hf j s).mono (S.le _) le_rfl⟩
+  obtain ⟨L,hL,hE,hH⟩ := enlargement S extra he (hbase.union (countable_range P.codes.bit))
+  have hr : P.codes.present L := Subset.trans subset_union_right hL
+  refine ⟨L, P.read L, Subset.trans subset_union_left hL, hE, ?_, P.represents S L hr hH⟩
+  exact fun j => P.read_local L S hr (j := j) (hf j)
+
+end Szemeredi.Seeds
+end
+end
+
+/-! ## GraphFirstPair -/
+
+/-! # The one-row experiment of Remark 4.11
+
+The initial cell consists solely of the empty-face variable. Its stationary label
+is the full projection factor. Forgetting auxiliary coordinates gives a relatively
+independent pair over this label, while the witness gives the diagonal pair.
+-/
+
+section
+noncomputable section
+open MeasureTheory Filter Set TopologicalSpace
+open scoped ENNReal Topology Classical RealInnerProductSpace
+
+namespace Szemeredi.Graph.Suffix.First
+
+open Szemeredi.Backward Szemeredi.Graph.Replicas ProbabilityTheory
+
+set_option synthInstance.maxSize 4096
+set_option maxHeartbeats 1300000
+
+abbrev Point (k : ℕ) := Cell (Face 1) (ShiftSpace k)
+
+variable {k a : ℕ} {μ : ProbabilityMeasure (ShiftSpace k)} {p : Ultrafilter Gamma}
+  (L : Level (basic μ) μ a) (S : Selected (basic μ) a p)
+  {α β : ProbabilityMeasure (space 1 (ShiftSpace k))}
+
+theorem old_grid (z : space 1 (ShiftSpace k)) (s : Fin 1 → ℕ) :
+    view s z = view 0 z := by
+  funext i
+  apply congrArg z
+  apply Subtype.ext
+  funext j
+  simp [Seeds.Grid.cell, face_empty]
+
+theorem projection :
+    S.ref.op = Q (S.measurable L).comap_le :=
+  S.ref.label_projection (S.stationary L).comap_le (S.complete L)
+
+def rows (z : Entry.film 1 k (ShiftSpace k)) : ShiftSpace k × ShiftSpace k :=
+  (L.diagonal.x (view 0 z.1),z.2)
+
+theorem rows_meas : Measurable (rows L) :=
+  (L.diagonal.mp.measurable.comp ((view_meas _).comp measurable_fst)).prodMk measurable_snd
+
+variable {L S} (R : Entry L S α β)
+
+theorem trace_eq : R.trace =ᵐ[((basic μ).wit : Measure (Point k))] S.label L := by
+  change R.trace =ᵐ[((production (basic μ) a).ref : Measure (Point k))] S.label L
+  rw [← S.ref.input.map_eq]
+  apply (ae_map_iff S.ref.input.measurable.aemeasurable
+    (measurableSet_eq_fun R.conclusion.meas (S.measurable L))).mpr
+  have hv : S.label L ∘ Prod.snd =ᵐ[(S.ref.law : Measure (Point k × Point k))]
+      R.trace ∘ Prod.fst := R.conclusion.value
+  filter_upwards [hv, Entry.label_stationary (S := S) (L := L)] with z hz hh
+  exact hz.symm.trans hh.symm
+
+include R in
+theorem origin_kernel :
+    condDistrib Prod.snd Prod.fst (S.ref.law : Measure (Point k × Point k))
+      =ᵐ[((basic μ).ref : Measure (Point k))]
+      condDistrib id (S.label L) ((basic μ).ref : Measure (Point k)) ∘ S.label L := by
+  refine R.conclusion.origin.trans ?_
+  filter_upwards [trace_eq R] with z hz
+  exact congrArg _ hz
+
+theorem sample_label :
+    ((basic μ).ref : Measure (Point k)).map (fun z => (S.label L z,L.diagonal.x z)) =
+      ((((basic μ).ref : Measure (Point k)).map (S.label L)).prod Rejoin.V).map
+        (fun z => (z.1,R.sample.draw z)) := by
+  rw [← R.conclusion.law, ← R.sample.pair]
+  apply Measure.map_congr
+  filter_upwards [trace_eq R] with z hz
+  exact Prod.ext hz.symm rfl
+
+/-- Both draws use the very same sampler. Its joint law with the label is
+given by `sample_label`, and the two auxiliary variables are independent. -/
+theorem independent_pair :
+    (R.ref : Measure (Entry.film 1 k (ShiftSpace k))).map (rows L) =
+      ((((basic μ).ref : Measure (Point k)).map (S.label L)).prod
+        (Rejoin.V.prod Rejoin.V)).map
+          (fun z => (R.sample.draw (z.1,z.2.2), R.sample.draw (z.1,z.2.1))) := by
+  have hm : IsProbabilityMeasure (((basic μ).ref : Measure (Point k)).map (S.label L)) :=
+    (Measure.isProbabilityMeasure_map_iff (S.measurable L).aemeasurable).mpr inferInstance
+  rw [← Rejoin.reverse_law (S.measurable L) L.diagonal.mp.measurable R.sample.hf
+    R.sample.hf (sample_label R)]
+  have hv := (R.grid.reference 0).prod (MeasurePreserving.id Rejoin.V)
+  have ht := R.sample.drawn (π := (α : Measure _))
+    (Entry.measurable_origin (L := L) (S := S))
+  have hg : Measurable (fun z : Point k × unitInterval =>
+      (L.diagonal.x z.1,R.sample.draw (S.label L z.1,z.2))) :=
+    (L.diagonal.mp.measurable.comp measurable_fst).prodMk
+      (R.sample.hf.comp ((S.measurable L).prodMap measurable_id))
+  exact (Measure.map_map (rows_meas L) ht.measurable).trans
+    ((Measure.map_map hg hv.measurable).symm.trans (congrArg _ hv.map_eq))
+
+include R in
+theorem diagonal_pair :
+    (Entry.wit L β : Measure (Entry.film 1 k (ShiftSpace k))).map (rows L) =
+      (μ : Measure (ShiftSpace k)).map (fun x => (x,x)) := by
+  have ht := L.diagonal.mp.comp R.grid.witness
+  have hg : Measurable (fun x : ShiftSpace k => (x,x)) := measurable_id.prodMk measurable_id
+  rw [← (Entry.stack_mp (L := L) β).map_eq, Measure.map_map (rows_meas L) (Entry.stack_meas L)]
+  exact (Measure.map_map hg ht.measurable).symm.trans (congrArg _ ht.map_eq)
+
+end Szemeredi.Graph.Suffix.First
+end
+end
+
+/-! ## GraphFirstWeak -/
+
+/-! # Identification of the weak projection in Remark 4.11 -/
+
+section
+noncomputable section
+open MeasureTheory Filter Set TopologicalSpace
+open scoped ENNReal Topology Classical RealInnerProductSpace
+
+namespace Szemeredi.Graph.Suffix.First
+
+open Szemeredi.Backward
+open Szemeredi.Moments (pull_ae pull_ind collapse collapse_norm inner_collapse innerQ)
+open Szemeredi.Moments.Trace (pull_comp lift_projection)
+
+set_option synthInstance.maxSize 4096
+set_option maxHeartbeats 1300000
+
+variable {k a : ℕ} {μ : ProbabilityMeasure (ShiftSpace k)} {p : Ultrafilter Gamma}
+  (L : Level (basic μ) μ a) (S : Selected (basic μ) a p)
+
+theorem constant_mp (μ : ProbabilityMeasure (ShiftSpace k)) :
+    MeasurePreserving start (μ : Measure (ShiftSpace k)) (μ.map start : Measure (Point k)) :=
+  ⟨start_meas,rfl⟩
+
+theorem pull_back (u : Hilb μ) :
+    Moments.pull (constant_mp μ) (Moments.pull (start_mp μ (opposite 0)) u) = u := by
+  rw [pull_comp]
+  apply Lp.ext
+  exact pull_ae _ _
+
+theorem project_inner (u v : Hilb μ) :
+    ⟪Moments.pull (start_mp μ (opposite 0)) u,S.ref.op (Moments.pull (start_mp μ (opposite 0)) v)⟫ =
+    ⟪u,Q ((S.measurable L).comp start_meas).comap_le v⟫ := by
+  rw [projection L S]
+  change ⟪Moments.pull (start_mp μ (opposite 0)) u,
+    Q (S.measurable L).comap_le (Moments.pull (start_mp μ (opposite 0)) v)⟫ = _
+  rw [← (Moments.pull (constant_mp μ)).inner_map_map,← lift_projection (constant_mp μ) (S.measurable L),
+    pull_back,pull_back]
+
+/-- Compare actual shifts with the approximate action on the empty face.
+The error is precisely the discrepancy event tested in admissibility. -/
+theorem rectangle {A B : Set (ShiftSpace k)} (ha : MeasurableSet A) (hb : MeasurableSet B) :
+    Tendsto (fun g => (μ : Measure (ShiftSpace k)).real
+      (A ∩ symShift (axis k a g) ⁻¹' B)) (p : Filter Gamma)
+      (𝓝 ⟪mark μ ha,Q ((S.measurable L).comp start_meas).comap_le (mark μ hb)⟫) := by
+  let P := production (basic μ) a
+  let j : Face 1 := opposite 0
+  have hj := start_mp μ j
+  have ho : ∀ {C : Set (ShiftSpace k)} (hc : MeasurableSet C),
+      Moments.pull (start_mp μ (opposite 0)) (mark μ hc) =
+        mark P.ref (hc.preimage hj.measurable) := fun hc => pull_ind (hx := hj) hc
+  rw [← project_inner, ho, ho]
+  obtain ⟨ht,he,hr,_⟩ := Presentation.admissible_iff.mp S.ok
+  have hv := (P.maps.proper P.href).rectangle hr (ha.preimage hj.measurable) (cylinder hb j)
+  rw [← congrArg (fun q : Ultrafilter Gamma => (q : Filter Gamma)) ht,Ultrafilter.coe_map,tendsto_map'_iff,Function.comp_def]
+  apply Metric.tendsto_nhds.mpr
+  intro ε hε
+  filter_upwards [(he 0 B hb).eventually (gt_mem_nhds (half_pos hε)),
+    Metric.tendsto_nhds.mp hv _ (half_pos hε)] with s hs hw
+  refine lt_of_le_of_lt (dist_triangle _ _ _) (lt_of_lt_of_le
+    (add_lt_add (lt_of_le_of_lt ?_ hs) hw) (add_halves ε).le)
+  let U := A ∩ symShift (axis k a (P.time s)) ⁻¹' B
+  let V := A ∩ P.maps.act s j ⁻¹' B
+  let W := P.bad 0 B s
+  have hm : MeasurableSet V := ha.inter (hb.preimage (P.maps.mp s j).measurable)
+  have hu (x : ShiftSpace k) (hx : x ∉ W) : x ∈ U ↔ x ∈ V := by
+    have he' : active k a 1 (P.time s) = axis k a (P.time s) := by
+      rw [grow a 0, active_zero, one_mul]
+    have h : P.maps.act s j x ∈ B ↔ symShift (active k a 1 (P.time s)) x ∈ B :=
+      not_not.mp hx
+    rw [he'] at h
+    exact and_congr_right' h.symm
+  have h₁ : U ⊆ V ∪ W := by
+    intro x hx
+    by_cases hh : x ∈ W
+    · exact Or.inr hh
+    · exact Or.inl ((hu x hh).mp hx)
+  have h₂ : V ⊆ U ∪ W := by
+    intro x hx
+    by_cases hh : x ∈ W
+    · exact Or.inr hh
+    · exact Or.inl ((hu x hh).mpr hx)
+  have h₃ := (measureReal_mono (μ := (μ : Measure (ShiftSpace k))) h₁).trans
+    (measureReal_union_le _ _)
+  have h₄ := (measureReal_mono (μ := (μ : Measure (ShiftSpace k))) h₂).trans
+    (measureReal_union_le _ _)
+  change dist ((μ : Measure _).real U)
+    ((μ.map start : Measure (Point k)).real ((fun z => z j) ⁻¹' V)) ≤
+      (μ : Measure _).real W
+  rw [hj.measureReal_preimage hm.nullMeasurableSet, Real.dist_eq]
+  exact abs_le.mpr ⟨by linarith, by linarith⟩
+
+/-- The stationary label read on the original space generates exactly the
+conditional expectation occurring as the weak limit of the active axis.
+For the first step, a is the index of the last action. -/
+theorem weak_last (hi : ShiftInvariant μ) (u v : Hilb μ) :
+    Tendsto (fun g => ⟪u,Backward.U (hi (axis k a g)) v⟫) (p : Filter Gamma)
+      (𝓝 ⟪u,Q ((S.measurable L).comp start_meas).comap_le v⟫) := by
+  let D := ((S.measurable L).comp start_meas).comap_le
+  let T g := hi (axis k a g)
+  have hm {B : Set (ShiftSpace k)} (hb : MeasurableSet B) :
+      Tendsto (fun g => ⟪u,Moments.pull (T g) (mark μ hb)⟫) (p : Filter Gamma)
+        (𝓝 ⟪u,Q D (mark μ hb)⟫) := by
+    refine all_generator.weak (μ := μ) (c := 1) zero_lt_one ?_
+      ((Q_norm D _).trans (mark_norm μ hb)) ?_ u
+    · intro g
+      rw [LinearIsometry.norm_map]
+      exact mark_norm μ hb
+    intro A ha
+    refine (rectangle L S (all_generator.meas ha) hb).congr' (Eventually.of_forall ?_)
+    intro g
+    have he : Moments.pull (T g) (mark μ hb) = mark μ (hb.preimage (T g).measurable) :=
+      pull_ind (hx := T g) hb
+    dsimp only
+    rw [he]
+    exact (L2.real_inner_indicatorConstLp_one_indicatorConstLp_one
+      (all_generator.meas ha) (hb.preimage (T g).measurable)).symm
+  have h (z : Hilb μ) (g : Gamma) : ⟪z,collapse (T g) u⟫ = ⟪u,Moments.pull (T g) z⟫ := by
+    rw [real_inner_comm,inner_collapse]
+  have ht (z : Hilb μ) : ⟪z,Q D u⟫ = ⟪u,Q D z⟫ := by
+    rw [real_inner_comm,innerQ]
+  have hv := all_generator.weak (μ := μ) (L := (p : Filter Gamma))
+    (f := fun g => collapse (T g) u) (g := Q D u) (c := ‖u‖ + 1) (by positivity)
+    (fun g => (collapse_norm (T g) u).trans (by linarith))
+    ((Q_norm D u).trans (by linarith))
+    (fun A ha => by simp only [h,ht]; exact hm (all_generator.meas ha)) v
+  simp only [h,ht] at hv
+  exact hv
+
+/-- The range of this projection consists of all L² classes measurable
+with respect to the label, including the null-set completion. -/
+theorem range_iff (u : Hilb μ) :
+    (∃ v : Hilb μ, Q ((S.measurable L).comp start_meas).comap_le v = u) ↔
+      AEStronglyMeasurable[MeasurableSpace.comap (S.label L ∘ start) inferInstance]
+        u (μ : Measure (ShiftSpace k)) := by
+  constructor
+  · rintro ⟨v,rfl⟩
+    exact Q_base _ _
+  · intro h
+    exact ⟨u,Moments.Q_fix _ h⟩
+
+end Szemeredi.Graph.Suffix.First
+end
+end
+
+/-! ## GraphFirstStep -/
+
+/-! # The first insertion with its projection, reference pair and witness -/
+
+section
+noncomputable section
+open MeasureTheory Filter Set TopologicalSpace
+open scoped ENNReal Topology Classical RealInnerProductSpace
+
+namespace Szemeredi.Graph.Suffix.First
+
+open Szemeredi.Backward Szemeredi.Graph.Replicas
+
+set_option synthInstance.maxSize 4096
+set_option maxHeartbeats 1300000
+attribute [local instance] Ultrafilter.semigroup
+
+variable {a k : ℕ} {μ : ProbabilityMeasure (ShiftSpace k)}
+  {p : Ultrafilter Gamma}
+
+abbrev level (hi : ShiftInvariant μ) (a : ℕ) := (initial hi (a+1)).trim
+
+/-- Existence from just shift invariance and idempotence. The same entry
+of the induction supplies the label, the conditional sampler and both laws. -/
+theorem first_step (hi : ShiftInvariant μ) (hp : p*p = p) (a : ℕ) :
+    ∃ (S : Selected (basic μ) a p) (α β : ProbabilityMeasure (space 1 (ShiftSpace k)))
+        (R : Entry (level hi a) S α β),
+      let ℓ := S.label (level hi a) ∘ start
+      let labelLaw := (μ : Measure (ShiftSpace k)).map ℓ
+      let draw := R.sample.draw
+      let P := Q (μ := (μ : Measure (ShiftSpace k)))
+        ((S.measurable (level hi a)).comp start_meas).comap_le
+      (∀ u v : Hilb μ,
+        Tendsto (fun g => ⟪u,Backward.U (hi (axis k a g)) v⟫) (p : Filter Gamma)
+          (𝓝 ⟪u,P v⟫)) ∧
+      (∀ u : Hilb μ, (∃ v, P v = u) ↔
+        AEStronglyMeasurable[MeasurableSpace.comap ℓ inferInstance]
+          u (μ : Measure (ShiftSpace k))) ∧
+      (μ : Measure (ShiftSpace k)).map (fun x => (ℓ x,x)) =
+        (labelLaw.prod Rejoin.V).map (fun z => (z.1,draw z)) ∧
+      (R.ref : Measure (Entry.film 1 k (ShiftSpace k))).map (rows (level hi a)) =
+        (labelLaw.prod (Rejoin.V.prod Rejoin.V)).map
+          (fun z => (draw (z.1,z.2.2),draw (z.1,z.2.1))) ∧
+      (Entry.wit (level hi a) β : Measure (Entry.film 1 k (ShiftSpace k))).map
+        (rows (level hi a)) = (μ : Measure (ShiftSpace k)).map (fun x => (x,x)) := by
+  obtain ⟨S⟩ := select hp ((initial hi (a+1)).prepend (first_valid μ p (a+1)))
+  obtain ⟨α,β,hgrid⟩ := Seeds.Grid.exists_gridLaw (basic_hierarchy μ)
+  obtain ⟨R⟩ := make_entry (level hi a) S one_pos hgrid
+  refine ⟨S,α,β,R,weak_last (level hi a) S hi,range_iff (level hi a) S,?_,?_,diagonal_pair R⟩
+  · have h := sample_label R
+    have hm := (S.measurable (level hi a)).prodMk (level hi a).diagonal.mp.measurable
+    rw [show ((basic μ).ref : Measure (Point k)) = (μ : Measure _).map start from rfl,
+      Measure.map_map hm start_meas, Measure.map_map (S.measurable (level hi a)) start_meas] at h
+    exact h
+  · have h := independent_pair R
+    rw [show ((basic μ).ref : Measure (Point k)) = (μ : Measure _).map start from rfl,
+      Measure.map_map (S.measurable (level hi a)) start_meas] at h
+    exact h
+
+end Szemeredi.Graph.Suffix.First
+end
+end
+
+/-! ## RankRefinements -/
+
+/-! # Consecutive returns and simultaneous translates of every finite subset
+
+The finite-set quantifier in the proof of Theorem 3.3 is stronger than
+merely obtaining simultaneous translates for the selected block products.
+-/
+section
+noncomputable section
+open MeasureTheory Set
+namespace Szemeredi
+universe u v
+variable {X : Type v} [MeasurableSpace X] {G : Type u} [Group G] {k : ℕ}
+namespace PSystem
+
+/-- The correlation of a consecutive segment is the intersection of the
+corresponding two prefix translates. -/
+theorem segment_corr (P : PSystem k G X) {A : Set X} (hA : MeasurableSet A)
+    (j : Fin (k+1)) (l : List G) {i t : ℕ} (hi : i ≤ t) :
+    let E := fun n => P.T (prefixMap j (l.take n).prod⁻¹) ⁻¹' A
+    P.μ.real (E i ∩ E t) = P.pairCorr A j ((l.drop i).take (t-i)).prod := by
+  let Q (n : ℕ) := (l.take n).prod
+  let E (n : ℕ) := P.T (prefixMap j (Q n)⁻¹) ⁻¹' A
+  have hm (n : ℕ) : MeasurableSet (E n) := (P.mp _).measurable hA
+  have he : P.T (prefixMap j (Q t)) ⁻¹' (E i ∩ E t) =
+      (A ∩ P.T (prefixMap j ((Q i)⁻¹ * Q t)) ⁻¹' A) := by
+    ext x
+    simp only [E,mem_preimage,mem_inter_iff,← P.mul,← prefixMap_mul,
+      inv_mul_cancel,prefixMap_one,P.one]
+    exact and_comm
+  have hs : (Q i)⁻¹ * Q t = ((l.drop i).take (t-i)).prod := by
+    have hl : l.take t = l.take i ++ (l.drop i).take (t-i) := by
+      rw [← List.take_add, Nat.add_sub_of_le hi]
+    unfold Q
+    rw [hl, List.prod_append, inv_mul_cancel_left]
+  rw [hs] at he
+  exact ((P.mp (prefixMap j (Q t))).measureReal_preimage
+    ((hm i).inter (hm t)).nullMeasurableSet).symm.trans (congrArg P.μ.real he)
+
+theorem segment_pair (P : PSystem k G X) {A : Set X} (hA : MeasurableSet A)
+    (j : Fin (k+1)) (l : List G) {δ : ℝ} (hδ : 0 < δ) (hd : δ ≤ P.μ.real A)
+    (hr : 2 / δ ≤ ((l.length+1 : ℕ) : ℝ)) :
+    ∃ i t : ℕ, i < t ∧ t ≤ l.length ∧ δ^2 / 2 < P.pairCorr A j ((l.drop i).take (t-i)).prod := by
+  let E (n : Fin (l.length+1)) := P.T (prefixMap j (l.take n.val).prod⁻¹) ⁻¹' A
+  have hm (n) : MeasurableSet (E n) := (P.mp _).measurable hA
+  have hd' (n) : P.μ.real (E n) = P.μ.real A :=
+    (P.mp _).measureReal_preimage hA.nullMeasurableSet
+  have h : P.μ.real A - δ^2/2 < ((l.length+1 : ℕ) : ℝ) * ((P.μ.real A)^2 - δ^2/2) := by
+    have hδd := hδ.trans_le hd
+    have h1 := (div_le_iff₀ hδ).mp hr
+    have hn : 0 ≤ ((l.length+1 : ℕ) : ℝ) := Nat.cast_nonneg _
+    have h2 := h1.trans (mul_le_mul_of_nonneg_left hd hn)
+    have h3 := mul_le_mul_of_nonneg_right h2 hδd.le
+    have h4 := mul_le_mul_of_nonneg_left (pow_le_pow_left₀ hδ.le hd 2) hn
+    linarith [sq_pos_of_pos hδ]
+  obtain ⟨i,t,hit,hgt⟩ := largeIntersection E hm hd' (Nat.succ_pos _) h
+  exact ⟨i,t,hit,Nat.le_of_lt_succ t.isLt,hgt.trans_eq (P.segment_corr hA j l
+    (show i.val ≤ t.val from hit.le))⟩
+
+/-- Explicit consecutive-product version of the one-action argument. -/
+theorem consecutive_half (P : PSystem 1 G X) {A : Set X} (hA : MeasurableSet A)
+    (l : List G) {δ : ℝ} (hδ : 0 < δ) (hd : δ ≤ P.μ.real A)
+    (hr : 2 / δ ≤ ((l.length+1 : ℕ) : ℝ)) :
+    ∃ i t : ℕ, i < t ∧ t ≤ l.length ∧ δ^2 / 2 < P.corr A ((l.drop i).take (t-i)).prod := by
+  obtain ⟨i,t,hit,ht,hc⟩ := P.segment_pair hA 1 l hδ hd hr
+  refine ⟨i,t,hit,ht,hc.trans_eq ?_⟩
+  unfold pairCorr corr
+  apply congrArg P.μ.real
+  ext x
+  change _ ↔ ∀ j : Fin 2, P.T (prefixMap j _) x ∈ A
+  simp only [Fin.forall_fin_succ,prefixMap_zero,P.one,mem_inter_iff,mem_preimage]
+  simp
+
+end PSystem
+
+/-- The claim about every finite subset in §3.4. All thresholds and ranks are
+chosen before the group, actions, and events. Only the translate rank depends
+on the upper bound for the number of points. -/
+theorem every_finite_of_words (h : ∀ δ : ℝ, 0 < δ → WordReturn k δ 0)
+    (δ : ℝ) (hδ : 0 < δ) :
+    ∃ (r u : ℕ) (α ε : ℝ), 0 < r ∧ 0 < u ∧ 0 < ε ∧ ε < α ∧ α < δ ∧
+      ∀ (G : Type u) [Group G] [Countable G] (X : Type v) [MeasurableSpace X]
+        (P : PSystem k G X) (A : Set X), MeasurableSet A → δ ≤ P.μ.real A →
+        IPstar r (above (P.corr A) α) ∧ lower r ≤ dmp (above (P.corr A) ε) ∧
+        ∀ (m : ℕ) (F : Finset G), F.card ≤ m → (↑F : Set G) ⊆ above (P.corr A) α →
+          IPstar (U m u) (common (above (P.corr A) ε) F) ∧
+            lower (U m u) ≤ dmp (common (above (P.corr A) ε) F) := by
+  obtain ⟨r,hr,a,ha,h₁⟩ := uniformIPAt.{u,v} (h δ hδ)
+  obtain ⟨α,hα,hα'⟩ := exists_between (lt_min ha hδ)
+  obtain ⟨u,hu,t',ht',h₂⟩ := uniformIPAt.{u,v} (h α hα)
+  obtain ⟨t,ht,ht₁⟩ := exists_between (lt_min ht' hα)
+  obtain ⟨ε,hε,he⟩ := exists_between ht
+  have he' := he.trans (lt_min_iff.mp ht₁).2
+  refine ⟨r,u,α,ε,hr,hu,hε,he',(lt_min_iff.mp hα').2,?_⟩
+  intro G _ _ X _ P A hA hmass
+  have hi : IPstar r (above (P.corr A) α) :=
+    (h₁ G X P A hA hmass).mono (above_anti _ (lt_min_iff.mp hα').1.le)
+  have law := P.invariant_orbit_law A hA
+  refine ⟨hi,?_,?_⟩
+  · have hd := density_common law {1} hr he' (by rw [common_one]; exact hi)
+    rwa [common_one] at hd
+  intro m F hm hf
+  have hs : IPstar (U m u) (common (above (P.corr A) t) F) :=
+    rank_common P hA (fun B hB hb => (h₂ G X P B hB hb).mono
+      (above_anti _ (lt_min_iff.mp ht₁).1.le)) F hm hf
+  exact ⟨hs.mono (common_mono (above_anti _ he.le) _),density_common law F (U_pos _ _) he hs⟩
+
+/-- Every finite subset of the higher threshold set has many common
+translates in the fixed lower threshold set. -/
+theorem every_finite (k : ℕ)
+    (δ : ℝ) (hδ : 0 < δ) :
+    ∃ (r u : ℕ) (α ε : ℝ), 0 < r ∧ 0 < u ∧ 0 < ε ∧ ε < α ∧ α < δ ∧
+      ∀ (G : Type u) [Group G] [Countable G] (X : Type v) [MeasurableSpace X]
+        (P : PSystem k G X) (A : Set X), MeasurableSet A → δ ≤ P.μ.real A →
+        IPstar r (above (P.corr A) α) ∧ lower r ≤ dmp (above (P.corr A) ε) ∧
+        ∀ (m : ℕ) (F : Finset G), F.card ≤ m → (↑F : Set G) ⊆ above (P.corr A) α →
+          IPstar (U m u) (common (above (P.corr A) ε) F) ∧
+            lower (U m u) ≤ dmp (common (above (P.corr A) ε) F) :=
+  every_finite_of_words (k := k)
+    (fun _ h μ hi hm => symbolic_return (symbolic_recurrence k) μ hi (h.trans_le hm)) δ hδ
+
+end Szemeredi
+end
+end
+
+/-! ## ArrayRealGrid -/
+
+/-!
+# A common binary list on the replicated grid
+
+A parent list is a literal subsequence of coordinates of a containing
+list, with one index map independent of the copy and the time.
+The joint law of the lists is exchangeable. The entire face on a
+witness cell retains its reference marginal.
+-/
+
+section
+noncomputable section
+open MeasureTheory Set Filter
+open scoped Topology
+namespace Szemeredi.Moments.Listing
+
+open Szemeredi.Graph (Cell Face Hierarchy)
+open Szemeredi.Seeds (Obs readBit)
+open Szemeredi.Seeds.Grid (Node Noise Full cell support roll roll_cell noise rename)
+open Szemeredi.Graph.Hierarchy (Keys)
+
+variable {d : ℕ} {S X : Type}
+
+theorem localNoise_restrict {i j : Face d} (h : i ≤ j) (a : Fin d → ℕ) (x : Noise d) :
+    localNoise (cell 0 i) (localNoise (cell a j) x) = localNoise (cell a i) x := by
+  rw [localNoise_cell, localNoise_cell, localNoise_cell]
+  funext v
+  by_cases hv : support v ≤ i
+  · simp only [retain, Function.comp_apply, Szemeredi.Seeds.Grid.support_cell, hv, hv.trans h,
+      ite_true]
+  simp [retain,hv]
+
+theorem localize_restrict {i j : Face d} (h : i ≤ j) (a : Fin d → ℕ) (b : Obs S (Noise d)) :
+    localize (localize b (cell 0 i)) (cell a j) = localize b (cell a i) := by
+  refine Subtype.ext (funext fun s => Set.ext fun x => ?_)
+  change localNoise (cell 0 i) (localNoise (cell a j) x) ∈ b.val s ↔ _
+  rw [localNoise_restrict h]
+  rfl
+
+theorem roll_restrict [MeasurableSpace X] {ρ : ProbabilityMeasure (Cell (Face d) X)}
+    (K : Keys ρ) (x : Noise d) (u : Node d) :
+    roll K (localNoise u x) (cell 0 (support u)) = roll K x u := by
+  change (roll K (localNoise u x) ∘ cell 0) (support u) = _
+  rw [roll_cell, roll]
+  apply K.replay_agree
+  intro j hj
+  simp only [Function.comp_apply,localNoise,retain,Szemeredi.Seeds.Grid.support_cell]
+  exact ite_eq_left hj
+
+namespace Family
+
+variable (F : Family d S)
+
+theorem lower_copy (i : Face d) :
+    ∃ e : ℕ → ℕ, ∀ j, i ≤ j → ∀ (a : Fin d → ℕ) (z : F.Space) (n : ℕ),
+      F.bits z (cell a i) n = F.bits z (cell a j) (e n) := by
+  choose e he using fun n => F.full
+    ⟨localize (F.enumerate n).val (cell 0 i), F.closed _ (F.enumerate n).prop _⟩
+  refine ⟨e, fun j hij a z n => ?_⟩
+  simp only [bits,he,localize_restrict hij]
+
+def bitLaw (σ : ProbabilityMeasure (Noise d)) (q : Ultrafilter S) :
+    ProbabilityMeasure (Full d (ℕ → Bool)) :=
+  (F.lists.law σ q).map F.bits
+
+theorem bitLaw_mp (σ : ProbabilityMeasure (Noise d)) (q : Ultrafilter S) :
+    MeasurePreserving F.bits (F.lists.law σ q : Measure F.Space)
+      (F.bitLaw σ q : Measure (Full d (ℕ → Bool))) :=
+  ⟨F.bits_continuous.measurable,rfl⟩
+
+theorem bitLaw_tendsto (σ : ProbabilityMeasure (Noise d)) (q : Ultrafilter S) :
+    Tendsto (fun s => σ.map (F.bits ∘ F.lists.encode s)) (q : Filter S)
+      (𝓝 (F.bitLaw σ q)) :=
+  F.lists.readout_tendsto σ q F.bits_continuous (fun _ _ => rfl)
+
+theorem bitLaw_hierarchy [MeasurableSpace X] {ρ ν : ProbabilityMeasure (Cell (Face d) X)}
+    (K : Keys ρ) (h : Hierarchy ρ ν) (q : Ultrafilter S) :
+    Hierarchy (F.bitLaw (lawSeeds d) q) (F.bitLaw (witnessKeys K ν) q) := by
+  refine Szemeredi.Graph.hierarchy_map (F.bitLaw_mp _ q) (F.bitLaw_mp _ q)
+    (M := F.node) F.bits_field F.monotone (F.relative q) ?_
+  intro u
+  have hm : Measurable (fun x => F.bits x u) := (measurable_pi_apply u).comp F.bits_continuous.measurable
+  ext B hB
+  rw [Measure.map_apply hm hB,Measure.map_apply hm hB]
+  exact (F.lists.witness_face (μ := lawSeeds d) (shape d) u _ (agree_witness K h u) q _
+    (F.bits_meas u hB)).symm
+
+theorem bitLaw_exchange (q : Ultrafilter S) (p : Fin d → Equiv.Perm ℕ) :
+    MeasurePreserving (fun z => z ∘ rename p)
+      (F.bitLaw (lawSeeds d) q : Measure (Full d (ℕ → Bool)))
+      (F.bitLaw (lawSeeds d) q : Measure (Full d (ℕ → Bool))) := by
+  let α := lawSeeds d
+  let T := fun z : Full d (ℕ → Bool) => z ∘ rename p
+  have ht : Continuous T := continuous_pi fun i => continuous_apply (rename p i)
+  refine ⟨ht.measurable, congrArg ProbabilityMeasure.toMeasure
+    (show (F.bitLaw α q).map T = F.bitLaw α q from ?_)⟩
+  have hc := ProbabilityMeasure.tendsto_map_of_tendsto_of_continuous _ _
+    (F.bitLaw_tendsto α q) ht
+  refine tendsto_nhds_unique hc ((F.bitLaw_tendsto α q).congr' ?_)
+  refine Eventually.of_forall fun s => ProbabilityMeasure.toMeasure_injective ?_
+  let g := F.bits ∘ F.lists.encode s
+  have hg : Measurable g := F.bits_continuous.measurable.comp (F.lists.measurable_encode s)
+  have he : T ∘ g = g ∘ (fun x => x ∘ rename p) := funext fun x => (F.bits_rename s x p).symm
+  have hp := Szemeredi.Seeds.Grid.noise_on (Szemeredi.Seeds.Grid.rename_inj p)
+  change (noise _).map g = ((noise _).map g).map T
+  rw [Measure.map_map ht.measurable hg, he, ← Measure.map_map hg hp.measurable, hp.map_eq]
+
+end Family
+end Szemeredi.Moments.Listing
+end
+end
+
+/-! ## ArrayRealTemplates -/
+
+/-!
+# Reading the same function at all copies of each type
+
+A countable set of template strings is recorded at the origin.
+Localization transports each string to every copy, using identical
+bit positions. The formulas are valid at every physical time.
+-/
+
+section
+noncomputable section
+open MeasureTheory Set Filter
+open scoped Topology
+namespace Szemeredi.Moments.Listing
+
+open Szemeredi.Graph (Cell Face Hierarchy)
+open Szemeredi.Seeds (Obs readBit)
+open Szemeredi.Seeds.RealBits (Strings)
+open Szemeredi.Seeds.Grid (Node Noise Full cell support roll roll_meas)
+open Szemeredi.Graph.Hierarchy (Keys)
+
+variable {d : ℕ} {S X J : Type} [MeasurableSpace X]
+    {ρ : ProbabilityMeasure (Cell (Face d) X)}
+
+structure Templates (S : Type) (d : ℕ) (X J : Type) [MeasurableSpace X] where
+  code : S → Face d → X → J → ℕ → Bool
+  measurable : ∀ s i j, Measurable (fun x => code s i x j)
+
+namespace Templates
+
+variable (R : Templates S d X J) (K : Keys ρ) (F : Family d S)
+
+def originCodes : Strings S (Noise d) (Face d × J) where
+  value := fun s x a => R.code s a.1 (roll K x (cell 0 a.1)) a.2
+  meas := fun a s => (R.measurable s a.1 a.2).comp
+    ((measurable_pi_apply (cell 0 a.1)).comp (roll_meas K))
+
+def tests := range (R.originCodes K).bit
+
+theorem countable [Countable J] : (R.tests K).Countable := countable_range _
+
+theorem select (h : R.tests K ⊆ F.lists.tests) :
+    ∃ e : Face d → J → ℕ → ℕ, ∀ (s : S) (x : Noise d) (u : Node d) (j : J) (n : ℕ),
+      F.bits (F.lists.encode s x) u (e (support u) j n) =
+        R.code s (support u) (roll K x u) j n := by
+  let P := R.originCodes K
+  have hp : P.present F.lists := h
+  choose e he using fun i j n => F.full
+    ⟨P.bit ((i,j),n),hp (mem_range_self _)⟩
+  refine ⟨e, fun s x u j n => ?_⟩
+  rw [F.bits_eval,he]
+  let a := ((support u,j),n)
+  have hb := congrFun (F.lists.coord_encode (hp (mem_range_self a)) s) (localNoise u x)
+  rw [← hb]
+  have hv := congrFun (congrFun (P.read_encode F.lists hp s (localNoise u x)) a.1) a.2
+  apply hv.trans
+  change R.code s (support u) (roll K (localNoise u x) (cell 0 (support u))) j n = _
+  rw [roll_restrict]
+
+end Templates
+end Szemeredi.Moments.Listing
+end
+end
+
+/-! ## ArrayRealCopies -/
+
+/-!
+# Real observations on a proper replicated hierarchy
+
+The hypotheses use entire face variables, indexed by their type.
+The common decoder works for all replicas. The statement includes
+weak convergence jointly with the binary lists, for every starting
+law on the seeds, in particular the reference and the witness laws.
+-/
+
+section
+noncomputable section
+open MeasureTheory Set Filter
+open scoped Topology
+namespace Szemeredi.Moments.Listing
+
+open Szemeredi.Graph (Cell Face Hierarchy)
+open Szemeredi.Seeds (Obs)
+open Szemeredi.Seeds.Grid (Node Noise Full cell support roll rename)
+open Szemeredi.Graph.Hierarchy (Keys)
+
+variable {d : ℕ} {S X J : Type} [MeasurableSpace X]
+    {ρ : ProbabilityMeasure (Cell (Face d) X)} (K : Keys ρ) (F : Family d S)
+
+structure Family.Replicated : Prop where
+  hierarchy : ∀ {ν : ProbabilityMeasure (Cell (Face d) X)}, Hierarchy ρ ν →
+    ∀ q : Ultrafilter S, Hierarchy (F.bitLaw (lawSeeds d) q) (F.bitLaw (witnessKeys K ν) q)
+  exchange : ∀ (q : Ultrafilter S) (p : Fin d → Equiv.Perm ℕ),
+    MeasurePreserving (fun z => z ∘ rename p)
+      (F.bitLaw (lawSeeds d) q : Measure (Full d (ℕ → Bool)))
+      (F.bitLaw (lawSeeds d) q : Measure (Full d (ℕ → Bool)))
+  lower : ∀ i : Face d, ∃ e : ℕ → ℕ, ∀ j, i ≤ j →
+    ∀ (a : Fin d → ℕ) (z : F.Space) (n : ℕ), F.bits z (cell a i) n = F.bits z (cell a j) (e n)
+  at_cell : ∀ s x a i, F.bits (F.lists.encode s x) (cell a i) = F.code s i (x ∘ cell a)
+
+theorem Family.replicated : F.Replicated K where
+  hierarchy := fun h => F.bitLaw_hierarchy K h
+  exchange := F.bitLaw_exchange
+  lower := F.lower_copy
+  at_cell := F.bits_cell
+
+def values (f : S → Face d → X → J → ℝ) (s : S) (x : Noise d) (u : Node d) :=
+  f s (support u) (roll K x u)
+
+def readings (g : Face d → (ℕ → Bool) → J → ℝ) (z : F.Space) (u : Node d) :=
+  g (support u) (F.bits z u)
+
+local instance realJointBorel [Countable J] :
+    BorelSpace ((Node d → ℕ → Bool) × (Node d → J → ℝ)) := by
+  let _ : BorelSpace (Node d → ℕ → Bool) := inferInstance
+  let _ : BorelSpace (Node d → J → ℝ) := inferInstance
+  let _ : SecondCountableTopology (Node d → ℕ → Bool) := inferInstance
+  let _ : SecondCountableTopology (Node d → J → ℝ) := inferInstance
+  exact inferInstanceAs (BorelSpace ((Node d → ℕ → Bool) × (Node d → J → ℝ)))
+
+local instance realJointOpens [Countable J] :
+    OpensMeasurableSpace ((Node d → ℕ → Bool) × (Node d → J → ℝ)) := by
+  let _ : BorelSpace ((Node d → ℕ → Bool) × (Node d → J → ℝ)) := realJointBorel
+  infer_instance
+
+structure Family.RealGrid [Countable J] (C : Face d → J → ℝ)
+    (f : S → Face d → X → J → ℝ) (g : Face d → (ℕ → Bool) → J → ℝ) : Prop where
+  replicated : F.Replicated K
+  continuous : ∀ i, Continuous (g i)
+  bound : ∀ i b j, |g i b j| ≤ C i j
+  at_node : ∀ u, Measurable[F.node u] (fun z => readings F g z u)
+  recover : ∀ s x, readings F g (F.lists.encode s x) = values K f s x
+  law : ∀ (σ : ProbabilityMeasure (Noise d)) (q : Ultrafilter S),
+    Tendsto (fun s => σ.map (values K f s)) (q : Filter S)
+      (𝓝 ((F.lists.law σ q).map (readings F g)))
+  joint : ∀ (σ : ProbabilityMeasure (Noise d)) (q : Ultrafilter S),
+    Tendsto (fun s => σ.map (fun x => (F.bits (F.lists.encode s x), values K f s x))) (q : Filter S)
+      (𝓝 ((F.lists.law σ q).map (fun z => (F.bits z, readings F g z))))
+
+/-- Replicated form of the enlargement lemma. The initial set of
+tests can include any other countable observations, including the
+codes for moving standard labels. -/
+theorem replicated_real_enlargement [Countable J] (C : Face d → J → ℝ)
+    (hc : ∀ i j, 0 ≤ C i j) (f : S → Face d → X → J → ℝ)
+    (hf : ∀ s i j, Measurable (fun x => f s i x j))
+    (hb : ∀ s i x j, |f s i x j| ≤ C i j)
+    {base : Set (Obs S (Noise d))} (hbase : base.Countable) :
+    ∃ (F : Family d S) (g : Face d → (ℕ → Bool) → J → ℝ),
+      base ⊆ F.lists.tests ∧ F.RealGrid K C f g := by
+  let R : Templates S d X J :=
+    ⟨fun s i x j => Szemeredi.Seeds.RealBits.encode (C i j) (f s i x j),
+      fun s i j => (Szemeredi.Seeds.RealBits.measurable_encode _).comp (hf s i j)⟩
+  obtain ⟨F,hF⟩ := choose_family (hbase.union (R.countable K))
+  obtain ⟨e,he⟩ := R.select K F (Subset.trans subset_union_right hF)
+  let g := fun (i : Face d) (b : ℕ → Bool) j => Szemeredi.Seeds.RealBits.decode (C i j) (b ∘ e i j)
+  have hg : ∀ i, Continuous (g i) := fun i => continuous_pi fun j =>
+    (Szemeredi.Seeds.RealBits.continuous_decode _).comp (continuous_pi fun n => continuous_apply (e i j n))
+  have hg' : Continuous (readings F g) := continuous_pi fun u =>
+    (hg _).comp ((continuous_apply u).comp F.bits_continuous)
+  have hr : ∀ s x, readings F g (F.lists.encode s x) = values K f s x := by
+    intro s x
+    funext u j
+    have he' : F.bits (F.lists.encode s x) u ∘ e (support u) j =
+        Szemeredi.Seeds.RealBits.encode (C (support u) j) (f s (support u) (roll K x u) j) := funext (he s x u j)
+    change Szemeredi.Seeds.RealBits.decode (C (support u) j) (F.bits (F.lists.encode s x) u ∘ e (support u) j) = _
+    rw [he']
+    exact Szemeredi.Seeds.RealBits.decode_encode (hb s (support u) _ j)
+  refine ⟨F,g,Subset.trans subset_union_left hF,F.replicated K,hg,
+    fun i b j => Szemeredi.Seeds.RealBits.abs_decode_le (hc i j) _,fun u => (hg _).measurable.comp (F.bits_meas u),hr,
+    fun σ q => F.lists.readout_tendsto σ q hg' hr, ?_⟩
+  exact fun σ q => F.lists.readout_tendsto σ q (F.bits_continuous.prodMk hg')
+    (fun s x => Prod.ext rfl (hr s x))
+
+end Szemeredi.Moments.Listing
+end
+end
+
+/-! ## ArrayRealLabels -/
+
+/-!
+# Standard labels of fixed law
+
+Although standard Borel decoding need only be measurable, the encoded
+law is fixed on the compact binary space. Thus almost every limiting
+string is valid and decoding gives exactly the prescribed distribution.
+-/
+
+section
+noncomputable section
+open MeasureTheory Set Filter MeasurableSpace
+open scoped Topology
+namespace Szemeredi.Seeds.Lists
+
+variable {I Ω Y : Type*} [MeasurableSpace Ω] [MeasurableSpace Y] [StandardBorelSpace Y]
+    [Nonempty Y]
+
+def labelInverse (Y : Type*) [MeasurableSpace Y] [StandardBorelSpace Y] [Nonempty Y] :
+    (ℕ → Bool) → Y :=
+  ((measurable_mapNatBool Y).measurableEmbedding (injective_mapNatBool Y)).invFun
+
+theorem labelInverse_measurable : Measurable (labelInverse Y) :=
+  ((measurable_mapNatBool Y).measurableEmbedding (injective_mapNatBool Y)).measurable_invFun
+
+theorem labelInverse_apply (y : Y) : labelInverse Y (mapNatBool Y y) = y :=
+  ((measurable_mapNatBool Y).measurableEmbedding (injective_mapNatBool Y)).leftInverse_invFun y
+
+theorem fixed_label (L : Lists I Ω) (σ : ProbabilityMeasure Ω) (p : Ultrafilter I)
+    (τ : ProbabilityMeasure Y) {f : I → Ω → Y} {r : L.Space → ℕ → Bool}
+    (hr : Continuous r) (he : ∀ s x, r (L.encode s x) = mapNatBool Y (f s x))
+    (hf : ∀ s, MeasurePreserving (f s) (σ : Measure Ω) (τ : Measure Y)) :
+    MeasurePreserving (labelInverse Y ∘ r) (L.law σ p : Measure L.Space) (τ : Measure Y) ∧
+      ∀ᵐ z ∂(L.law σ p : Measure L.Space), mapNatBool Y (labelInverse Y (r z)) = r z := by
+  have hγ := L.readout_tendsto σ p (h := fun s => mapNatBool Y ∘ f s) hr he
+  have heq : (L.law σ p).map r = τ.map (mapNatBool Y) := by
+    refine tendsto_nhds_unique hγ (tendsto_const_nhds.congr' ?_)
+    refine Eventually.of_forall fun s => ProbabilityMeasure.toMeasure_injective ?_
+    simp only [ProbabilityMeasure.toMeasure_map, ← Measure.map_map (measurable_mapNatBool Y)
+      (hf s).measurable, (hf s).map_eq]
+  have hmap : (L.law σ p : Measure L.Space).map r = (τ : Measure Y).map (mapNatBool Y) :=
+    congrArg ProbabilityMeasure.toMeasure heq
+  constructor
+  · refine ⟨labelInverse_measurable.comp hr.measurable, ?_⟩
+    have hleft : labelInverse Y ∘ mapNatBool Y = id := funext labelInverse_apply
+    rw [← Measure.map_map labelInverse_measurable hr.measurable, hmap,
+      Measure.map_map labelInverse_measurable (measurable_mapNatBool Y), hleft, Measure.map_id]
+  have hm : MeasurableSet {u | mapNatBool Y (labelInverse Y u) = u} :=
+    measurableSet_eq_fun ((measurable_mapNatBool Y).comp labelInverse_measurable) measurable_id
+  rw [← ae_map_iff hr.measurable.aemeasurable hm,hmap,ae_map_iff
+    (measurable_mapNatBool Y).aemeasurable hm]
+  exact Eventually.of_forall fun y => by rw [labelInverse_apply]
+
+end Szemeredi.Seeds.Lists
+end
+end
+
+/-! ## MaximizingFace -/
+
+/-! # The compact face of maximizing invariant laws -/
+section
+noncomputable section
+open MeasureTheory Set TopologicalSpace
+open scoped ENNReal BoundedContinuousFunction
+namespace Szemeredi
+
+variable {S : Type*} [Monoid S] {B : Set S}
+
+namespace Laws
+
+def blend (μ ν : ProbabilityMeasure (hull B)) {a b : ℝ} (ha : 0 ≤ a) (hb : 0 ≤ b)
+    (h : a + b = 1) : ProbabilityMeasure (hull B) :=
+  ⟨ENNReal.ofReal a • (μ : Measure (hull B)) + ENNReal.ofReal b • (ν : Measure (hull B)),
+    ⟨by rw [Measure.add_apply, Measure.smul_apply, Measure.smul_apply, smul_eq_mul,
+      smul_eq_mul, measure_univ, measure_univ, mul_one, mul_one,
+      ← ENNReal.ofReal_add ha hb, h, ENNReal.ofReal_one]⟩⟩
+
+def value (μ : ProbabilityMeasure (hull B)) := (μ : Measure (hull B)).real (hit B)
+
+def maximizers (B : Set S) : Set (ProbabilityMeasure (hull B)) :=
+  {μ | Invariant μ ∧ value μ = dmp B}
+
+variable {μ ν : ProbabilityMeasure (hull B)} {a b : ℝ}
+
+theorem affine (ha : 0 ≤ a) (hb : 0 ≤ b) (h : a+b = 1) :
+    value (blend μ ν ha hb h) = a * value μ + b * value ν := by
+  simp only [value, blend, measureReal_def, ProbabilityMeasure.coe_mk, Measure.add_apply,
+    Measure.smul_apply, smul_eq_mul]
+  rw [ENNReal.toReal_add (ENNReal.mul_ne_top ENNReal.ofReal_ne_top (measure_ne_top _ _))
+    (ENNReal.mul_ne_top ENNReal.ofReal_ne_top (measure_ne_top _ _)),
+    ENNReal.toReal_mul, ENNReal.toReal_mul, ENNReal.toReal_ofReal ha, ENNReal.toReal_ofReal hb]
+
+theorem convex_invariant (hm : Invariant μ) (hn : Invariant ν)
+    (ha : 0 ≤ a) (hb : 0 ≤ b) (h : a+b = 1) :
+    Invariant (blend μ ν ha hb h) := by
+  intro s
+  have f := (hm s).measurable
+  refine ⟨f,?_⟩
+  simp only [blend, ProbabilityMeasure.coe_mk, Measure.map_add _ _ f,
+    Measure.map_smul _ f.aemeasurable, (hm s).map_eq, (hn s).map_eq]
+
+theorem convex_maximizers (hm : μ ∈ maximizers B) (hn : ν ∈ maximizers B)
+    (ha : 0 ≤ a) (hb : 0 ≤ b) (h : a+b = 1) :
+    blend μ ν ha hb h ∈ maximizers B := by
+  refine ⟨convex_invariant hm.1 hn.1 ha hb h,?_⟩
+  rw [affine, hm.2, hn.2, ← add_mul, h, one_mul]
+
+variable [Countable S]
+
+theorem continuous_value (B : Set S) : Continuous (value (B := B)) := by
+  have h := ProbabilityMeasure.continuous_integral_boundedContinuousFunction
+    (BoundedContinuousFunction.indicator (hit B) (hit_clopen B))
+  exact h.congr fun _ => integral_indicator_one (hit_clopen B).isClosed.measurableSet
+
+theorem compact_face (B : Set S) :
+    IsCompact {μ : ProbabilityMeasure (hull B) | Invariant μ} ∧
+    (maximizers B).Nonempty ∧ IsCompact (maximizers B) ∧
+    ∀ (μ ν : ProbabilityMeasure (hull B)), Invariant μ → Invariant ν →
+      ∀ (a b : ℝ) (ha : 0 < a) (hb : 0 < b) (h : a+b = 1),
+        blend μ ν ha.le hb.le h ∈ maximizers B → μ ∈ maximizers B ∧ ν ∈ maximizers B := by
+  obtain ⟨ρ,hi,hm,_⟩ := attaining B
+  have hc : IsClosed {μ : ProbabilityMeasure (hull B) | Invariant μ} :=
+    invariant_laws_closed (shift B) (continuous_shift B)
+  refine ⟨hc.isCompact,⟨ρ,hi,hm⟩,(hc.inter (isClosed_eq (continuous_value B)
+    (continuous_const (y := dmp B)))).isCompact,?_⟩
+  intro μ ν hμ hν a b ha hb h hmax
+  have he := hmax.2
+  rw [affine] at he
+  have he' : a * dmp B + b * dmp B = dmp B := by rw [← add_mul, h, one_mul]
+  have hu : value μ ≤ dmp B := le_dmp μ hμ
+  have hv : value ν ≤ dmp B := le_dmp ν hν
+  refine ⟨⟨hμ, hu.antisymm (le_of_not_gt fun hl => ?_)⟩,
+    hν, hv.antisymm (le_of_not_gt fun hl => ?_)⟩
+  · exact (add_lt_add_of_lt_of_le (mul_lt_mul_of_pos_left hl ha)
+      (mul_le_mul_of_nonneg_left hv hb.le)).ne (he.trans he'.symm)
+  exact (add_lt_add_of_le_of_lt (mul_le_mul_of_nonneg_left hu ha.le)
+    (mul_lt_mul_of_pos_left hl hb)).ne (he.trans he'.symm)
+
+end Laws
+end Szemeredi
+end
+end
+
+/-! ## PullbackLimit -/
+
+/-! # Weak convergence along principal right ideals in §2.4
+
+The directed net is indexed by right divisibility. A set is eventual if it
+contains a principal right ideal. Positive cylinders determine the topology
+on probability laws by compactness and their measure uniqueness property.
+-/
+
+section
+noncomputable section
+
+open MeasureTheory Filter Set
+open scoped Topology
+namespace Szemeredi.QuotientLaw
+
+variable {H S : Type*} [Monoid H] [Monoid S] {B : Set H}
+
+/-- The filter of tails for the right-divisibility preorder. -/
+def ideals (h : RightReversible H) : Filter H where
+  sets := {A | ∃ t : H, ∀ u, t*u ∈ A}
+  univ_sets := ⟨1,fun _ => trivial⟩
+  sets_of_superset := by
+    rintro A D ⟨t,ht⟩ had
+    exact ⟨t,fun u => had (ht u)⟩
+  inter_sets := by
+    rintro A D ⟨t,ht⟩ ⟨v,hv⟩
+    obtain ⟨a,b,he⟩ := h t v
+    exact ⟨t*a,fun u => ⟨by rw [mul_assoc]; exact ht _,by rw [he,mul_assoc]; exact hv _⟩⟩
+
+instance ideals_neBot (h : RightReversible H) : NeBot (ideals h) := by
+  rw [neBot_iff,ne_eq,← empty_mem_iff_bot]
+  rintro ⟨t,ht⟩
+  exact ht 1
+
+theorem ideals_eventually (h : RightReversible H) (P : H → Prop) :
+    (∀ᶠ v in ideals h, P v) ↔ ∃ t : H, ∀ u, P (t*u) := Iff.rfl
+
+/-- Fixed left multiplication preserves right divisibility and is cofinal. -/
+theorem ideals_left (h : RightReversible H) (s : H) :
+    Tendsto (s * ·) (ideals h) (ideals h) := by
+  rintro A ⟨v,hv⟩
+  obtain ⟨a,b,he⟩ := h s v
+  change ∃ t : H, ∀ u, s * (t * u) ∈ A
+  exact ⟨a,fun u => by rw [← mul_assoc,he,mul_assoc]; exact hv _⟩
+
+theorem ideals_limit (h : RightReversible H) (f : H → ℝ)
+    (hf : ∀ t u : H, f t ≤ f (t*u)) (hb : BddAbove (range f)) :
+    Tendsto f (ideals h) (𝓝 (sSup (range f))) := by
+  refine tendsto_order.mpr ⟨fun a ha => ?_,fun b hb' => ?_⟩
+  · obtain ⟨_,⟨t,rfl⟩,ht⟩ := exists_lt_of_lt_csSup (range_nonempty f) ha
+    exact (ideals_eventually h _).mpr ⟨t,fun u => ht.trans_le (hf t u)⟩
+  exact Eventually.of_forall fun t => (le_csSup hb (mem_range_self t)).trans_lt hb'
+
+variable [Countable H]
+
+theorem mass_mono_right (μ : ProbabilityMeasure (hull B))
+    (hμ : ∀ t F, mass F μ ≤ mass F (pushed μ t)) (F : Finset H) (t u : H) :
+    mass F (pushed μ t) ≤ mass F (pushed μ (t*u)) := by
+  classical
+  rw [← push_mul,mass_push,mass_push]
+  exact hμ _ _
+
+theorem weak_limit_invariant (h : RightReversible H) (μ ν : ProbabilityMeasure (hull B))
+    (hv : Tendsto (pushed μ) (ideals h) (𝓝 ν)) : Invariant ν := by
+  intro s
+  have ht : Tendsto (fun t => pushed (pushed μ t) s) (ideals h) (𝓝 (pushed ν s)) :=
+    ((ProbabilityMeasure.continuous_map (continuous_shift B s)).tendsto ν).comp hv
+  simp_rw [push_mul] at ht
+  have he : pushed ν s = ν := tendsto_nhds_unique ht (hv.comp (ideals_left h s))
+  exact ⟨(continuous_shift B s).measurable, congrArg ProbabilityMeasure.toMeasure he⟩
+
+/-- The whole directed net of translates converges weakly to an invariant
+law. Each positive cylinder has the supremum of all its translated masses. -/
+theorem weak_limit (h : RightReversible H) (μ : ProbabilityMeasure (hull B))
+    (hμ : ∀ t F, mass F μ ≤ mass F (pushed μ t)) :
+    ∃ ν : ProbabilityMeasure (hull B), Tendsto (pushed μ) (ideals h) (𝓝 ν) ∧
+      Invariant ν ∧ (∀ F, mass F ν = sSup (range fun t => mass F (pushed μ t))) ∧
+      (∀ t F, mass F (pushed μ t) ≤ mass F ν) := by
+  let J : ProbabilityMeasure (hull B) → Finset H → ℝ := fun ρ F => mass F ρ
+  have hj : Topology.IsClosedEmbedding J :=
+    (show Continuous J from continuous_pi fun F => mass_cont F).isClosedEmbedding
+      fun ρ σ he => cyl_ext ρ σ (congrFun he)
+  let L : Finset H → ℝ := fun F => sSup (range fun t => mass F (pushed μ t))
+  have hb (F : Finset H) : BddAbove (range fun t => mass F (pushed μ t)) := by
+    refine ⟨1,?_⟩
+    rintro _ ⟨t,rfl⟩
+    exact measureReal_le_one
+  have ht : Tendsto (J ∘ pushed μ) (ideals h) (𝓝 L) :=
+    tendsto_pi_nhds.mpr fun F => ideals_limit h _ (mass_mono_right μ hμ F) (hb F)
+  obtain ⟨ν,he⟩ := hj.isClosed_range.mem_of_tendsto ht
+    (Eventually.of_forall fun t => mem_range_self (pushed μ t))
+  have hv := hj.isEmbedding.tendsto_nhds_iff.mpr (show
+    Tendsto (J ∘ pushed μ) (ideals h) (𝓝 (J ν)) from he.symm ▸ ht)
+  refine ⟨ν,hv,weak_limit_invariant h μ ν hv,congrFun he,fun t F => ?_⟩
+  change _ ≤ J ν F
+  rw [he]
+  exact le_csSup (hb F) (mem_range_self t)
+
+theorem projected_limit [Countable S] (h : RightReversible H) (π : S →* H)
+    (hπ : Function.Surjective π) (μ : ProbabilityMeasure (hull (π ⁻¹' B))) (hμ : Invariant μ) :
+    let η := μ.map (project π B)
+    ∃ ν : ProbabilityMeasure (hull B), Tendsto (pushed η) (ideals h) (𝓝 ν) ∧
+      Invariant ν ∧ (∀ F, mass F η ≤ mass F ν) ∧
+      (μ : Measure _).real (hit (π ⁻¹' B)) ≤ (ν : Measure _).real (hit B) := by
+  let η := μ.map (project π B)
+  have hm := image_monotone π hπ μ hμ
+  obtain ⟨ν,hv,hi,_,hle⟩ := weak_limit h η hm
+  have hh (F) := (hm 1 F).trans (hle 1 F)
+  refine ⟨ν,hv,hi,hh,?_⟩
+  have hh' := hh {1}
+  simp only [mass,cyl_one] at hh'
+  apply le_trans _ hh'
+  have hp : MeasurePreserving (project π B) (μ : Measure _) (η : Measure _) :=
+    ⟨measurable_project π B,rfl⟩
+  rw [← hp.measureReal_preimage (hit_clopen B).isClosed.measurableSet.nullMeasurableSet]
+  exact measureReal_mono (fun x hx => (project_iff π x 1).mpr ⟨1,hx,map_one π⟩)
+
+private theorem integral_pullback {X Y : Type*} [MeasurableSpace X] [MeasurableSpace Y]
+    {μ : Measure X} {ν : Measure Y} {T : X → Y} (ht : MeasurePreserving T μ ν)
+    {f : Y → ℝ} (hf : Integrable f ν) :
+    (∫ x, f x ∂ν) = ∫ x, f (T x) ∂μ := by
+  rw [← ht.map_eq]
+  exact integral_map ht.measurable.aemeasurable
+    (by rw [ht.map_eq]; exact hf.aestronglyMeasurable)
+
+/-- The projected measure increases under every shift against arbitrary
+integrable tests increasing under inclusion of configurations. -/
+theorem increasing_test [Countable S] (π : S →* H) (hπ : Function.Surjective π)
+    (μ : ProbabilityMeasure (hull (π ⁻¹' B))) (hμ : Invariant μ) (t : H)
+    (f : hull B → ℝ) (hf : ∀ x y : hull B, (∀ i, x.val i = true → y.val i = true) → f x ≤ f y)
+    (h₁ : Integrable f (μ.map (project π B) : Measure _))
+    (h₂ : Integrable f (pushed (μ.map (project π B)) t : Measure _)) :
+    (∫ y, f y ∂(μ.map (project π B) : Measure _)) ≤
+      ∫ y, f y ∂(pushed (μ.map (project π B)) t : Measure _) := by
+  obtain ⟨s,rfl⟩ := hπ t
+  let η := μ.map (project π B)
+  have hp : MeasurePreserving (project π B) (μ : Measure _) (η : Measure _) :=
+    ⟨measurable_project π B,rfl⟩
+  have ht : MeasurePreserving (shift B (π s)) (η : Measure _) (pushed η (π s)) :=
+    ⟨(continuous_shift B _).measurable,rfl⟩
+  rw [integral_pullback (hp.comp (hμ s)) h₁,integral_pullback (ht.comp hp) h₂]
+  refine integral_mono ((hp.comp (hμ s)).integrable_comp_of_integrable h₁)
+    ((ht.comp hp).integrable_comp_of_integrable h₂) (fun x => hf _ _ ?_)
+  intro i hi
+  obtain ⟨a,ha,he⟩ := (project_iff π (shift _ s x) i).mp hi
+  exact (project_iff π x (i * π s)).mpr ⟨a*s,ha,by rw [map_mul,he]⟩
+
+end Szemeredi.QuotientLaw
+end
+end
+
+/-! ## ArrayRealJoint -/
+
+/-!
+# Simultaneous enlargement with moving standard labels
+
+The real bounds may vary with both the type and the observation. Each
+standard label whose distribution is fixed has that distribution after
+decoding the limiting lists. Constant-in-time labels are included.
+-/
+
+section
+noncomputable section
+open MeasureTheory Set Filter MeasurableSpace
+namespace Szemeredi.Moments.Listing
+
+open Szemeredi.Graph (Cell Face)
+open Szemeredi.Seeds (Obs)
+open Szemeredi.Seeds.Lists (labelInverse labelInverse_measurable labelInverse_apply)
+open Szemeredi.Seeds.Grid (Node Noise support roll)
+open Szemeredi.Graph.Hierarchy (Keys)
+
+variable {d : ℕ} {S X J A Y : Type} [MeasurableSpace X] [MeasurableSpace Y]
+    [StandardBorelSpace Y] [Nonempty Y]
+    {ρ : ProbabilityMeasure (Cell (Face d) X)} (K : Keys ρ)
+
+def labelCode (F : Family d S) (r : Face d → (ℕ → Bool) → A → ℕ → Bool)
+    (u : Node d) (a : A) (z : F.Space) : ℕ → Bool :=
+  r (support u) (F.bits z u) a
+
+def labelValue (b : S → Face d → X → A → Y) (u : Node d) (a : A) (s : S) (x : Noise d) : Y :=
+  b s (support u) (roll K x u) a
+
+structure Family.LabelGrid (F : Family d S) (b : S → Face d → X → A → Y)
+    (r : Face d → (ℕ → Bool) → A → ℕ → Bool) : Prop where
+  continuous : ∀ i a, Continuous (fun w => r i w a)
+  at_node : ∀ u a, Measurable[F.node u] (labelInverse Y ∘ labelCode F r u a)
+  recover : ∀ u a s x, labelInverse Y (labelCode F r u a (F.lists.encode s x)) =
+    labelValue K b u a s x
+  fixed : ∀ u a (σ : ProbabilityMeasure (Noise d)) (τ : ProbabilityMeasure Y),
+    (∀ s, MeasurePreserving (labelValue K b u a s) (σ : Measure (Noise d)) (τ : Measure Y)) →
+    ∀ q : Ultrafilter S, MeasurePreserving (labelInverse Y ∘ labelCode F r u a)
+      (F.lists.law σ q : Measure F.Space) (τ : Measure Y) ∧
+    ∀ᵐ z ∂(F.lists.law σ q : Measure F.Space),
+      mapNatBool Y (labelInverse Y (labelCode F r u a z)) = labelCode F r u a z
+
+/-- Enlargement on a proper hierarchy with countably many prescribed real
+functions and standard labels per type. All replicas use the same readout. -/
+theorem joint_enlargement [Countable J] [Countable A] (C : Face d → J → ℝ)
+    (hc : ∀ i j, 0 ≤ C i j) (f : S → Face d → X → J → ℝ)
+    (hf : ∀ s i j, Measurable (fun x => f s i x j))
+    (hb : ∀ s i x j, |f s i x j| ≤ C i j)
+    (b : S → Face d → X → A → Y) (hm : ∀ s i a, Measurable (fun x => b s i x a))
+    {base : Set (Obs S (Noise d))} (hbase : base.Countable) :
+    ∃ (F : Family d S) (g : Face d → (ℕ → Bool) → J → ℝ) (r : Face d → (ℕ → Bool) → A → ℕ → Bool),
+      base ⊆ F.lists.tests ∧ F.RealGrid K C f g ∧ F.LabelGrid K b r := by
+  let R : Templates S d X A :=
+    ⟨fun s i x a => mapNatBool Y (b s i x a),
+      fun s i a => (measurable_mapNatBool Y).comp (hm s i a)⟩
+  obtain ⟨F,g,hF,hg⟩ := replicated_real_enlargement K C hc f hf hb (hbase.union (R.countable K))
+  obtain ⟨e,he⟩ := R.select K F (Subset.trans subset_union_right hF)
+  let r := fun i (w : ℕ → Bool) a => w ∘ e i a
+  have hr : ∀ i a, Continuous (fun w => r i w a) :=
+    fun i a => continuous_pi fun n => continuous_apply (e i a n)
+  have hcode : ∀ u a s x, labelCode F r u a (F.lists.encode s x) =
+      mapNatBool Y (labelValue K b u a s x) := fun u a s x => funext (he s x u a)
+  refine ⟨F,g,r,Subset.trans subset_union_left hF,hg,hr,?_,?_,?_⟩
+  · exact fun u a => labelInverse_measurable.comp ((hr _ a).measurable.comp (F.bits_meas u))
+  · intro u a s x
+    rw [hcode, labelInverse_apply]
+  · intro u a σ τ hs q
+    have ht : Continuous (labelCode F r u a) :=
+      (hr _ a).comp ((continuous_apply u).comp F.bits_continuous)
+    exact F.lists.fixed_label σ q τ ht (hcode u a) hs
+
+end Szemeredi.Moments.Listing
 end
 end

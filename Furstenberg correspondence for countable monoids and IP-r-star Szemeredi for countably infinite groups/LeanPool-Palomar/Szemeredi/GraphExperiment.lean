@@ -45,14 +45,21 @@ structure Experiment (I Z : Type) [mz : MeasurableSpace Z] [TopologicalSpace Z]
   read : R → Z → X
   available : ∀ r A, MeasurableSet A →
     Test (law false) {z | read r (z (D.face r)) ∈ A}
-  actual : ∀ s r, ∀ᵐ y ∂(D.marg (D.face r) : Measure Y),
-    read r (marks s (D.face r) y) = V.move r (time s) (D.row r y)
+  actual : ∀ r A, MeasurableSet A →
+    Tendsto (fun s => (D.marg (D.face r) : Measure Y).real
+      {y | ¬ (read r (marks s (D.face r) y) ∈ A ↔ V.move r (time s) (D.row r y) ∈ A)}) L (𝓝 0)
   physical : ∀ r, ∀ᵐ z ∂(result false : Measure (Cell J Z)),
     read r (z (D.face r)) = D.row r (sample (D.face r) (z (D.face r)))
 
 namespace Experiment
 
 variable {D V p} (E : D.Experiment V p I Z)
+
+/-- Readability on the full cell implies readability on a single mark by the diagonal. -/
+theorem read_meas (r : R) : Measurable (E.read r) := by
+  intro A hA
+  have hd : Measurable (fun z : Z => fun _ : J => z) := Measurable.of_eval fun _ => measurable_id
+  exact hd (E.available r A hA).measurable
 
 def mix : Measure (Cell J Z) := (E.result false : Measure _) + (E.result true : Measure _)
 
