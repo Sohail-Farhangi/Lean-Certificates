@@ -1,0 +1,31 @@
+{
+  "challenge_module": "Palomar.Challenge",
+  "solution_module": "Palomar.Solution",
+  "theorem_names": [
+    "Szemeredi.Submission.correspondence",
+    "Szemeredi.Submission.canonical_density",
+    "Szemeredi.Submission.thick",
+    "Szemeredi.Submission.banach",
+    "Szemeredi.Submission.dichotomy",
+    "Szemeredi.Submission.null_cover",
+    "Szemeredi.Submission.pullback",
+    "Szemeredi.Submission.envelope",
+    "Szemeredi.Submission.strict_pullback",
+    "Szemeredi.Submission.mixed_one_action",
+    "Szemeredi.Submission.dense_mixed",
+    "Szemeredi.Submission.one_action_corners",
+    "Szemeredi.Submission.mixed_reduction",
+    "Szemeredi.Submission.mixed_equivalence",
+    "Szemeredi.Submission.generator_equivalence",
+    "Szemeredi.Submission.strictness",
+    "Szemeredi.Submission.orbit_probability",
+    "Szemeredi.Submission.common_translates",
+    "Szemeredi.Submission.finite_unions",
+    "Szemeredi.Submission.sharp_pair"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ]
+}
