@@ -41,4 +41,12 @@ The certificate covers all numbered theorems, lemmas, and propositions, plus Cor
 - [Standalone source and reader guide](Solutions%20to%206%20problems%20in%20recurrence%20and%20Van%20der%20Corput%20sets/Standalone/)
 - [Palomar modular snapshot](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/2a7572272a980407852373e44a8b1a2636bec500) · `2a7572272a980407852373e44a8b1a2636bec500`
 
+## Furstenberg correspondence for countable monoids and IPᵣ*-Szemerédi for countably infinite groups
+
+**Partial formalization.** The monoid correspondence theorem is proved. The mixed recurrence theorem is proved for one action and for a high-density interval in every length. The unrestricted statement is reduced to symbolic idempotent recurrence.
+
+- [Lean Pool / Palomar project and coverage guide](Furstenberg%20correspondence%20for%20countable%20monoids%20and%20IP-r-star%20Szemeredi%20for%20countably%20infinite%20groups/LeanPool-Palomar/README.md)
+- [Standalone source and reader guide](Furstenberg%20correspondence%20for%20countable%20monoids%20and%20IP-r-star%20Szemeredi%20for%20countably%20infinite%20groups/Standalone/)
+- [Palomar modular snapshot](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/f3c8e6ab4df52af15fc2ddb6fefae9a7ec14e8de) · `f3c8e6ab4df52af15fc2ddb6fefae9a7ec14e8de`
+
 The Lean certificate files are available under [Apache-2.0](LICENSE).

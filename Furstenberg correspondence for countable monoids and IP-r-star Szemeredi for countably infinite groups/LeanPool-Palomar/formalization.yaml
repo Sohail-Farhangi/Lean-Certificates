@@ -1,0 +1,134 @@
+version: v0.4
+
+project:
+  name: "Furstenberg correspondence for countable monoids and IPᵣ*-Szemerédi for countably infinite groups"
+  description: >-
+    Partial formalization of measure-preserving density and correspondence
+    on countable monoids. Includes one-action and high-density mixed
+    recurrence, with reductions for arbitrary lengths.
+  authors: [Sohail Farhangi]
+  responsible_maintainers: [Sohail Farhangi]
+  license: Apache-2.0
+
+sources:
+  - title: "Furstenberg correspondence for countable monoids and IPᵣ*-Szemerédi for countably infinite groups"
+    authors: [Sohail Farhangi]
+    type: paper
+    id: "urn:sha256:7cc82c0f9d7a67e70a84867832009d64da000738482360158729998d59803fa9"
+    location: "Selected statements in Sections 2, 3, 4 and Appendix A"
+    relationship: formalizes
+
+classification:
+  arxiv: [math.DS, math.CO]
+
+automation:
+  methods:
+    - method: agent
+      models: [OpenAI GPT-6]
+      framework: OpenAI Codex
+      tool_setup: Lean 4.36.0-rc1 with pinned Mathlib and transitive axiom audit.
+
+status:
+  scope: >-
+    Partial. Theorem 2.4 is proved. Theorem 3.3 is proved for k = 1
+    and on a high-density interval for every k. Its unrestricted form
+    is reduced to the symbolic instance of Proposition 3.1.
+    Counts refer to proofs and exclude the independent challenge stubs.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: [propext, Classical.choice, Quot.sound]
+
+fidelity:
+  divergences: >-
+    The seed representation remains open for general k. The correspondence
+    construction uses a concrete hereditary hull. The nonparadoxical
+    density uses the ordinary orbit closure. Example 3.4 uses the
+    integer triples. See README.md for statement-level scope.
+
+review:
+  status: agent-reviewed
+  notes: Local Lean checks only. No external review or registry acceptance.
+
+alignment:
+  namespace: Szemeredi.Submission
+  statements:
+    - source: "Theorem 2.4"
+      lean: Szemeredi.Submission.correspondence
+      module: Palomar.Solution
+      status: proved
+    - source: "Proposition 2.3"
+      lean: Szemeredi.Submission.canonical_density
+      module: Palomar.Solution
+      status: proved
+    - source: "Section 2.1"
+      lean: Szemeredi.Submission.thick
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 2.6"
+      lean: Szemeredi.Submission.banach
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 2.7"
+      lean: Szemeredi.Submission.dichotomy
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 2.7, two-syndetic cover"
+      lean: Szemeredi.Submission.null_cover
+      module: Palomar.Solution
+      status: proved
+    - source: "Section 2.4, pullback equality"
+      lean: Szemeredi.Submission.pullback
+      module: Palomar.Solution
+      status: proved
+    - source: "Section 2.6, orbit-closure formulation"
+      lean: Szemeredi.Submission.envelope
+      module: Palomar.Solution
+      status: proved
+    - source: "Example 2.9, strict pullback"
+      lean: Szemeredi.Submission.strict_pullback
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 3.3 for one action"
+      lean: Szemeredi.Submission.mixed_one_action
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 3.3 and Corollary 3.8, high-density interval in every length"
+      lean: Szemeredi.Submission.dense_mixed
+      module: Palomar.Solution
+      status: proved
+    - source: "Corollaries 1.4 and 3.8 for k = 1"
+      lean: Szemeredi.Submission.one_action_corners
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 3.3 conditional on the symbolic form of Proposition 3.1"
+      lean: Szemeredi.Submission.mixed_reduction
+      module: Palomar.Solution
+      status: proved
+    - source: "Sections 3 and 4, equivalence to symbolic recurrence"
+      lean: Szemeredi.Submission.mixed_equivalence
+      module: Palomar.Solution
+      status: proved
+    - source: "Section 3.1, one sequence suffices"
+      lean: Szemeredi.Submission.generator_equivalence
+      module: Palomar.Solution
+      status: proved
+    - source: "Example 3.4, alternative group of integer triples"
+      lean: Szemeredi.Submission.strictness
+      module: Palomar.Solution
+      status: proved
+    - source: "Section 3.3, invariant correlation law"
+      lean: Szemeredi.Submission.orbit_probability
+      module: Palomar.Solution
+      status: proved
+    - source: "Proposition 3.6"
+      lean: Szemeredi.Submission.common_translates
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.7"
+      lean: Szemeredi.Submission.finite_unions
+      module: Palomar.Solution
+      status: proved
+    - source: "Appendix A, strict thresholds for one action"
+      lean: Szemeredi.Submission.sharp_pair
+      module: Palomar.Solution
+      status: proved
