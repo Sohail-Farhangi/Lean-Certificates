@@ -8,8 +8,123 @@ open MeasureTheory Set Filter TopologicalSpace
 open scoped Topology BoundedContinuousFunction
 namespace Szemeredi
 universe u v
+attribute [local instance] Ultrafilter.mul
 
 namespace Submission
+
+/-- Section 3.4, common translates for every finite subset above the higher threshold. -/
+theorem arbitrary_common_translates (k : ℕ) (δ : ℝ) (hd : 0 < δ) :
+    ∃ (r : ℕ) (Q : ℕ → ℕ) (α ε : ℝ), 0 < r ∧ (∀ m, 0 < Q m) ∧ 0 < ε ∧ ε < α ∧ α < δ ∧
+      ∀ (G : Type u) [Group G] [Countable G] (X : Type v) [MeasurableSpace X]
+        (P : PSystem k G X) (A : Set X), MeasurableSet A → δ ≤ P.μ.real A →
+        IPstar r (above (P.corr A) α) ∧ lower r ≤ dmp (above (P.corr A) ε) ∧
+        ∀ (m : ℕ) (F : Finset G), F.card ≤ m → (↑F : Set G) ⊆ above (P.corr A) α →
+          IPstar (Q m) (common (above (P.corr A) ε) F) ∧
+            lower (Q m) ≤ dmp (common (above (P.corr A) ε) F) :=
+  by
+    obtain ⟨r,n,α,ε,hr,_,he,ha,hd',H⟩ := every_finite.{u,v} k δ hd
+    exact ⟨r,(fun m => U m n),α,ε,hr,fun m => U_pos m n,he,ha,hd',H⟩
+
+/-- Section 2.7.3, definition by local minima and exact frequencies. -/
+theorem ball_and_sphere :
+    ∃ (u : Tree.F → ℝ) (V W : ℕ → Finset Tree.F),
+      (∀ x, u x ∈ Set.Icc 0 1) ∧ (∀ n x, x ∈ V n ↔ x.norm ≤ n) ∧
+      (∀ n x, x ∈ W n ↔ x.norm = n) ∧ dmp (Tree.minima u) = 1/2 ∧
+      Tendsto (fun n => Tree.frequency (Tree.minima u) (V n)) atTop (𝓝 (1/5)) ∧
+      Tendsto (fun n => Tree.frequency (Tree.minima u) (W n)) atTop (𝓝 (1/5)) ∧
+      (∀ (w : Tree.F) (H : Subgroup Tree.F), H ≠ ⊥ → ∃ x ∈ H, w*x ∉ Tree.minima u) ∧
+      (∀ C, C ∈ hull (Tree.minima u) ↔ Tree.Independent {x | C x = true}) :=
+  by
+    obtain ⟨u,hu,hv⟩ := Tree.tree_example
+    exact ⟨u,Tree.ball,Tree.sphere,hu,fun _ _ => Tree.mem_ball,fun _ _ => Tree.mem_sphere,hv⟩
+
+/-- Section 2.7.4, full densities on both sides and no nontrivial coset. -/
+theorem annular_example :
+    dmp (Annuli.retained (Fin 2)) = 1 ∧ dmp (Annuli.retained (Fin 2))ᶜ = 1 ∧
+      ∀ (w : FreeGroup (Fin 2)) (H : Subgroup (FreeGroup (Fin 2))),
+        H ≠ ⊥ → ∃ x ∈ H, w*x ∉ Annuli.retained (Fin 2) :=
+  by
+    obtain ⟨h,h'⟩ := Annuli.full_density (α := Fin 2)
+    exact ⟨h,h',Annuli.no_coset⟩
+
+/-- Proposition 2.2, both translations and equality for units. -/
+theorem translations {S : Type*} [Monoid S] [Countable S] (B : Set S) :
+    (∀ s : S, dmp B ≤ dmp ((· * s) '' B) ∧ dmp B ≤ dmp ((s * ·) ⁻¹' B)) ∧
+    (∀ s : Sˣ, dmp ((· * (s : S)) '' B) = dmp B ∧ dmp (((s : S) * ·) ⁻¹' B) = dmp B) :=
+  ⟨fun s => ⟨dmp_right B s,dmp_left B s⟩,fun s => ⟨dmp_right_unit B s,dmp_left_unit B s⟩⟩
+
+/-- Proposition 2.8, arbitrary surjective homomorphisms. -/
+theorem pullback_lower_bound {S H : Type*} [Monoid S] [Monoid H] [Countable S] [Countable H]
+    (π : S →* H) (hπ : Function.Surjective π) (B : Set H) :
+    dmp B ≤ dmp (π ⁻¹' B) :=
+  dmp_preimage_ge π hπ B
+
+/-- Theorem 1.1, signed shifts and natural upper density. -/
+theorem classical (B : Set ℕ) (hB : 0 < ClassicalNat.upperDensity B) :
+    ∃ (μ : ProbabilityMeasure (ℤ → Bool)) (T : Equiv.Perm (ℤ → Bool)) (A : Set (ℤ → Bool)),
+      Continuous T ∧ Continuous T.symm ∧ MeasurePreserving T (μ : Measure _) (μ : Measure _) ∧
+      MeasurableSet A ∧ IsClopen A ∧ 0 < (μ : Measure _).real A ∧
+      (μ : Measure _).real A = ClassicalNat.upperDensity B ∧
+      ∀ (m : ℕ) (n : Fin m → ℤ),
+        (μ : Measure _).real (⋂ j, (T ^ n j : Equiv.Perm (ℤ → Bool)) ⁻¹' A) ≤
+          ClassicalNat.upperDensity (⋂ j, ClassicalNat.subtract B (n j)) :=
+  naturalFurstenberg B hB
+
+/-- Proposition A.1, complete quantitative comparison. -/
+theorem simplex_recurrence {k : ℕ} {δ : ℝ} (hd : 0 < δ)
+    {G : Type u} [Group G] {X : Type v} [MeasurableSpace X] (P : PSystem k G X)
+    {A : Set X} (ha : MeasurableSet A) (hm : δ ≤ P.μ.real A)
+    (p : Ultrafilter G) (hp : p*p = p) :
+    ∃ c : ℝ, Tendsto (P.corr A) p (𝓝 c) ∧ Simplex.envelope k δ ≤ c ∧
+      δ / (2-δ) * Simplex.removal k (δ/2) ≤ Simplex.envelope k δ ∧ 0 < δ / (2-δ) * Simplex.removal k (δ/2) :=
+  Simplex.quantitative_recurrence hd P ha hm p hp
+
+/-- Proposition A.1, strict threshold corollary. -/
+theorem simplex_rank (k : ℕ) {δ b : ℝ} (hd : 0 < δ) (hb : b < Simplex.envelope k δ) :
+    ∃ r : ℕ, 0 < r ∧ ∀ (G : Type u) [Group G] [Countable G]
+      (X : Type v) [MeasurableSpace X] (P : PSystem k G X) (A : Set X),
+      MeasurableSet A → δ ≤ P.μ.real A →
+      IPstar r (above (P.corr A) b) ∧ lower r ≤ dmp (above (P.corr A) b) :=
+  simplex_threshold k hd hb
+
+/-- Example 3.4, direct sums of binary vector spaces. -/
+theorem binary_strictness :
+    ∃ N : Set BinaryExample.G, IPstar 2 N ∧ dmp N = 1 ∧
+      ∀ r q : ℕ, ∀ γ : ℝ, ¬ Mixed 1 r q γ N :=
+  BinaryExample.strictness
+
+/-- Theorems 1.3 and 3.3 and Corollaries 2.5 and 3.8, same constants in both orders. -/
+theorem mixed_both_orders (k : ℕ) (δ : ℝ) (hd : 0 < δ) :
+    ∃ (r : ℕ) (ε η : ℝ) (R Q : ℕ → ℕ) (γ : ℕ → ℝ),
+      0 < r ∧ 0 < ε ∧ 0 < η ∧ (∀ s, s ≤ R s ∧ 0 < Q s ∧ 0 < γ s) ∧
+      ∀ (G : Type u) [Group G] [Countable G],
+        (∀ (X : Type v) [MeasurableSpace X] (C : CrossActions k G X) (A : Set X),
+          MeasurableSet A → δ ≤ C.μ.real A → ∀ t ≤ ε,
+            BothOrders r η R Q γ (above (C.correlation A) t)) ∧
+        (∀ (S : Type v) [Monoid S] [Countable S] (θ : (Fin k → G) →* S) (B : Set S),
+          δ ≤ dmp B → ∀ t ≤ ε, BothOrders r η R Q γ (patternParameters θ B t)) :=
+  mixed_actions_and_patterns k δ hd
+
+/-- Proposition 3.1, all cross-commuting tuples. -/
+theorem idempotent_all_lengths {k : ℕ} {G : Type u} [Group G] {X : Type v} [MeasurableSpace X]
+    (C : CrossActions k G X) (A : Set X)
+    (hA : MeasurableSet A) (hm : 0 < C.μ.real A) (p : Ultrafilter G) (hp : p*p = p) :
+    ∃ c : ℝ, 0 < c ∧ Tendsto (C.correlation A) (p : Filter G) (𝓝 c) :=
+  idempotent_returns C A hA hm p hp
+
+/-- Theorem 3.3, unrestricted mixed recurrence with one common threshold. -/
+theorem mixed_all_lengths (k : ℕ) (δ : ℝ) (hd : 0 < δ) :
+    UniformMixed.{u,v} k δ :=
+  mixed_szemeredi k δ hd
+
+/-- Corollary 3.8, mixed corners for every length. -/
+theorem corners_all_lengths (k : ℕ) (δ : ℝ) (hd : 0 < δ) :
+    UniformCorners.{u} k δ :=
+  mixed_corners k δ hd
+
+/-- Proposition 3.1, universal symbolic recurrence. -/
+theorem symbolic_idempotent (k : ℕ) : IdempotentRecurrence k :=
+  symbolic_recurrence k
 
 /-- Section 2.7.2, spherical caps and normal cosets. -/
 theorem spherical_caps :

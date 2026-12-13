@@ -49,7 +49,7 @@ theorem idempotent_of_mixed (h : ∀ δ : ℝ, 0 < δ → δ ≤ 1 → UniformMi
   rw [he] at hc
   exact ⟨c,hε.trans_le hle,hc⟩
 
-/-- The only unproved input in the arbitrary-length reduction is also necessary.
+/-- The symbolic input in the arbitrary-length reduction is also necessary.
 The statement uses ordinary small types in the reverse implication. -/
 theorem mixed_iff_idempotent (k : ℕ) :
     (∀ δ : ℝ, 0 < δ → δ ≤ 1 → UniformMixed.{0,0} k δ) ↔ IdempotentRecurrence k :=
