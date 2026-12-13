@@ -52,6 +52,10 @@ review:
 alignment:
   namespace: Szemeredi.Submission
   statements:
+    - source: "Section 2.7, the two-order null-density example"
+      lean: Szemeredi.Submission.null_ip_example
+      module: Palomar.Solution
+      status: proved
     - source: "Theorem 2.4"
       lean: Szemeredi.Submission.correspondence
       module: Palomar.Solution

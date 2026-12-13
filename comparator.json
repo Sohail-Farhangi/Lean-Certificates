@@ -2,6 +2,7 @@
   "challenge_module": "Palomar.Challenge",
   "solution_module": "Palomar.Solution",
   "theorem_names": [
+    "Szemeredi.Submission.null_ip_example",
     "Szemeredi.Submission.correspondence",
     "Szemeredi.Submission.canonical_density",
     "Szemeredi.Submission.thick",
