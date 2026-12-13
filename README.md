@@ -47,6 +47,6 @@ The certificate covers all numbered theorems, lemmas, and propositions, plus Cor
 
 - [Lean Pool / Palomar project and coverage guide](Furstenberg%20correspondence%20for%20countable%20monoids%20and%20IP-r-star%20Szemeredi%20for%20countably%20infinite%20groups/LeanPool-Palomar/README.md)
 - [Standalone source and reader guide](Furstenberg%20correspondence%20for%20countable%20monoids%20and%20IP-r-star%20Szemeredi%20for%20countably%20infinite%20groups/Standalone/)
-- [Palomar modular snapshot](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/193e38565111dd16a0fe5a8c97d1ecad7e3d51ee) · `193e38565111dd16a0fe5a8c97d1ecad7e3d51ee`
+- [Palomar modular snapshot](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/aff4c722ba838cf8f49ca742edcec8e0dc157e6d) · `aff4c722ba838cf8f49ca742edcec8e0dc157e6d`
 
 The Lean certificate files are available under [Apache-2.0](LICENSE).
