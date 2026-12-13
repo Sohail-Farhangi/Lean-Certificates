@@ -11,6 +11,23 @@ universe u v
 
 namespace Submission
 
+/-- Section 2.7.2, spherical caps and normal cosets. -/
+theorem spherical_caps :
+    ∃ φ : FreeGroup (Fin 2) →* ((ℝ × ℝ × ℝ) ≃L[ℝ] (ℝ × ℝ × ℝ)),
+      (∀ x y z : ℝ, φ (FreeGroup.of 0) (z,x,y) = (4/5*y+3/5*z,x,3/5*y-4/5*z)) ∧
+      (∀ x y z : ℝ, φ (FreeGroup.of 1) (z,x,y) = (z,3/5*x-4/5*y,4/5*x+3/5*y)) ∧
+      Function.Injective φ ∧
+      ∀ c : ℝ, -1 < c → c < 1 →
+        let B := {g | c < (φ g (1,0,0)).1}
+        dmp B = (1-c)/2 ∧ 0 < dmp B ∧
+        ∀ (w : FreeGroup (Fin 2)) (N : Subgroup (FreeGroup (Fin 2))) [N.Normal],
+          N ≠ ⊥ → ∃ z ∈ N, w*z ∉ B :=
+  by
+    refine ⟨Cap.rho,Cap.rho_a,Cap.rho_b,Cap.faithful,?_⟩
+    intro c hc hc'
+    obtain ⟨he,hm,hp,_,_,hn⟩ := Cap.cap_example hc hc'
+    exact ⟨he.trans hm,hp,hn⟩
+
 /-- Section 2.7, the two-order null-density example. -/
 theorem null_ip_example :
     ∃ B : Set (FreeGroup (Fin 2)), IPstar 13 B ∧

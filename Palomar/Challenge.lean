@@ -13,6 +13,9 @@ public import Mathlib.Analysis.Normed.Module.FiniteDimension
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Inverse
 public import Mathlib.Combinatorics.Hindman
 public import Mathlib.Data.Finset.Card
+public import Mathlib.Data.Finset.Sort
+public import Mathlib.Data.Fintype.Pi
+public import Mathlib.Data.Fintype.Sum
 public import Mathlib.Data.List.Sublists
 public import Mathlib.Data.Set.FiniteExhaustion
 public import Mathlib.Data.ZMod.Basic
@@ -35,15 +38,21 @@ public import Mathlib.MeasureTheory.Measure.Portmanteau
 public import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
 public import Mathlib.MeasureTheory.Measure.Prod
 public import Mathlib.MeasureTheory.Measure.Prokhorov
+public import Mathlib.MeasureTheory.Measure.SeparableMeasure
+public import Mathlib.MeasureTheory.Measure.Sub
 public import Mathlib.MeasureTheory.OuterMeasure.BorelCantelli
+public import Mathlib.Order.Extension.Linear
 public import Mathlib.Order.Filter.AtTopBot.Basic
 public import Mathlib.Order.Filter.Curry
 public import Mathlib.Order.Filter.Ultrafilter.Basic
 public import Mathlib.Order.Minimal
+public import Mathlib.Order.Preorder.Finite
 public import Mathlib.Order.Zorn
 public import Mathlib.Probability.ConditionalProbability
 public import Mathlib.Probability.Independence.Basic
 public import Mathlib.Probability.Independence.InfinitePi
+public import Mathlib.Probability.Kernel.CondDistrib
+public import Mathlib.Probability.Kernel.Representation
 public import Mathlib.Probability.Martingale.Convergence
 public import Mathlib.Tactic.FieldSimp
 public import Mathlib.Tactic.Linarith
@@ -295,6 +304,19 @@ instance : Countable H := (PresentedMonoid.surjective_mk (rels := rel)).countabl
 end QuotientExample
 
 namespace Submission
+
+/-- Section 2.7.2, spherical caps and normal cosets. -/
+theorem spherical_caps :
+    ∃ φ : FreeGroup (Fin 2) →* ((ℝ × ℝ × ℝ) ≃L[ℝ] (ℝ × ℝ × ℝ)),
+      (∀ x y z : ℝ, φ (FreeGroup.of 0) (z,x,y) = (4/5*y+3/5*z,x,3/5*y-4/5*z)) ∧
+      (∀ x y z : ℝ, φ (FreeGroup.of 1) (z,x,y) = (z,3/5*x-4/5*y,4/5*x+3/5*y)) ∧
+      Function.Injective φ ∧
+      ∀ c : ℝ, -1 < c → c < 1 →
+        let B := {g | c < (φ g (1,0,0)).1}
+        dmp B = (1-c)/2 ∧ 0 < dmp B ∧
+        ∀ (w : FreeGroup (Fin 2)) (N : Subgroup (FreeGroup (Fin 2))) [N.Normal],
+          N ≠ ⊥ → ∃ z ∈ N, w*z ∉ B := by
+  sorry
 
 /-- Section 2.7, the two-order null-density example. -/
 theorem null_ip_example :
