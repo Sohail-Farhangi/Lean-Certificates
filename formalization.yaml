@@ -1,0 +1,260 @@
+version: v0.4
+
+project:
+  name: "2-Large Sets and Nil-Bohr Recurrence: A Disproof of the 2-Large Is Large Conjecture"
+  description: >-
+    Partial Lean formalization of the fourth arXiv version. Includes
+    arithmetic approximation, the phase construction and the clopen
+    correspondence. The main disproof remains conditional.
+  authors: [Ryan Alweiss, Sohail Farhangi]
+  responsible_maintainers: [Sohail Farhangi]
+  license: Apache-2.0
+
+sources:
+  - title: "2-Large Sets and Nil-Bohr Recurrence: A Disproof of the 2-Large Is Large Conjecture"
+    authors: [Ryan Alweiss, Sohail Farhangi]
+    type: paper
+    id: "arXiv:2610.16605v4"
+    location: "Sections 1 through 5"
+    relationship: formalizes
+
+classification:
+  arxiv: [math.CO, math.DS]
+
+automation:
+  methods:
+    - method: agent
+      models: [OpenAI GPT-6]
+      framework: OpenAI Codex
+      tool_setup: Lean 4.36.0-rc1 with pinned Mathlib and transitive axiom audit.
+
+status:
+  scope: >-
+    Partial. Theorem 1.7(ii), Theorem 4.1, Proposition 4.2, Theorem 4.3,
+    Corollary 4.5 and the partition consequence have conditional
+    reductions only. Counts exclude the independent challenge stubs.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: [propext, Classical.choice, Quot.sound]
+
+fidelity:
+  divergences: >-
+    Two open geometric hypotheses are visible in the conditional
+    statements. The unconditional arithmetic analogue uses a different
+    class of systems. See the README for the exact distinctions.
+
+review:
+  status: agent-reviewed
+  notes: Local Lean checks only. No external review or registry acceptance.
+
+alignment:
+  namespace: NilBohr.Submission
+  statements:
+    - source: "Theorem 1.4"
+      lean: NilBohr.Submission.twoLarge_one_frequency
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 1.5"
+      lean: NilBohr.Submission.twoLarge_bohrRecurrent
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 1.7(i)"
+      lean: NilBohr.Submission.twoLarge_nilBohrRecurrent
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 1.8"
+      lean: NilBohr.Submission.densityLarge_limsup_nilBohrRecurrent
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 1.8"
+      lean: NilBohr.Submission.densityLarge_nilBohrRecurrent
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 1.9"
+      lean: NilBohr.Submission.polychromaticApproximation
+      module: Palomar.Solution
+      status: proved
+    - source: "Corollary 1.11"
+      lean: NilBohr.Submission.szemeredi_number_comparison
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.1"
+      lean: NilBohr.Submission.degreeBound_mul
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.1"
+      lean: NilBohr.Submission.extract_mul
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.1"
+      lean: NilBohr.Submission.dilate_mul
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.1"
+      lean: NilBohr.Submission.dilate_inv
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.1"
+      lean: NilBohr.Submission.degreeBound_affine
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.1"
+      lean: NilBohr.Submission.extract_affine
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.1"
+      lean: NilBohr.Submission.extract_constant
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.1"
+      lean: NilBohr.Submission.dilation_automorphism
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.1"
+      lean: NilBohr.Submission.polynomial_inverse_closed
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.2"
+      lean: NilBohr.Submission.polynomial_rounding
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.3"
+      lean: NilBohr.Submission.exists_minimizer
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.3"
+      lean: NilBohr.Submission.continuous_size
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.3"
+      lean: NilBohr.Submission.size_mul_lattice
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.3"
+      lean: NilBohr.Submission.size_le_strictUpper_dimension_bound
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.3"
+      lean: NilBohr.Submission.finite_all_minimizers_on_compact
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.4"
+      lean: NilBohr.Submission.polynomial_size_varies_on_interval
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.5, uniform sampling"
+      lean: NilBohr.Submission.compact_family_uniform_all_color_sampling
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.6"
+      lean: NilBohr.Submission.exists_samples_force_initial_flatness
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.6"
+      lean: NilBohr.Submission.abs_coeff_le_of_bounded_interval
+      module: Palomar.Solution
+      status: proved
+    - source: "Proposition 3.7"
+      lean: NilBohr.Submission.sharp_uniform_matrix_approximation
+      module: Palomar.Solution
+      status: proved
+    - source: "Proposition 3.7, exact dilation (3.23)"
+      lean: NilBohr.Submission.proposition_3_7
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.8"
+      lean: NilBohr.Submission.matrix_last_column_decoding
+      module: Palomar.Solution
+      status: proved
+    - source: "Example 3.9"
+      lean: NilBohr.Submission.explicit_product
+      module: Palomar.Solution
+      status: proved
+    - source: "Example 3.9"
+      lean: NilBohr.Submission.residual_centered
+      module: Palomar.Solution
+      status: proved
+    - source: "Example 3.9"
+      lean: NilBohr.Submission.explicit_canonical_unique
+      module: Palomar.Solution
+      status: proved
+    - source: "Example 3.9"
+      lean: NilBohr.Submission.specialGP_example
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 4.1 for systems with polynomial coordinates"
+      lean: NilBohr.Submission.returns_of_polynomial_coordinates
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 4.3, bounded gaps in the recurrence argument"
+      lean: NilBohr.Submission.syndetic_multipleReturns
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 4.3, finite pattern argument"
+      lean: NilBohr.Submission.exceptional_not_piecewise
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 4.3 under linear lifting"
+      lean: NilBohr.Submission.exceptional_returns
+      module: Palomar.Solution
+      status: proved
+    - source: "Proposition 4.4"
+      lean: NilBohr.Submission.rLarge_iff_clopenRecurrence
+      module: Palomar.Solution
+      status: proved
+    - source: "Corollary 4.5, binary obstruction"
+      lean: NilBohr.Submission.not_twoLarge
+      module: Palomar.Solution
+      status: proved
+    - source: "Corollary 4.5, three-color obstruction"
+      lean: NilBohr.Submission.not_three_large_union
+      module: Palomar.Solution
+      status: proved
+    - source: "Corollary 4.5, three-color obstruction"
+      lean: NilBohr.Submission.split_offThree
+      module: Palomar.Solution
+      status: proved
+    - source: "Remark 4.6, odd-difference obstruction"
+      lean: NilBohr.Submission.not_three_large_union_odd
+      module: Palomar.Solution
+      status: proved
+    - source: "Corollary 4.5, Alweiss existence theorem"
+      lean: NilBohr.Submission.recurrent_obstruction
+      module: Palomar.Solution
+      status: proved
+    - source: "Corollary 4.5, Alweiss existence theorem"
+      lean: NilBohr.Submission.phase_witness
+      module: Palomar.Solution
+      status: proved
+    - source: "Corollary 4.5, unconditional syndetic obstruction"
+      lean: NilBohr.Submission.syndetic_obstruction
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 5.1"
+      lean: NilBohr.Submission.constant_bootstrap
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 1.7(ii), conditional reduction only"
+      lean: NilBohr.Submission.theorem_1_7_ii
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 4.1, conditional reduction only"
+      lean: NilBohr.Submission.theorem_4_1
+      module: Palomar.Solution
+      status: proved
+    - source: "Proposition 4.2, conditional reduction only"
+      lean: NilBohr.Submission.proposition_4_2
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 4.3, conditional reduction only"
+      lean: NilBohr.Submission.theorem_4_3
+      module: Palomar.Solution
+      status: proved
+    - source: "Corollary 4.5, conditional reduction only"
+      lean: NilBohr.Submission.corollary_4_5
+      module: Palomar.Solution
+      status: proved
+    - source: "Partition consequence, conditional reduction only"
+      lean: NilBohr.Submission.partition_failure
+      module: Palomar.Solution
+      status: proved
