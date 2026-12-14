@@ -1,0 +1,416 @@
+2-Large Sets and Nil-Bohr Recurrence: A Disproof of the 2-Large Is Large Conjecture
+Ryan Alweiss and Sohail Farhangi
+https://arxiv.org/abs/2610.16605v4
+
+LEAN 4 READER GUIDE   |   arXiv version 4
+
+This is a partial formalization of version 4. The arithmetic direction of Theorem
+1.7, all the numbered results in Sections 2, 3 and 5, the finite clopen
+correspondence and the Alweiss example used in the disproof are proved without
+external mathematical assumptions. Five statements still have open dependencies.
+They are Theorem 1.7(ii), Theorem 4.1, Proposition 4.2, Theorem 4.3 and Corollary
+4.5. The full disproof and failure of partition regularity depend on the first of
+these.
+
+HOW TO READ THE CERTIFICATE
+
+Start with NilBohr.Theorems.polychromaticApproximation and expand the proposition
+PolychromaticApproximation. Its quantifier order is essential. The theorem
+produces one coloring that works for all sufficiently large lengths, and the
+threshold cannot depend on the coefficients. For the proof, follow MainTheorem
+back through the common matrix in FamilyEncoding and the predilated coloring in
+MatrixOrbitColoring.
+
+For Section 4 start with NilBohr.V4.syndetic_obstruction in Construction.lean.
+Compare its conclusion with NilBohr.V4.separation below it. The former gives a
+concrete syndetic set that is nil-Bohr recurrent and fails 3-largeness, and the
+latter adds 2-largeness under one explicit hypothesis. NilBohr.V4.disproof and
+NilBohr.V4.partition use the same hypothesis. Neither is an unconditional
+certificate of the disproof.
+
+CONVENTIONS
+
+The paper takes the natural numbers to be positive. Lean uses ℕ including zero,
+with explicit positivity of starts and steps. All recurrence and progression tests
+ignore membership of zero. The extremal comparison permits any finite ambient set
+and tests positive-start progressions, so specializing to positive ambient sets
+gives exactly the paper's assertion.
+
+The syntactic degree is the sum of positive exponents. The value of SpecialGP.eval
+uses nearest integers with ties upward. The residual belongs to [-1/2, 1/2). Each
+finite family is indexed by Fin m. NilBohrRecurrent is the arithmetic condition of
+Definition 1.6. Lie nilsystems have a separate definition in NilSystems.lean.
+
+ForwardMinimal asks that each positive orbit hit every nonempty open set. All
+topological systems used in the principal statements are compact metrizable
+systems with an invertible continuous transformation. The Lean time set uses an
+orbit segment beginning at j = 0 and ending at j = ℓ. For a homeomorphism one can
+start from the other endpoint to get the intersection of forward images used in
+the paper.
+
+WHY THE RECURRENT EXAMPLE IS UNCONDITIONAL
+
+The proof of the fact cited from Ryan Alweiss uses a different route from an
+appeal to equidistribution. The argument starts with the weighted polynomial
+matrix group. Newton differences impose integer values through successive circle
+extensions. Evaluation at zero and the size function give a continuous observable
+on the final quotient. The length of the tower is bounded independently of the
+real entries.
+
+A minimal subsystem through a prescribed point is obtained by lifting from the
+lower level and translating within the circle fiber. Join the resulting system to
+a finite torus rotation. The return fiber is a closed subgroup. Integer characters
+separating this subgroup are obtained from Fourier uniqueness for the distance
+function. Each circle layer adds at most one dimension to the real span of integer
+relations of eigenvalues, including when the vertical stabilizer is finite. The
+resulting annihilator contains a graph with many free coordinates.
+
+A pigeonhole argument produces the required small phase pattern. The decoder tests
+all proper suffixes of each expression to avoid rounding discontinuities.
+Compactness on bounded coefficient families gives finite witness bounds, and a
+summable diagonal choice preserves older witnesses. The final squared-distance
+coloring forbids a monochromatic progression of length 200 for any allowed
+difference. The stronger recurrence result of the separate Alweiss paper, beyond
+what is used here, is outside this certificate.
+
+OPEN INPUTS IN THE SHORTEST COMMON PROOF
+
+A. NilBohr.NilSystems.CoordinateInput
+
+At every point x of every minimal Lie nilsystem, find a positive integer q, a
+polynomial unitriangular matrix A(d) with A(0) equal to the identity, and a
+continuous real function F whose zero set is {x}, such that
+    F(T^(q*d) x) = size(A(d))  for every nonnegative integer d.
+Lean proves that this implies Theorem 4.1, including the passage from returns
+along q*d to unrestricted return neighborhoods. The proof includes systems with a
+continuous representation into a unitriangular group whose integral elements pull
+back exactly to the lattice. The existence of these orbit coordinates in full
+generality is unproved. This is a sufficient condition introduced by the
+formalization. The article invokes a return-neighborhood theorem directly.
+
+B. NilBohr.FiniteOrderInput NilBohr.NilSystems.IsNil
+
+Suppose that for some n ≥ 2, a dynamical n-cube whose nonempty vertices all equal
+y must have empty vertex y as well. Then the compact metrizable minimal system has
+a presentation as a countable inverse limit of Lie nilsystems. This is the minimal
+case of Host, Kra and Maass, Theorem 1.2, implication (2) to (3), with the step
+bound dropped.
+    https://arxiv.org/pdf/0905.3098#page=4
+
+Theorem 4.1 requires A. Theorem 4.3 requires B. Theorems 1.7(ii), Proposition 4.2
+and Corollary 4.5 follow from A and B together. In Paper.lean these assumptions
+are explicit parameters of the theorems. An axiom audit cannot discharge
+parameters.
+
+THE DYNAMICAL ARGUMENT
+
+A cube is a limit of arrays obtained by applying all subset sums of integer powers
+to one point. The relation defined by allowing one exceptional vertex is closed
+and invariant. Lean proves transitivity, constructs the compact metrizable
+quotient, proves that it has the required cube rigidity, and applies B only at
+that last step. Points agreeing in every nilfactor then agree in all these
+quotients. MetricPairs compares the simultaneous-limit and metric formulations of
+regional proximality.
+
+The face argument turns every such pair into positive finite-sums visits from the
+first point to a neighborhood of the second. A weighted Hales-Jewett argument
+produces monochromatic progressions. An extra residue coordinate handles powers of
+the action. A minimal idempotent and the diagonal argument give linear lifting.
+Combining this with the bounded-gap argument proves the exceptional-set conclusion
+of Theorem 4.3 under B. For the face action see Shao and Ye at
+https://arxiv.org/abs/1007.0189.
+
+For Proposition 4.2, finite-sums visits force the two points to coincide in an
+arithmetic system by Theorem 1.7(i). The finite-order quotients therefore separate
+the points of that system. Applying the cylinder argument twice supplies each
+required finite-stage test. This route avoids a separate orbit-closure hypothesis.
+An alternate proof in PolynomialModels uses MinimalShiftInput. The existence
+theorem in PolyMaximal concerns two successive inverse limits. Theorem 4.3 itself
+is stated for the given maximal factor among one-level inverse limits, with the
+factorization required to commute with the projection from X.
+
+For Theorem 1.7(ii) and Corollary 4.5, Construction.lean also isolates a single
+sufficient statement, CubeSeparation ArithmeticSystem. It asserts that if all
+arithmetic factors identify two points of a minimal system then there are
+arbitrarily long finite-sums visits between them. A and B imply it. It is not
+proved for arbitrary minimal systems.
+
+SECTION 3
+
+The MatrixProduct namespace handles finite products with different block sizes,
+including a common grid, a single sum of squares and a common affine change of
+parameter. PaperDilation.dilation is D! times the least common multiple of 1
+through W. The main coloring proof also gives a separate realization by embedding
+the blocks into one unitriangular group and using D! times W! as a convenient
+common multiple. Both proofs keep the real coefficients outside the dependence of
+the constants.
+
+PAPER TO LEAN INDEX
+
+The first number is a line in NilBohrV4.lean. The second is the line in the
+named file inside the NilBohr directory of the importable project. Each name
+can also be found by searching for the module heading and the declaration.
+
+Theorem 1.4   [Proved]
+The one-frequency conclusion holds with strict approximation for every real
+frequency.
+   5989  BohrConsequences.lean:36   twoLarge_one_frequency
+
+Theorem 1.5   [Proved]
+Simultaneous Bohr recurrence. The independent energy proof in Section 2 also gives
+the explicit shell estimate.
+   5985  BohrConsequences.lean:32   twoLarge_bohrRecurrent
+   7751  QuantitativeBohrColoring.lean:22   explicit_bohr_shell_blocking
+   7925  QuantitativeBohrColoring.lean:196   exponential_bohr_shell_blocking_all_radii
+
+Theorem 1.7(i)   [Proved]
+Binary largeness implies arithmetic nil-Bohr recurrence by taking two colors in
+Theorem 1.9.
+   5593  Theorems.lean:25   twoLarge_nilBohrRecurrent
+
+Theorem 1.7(ii)   [Conditional]
+The two-cell argument uses a factor separating pairs. The proof uses the two
+geometric inputs below. An alternate route uses only the finite-order implication
+for arithmetic systems.
+  18833  Paper.lean:56   theorem_1_7_ii
+  18827  Paper.lean:50   arithmetic_criterion
+  16832  Construction.lean:50   piecewise_equivalence
+  16436  V4.lean:69   theorem17ii
+  16422  V4.lean:55   arithmetic_cubes
+  15147  Routes.lean:48   piecewise_of_arithmetic_lifting
+   9820  FactorArgument.lean:79   two_cells
+
+Theorem 1.8   [Proved]
+The ordinary upper asymptotic density is a real limsup on [1,N]. An equivalent
+formulation uses arbitrarily large finite witnesses.
+   5605  Theorems.lean:37   densityLarge_limsup_nilBohrRecurrent
+   5598  Theorems.lean:30   densityLarge_nilBohrRecurrent
+   5417  Consequences.lean:461   upperDensityAtLeast_iff
+
+Theorem 1.9   [Proved]
+The bound and threshold precede the real coefficients. The coloring precedes every
+start, step and length. The exponent is specific to each expression.
+   3722  Definitions.lean:90   PolychromaticApproximation
+   5483  MainTheorem.lean:28   polychromaticApproximation
+   5588  Theorems.lean:20   polychromaticApproximation
+
+Corollary 1.11   [Proved]
+Both extremal inequalities for every finite ambient set, with the prescribed
+shrinking neighborhoods. The fixed-neighborhood consequence is included.
+   5621  Theorems.lean:53   szemeredi_number_comparison
+   7119  NeighborhoodConsequences.lean:59   fixed_neighborhood_szemeredi_comparison
+
+Lemma 3.1   [Proved]
+The inverse identities, closure under products and affine changes,
+multiplicativity of dilations, and the coefficient identities.
+  18560  ProductAlgebra.lean:37   mul_mem
+  18565  ProductAlgebra.lean:42   inverse_mem
+  18571  ProductAlgebra.lean:48   reparam_mem
+  18576  ProductAlgebra.lean:53   dilation_automorphism
+  18588  ProductAlgebra.lean:65   tau_mul
+  18594  ProductAlgebra.lean:71   tau_reparam
+  18606  ProductAlgebra.lean:83   tau_constant
+    154  WeightedMatrices.lean:62   degreeBound_mul
+    174  WeightedMatrices.lean:82   extract_mul
+    249  WeightedMatrices.lean:157   degreeBound_affine
+    260  WeightedMatrices.lean:168   extract_affine
+    268  WeightedMatrices.lean:176   extract_constant
+   3281  LeadingCoefficientControl.lean:50   unitUpper_affine
+   8604  WeightedInverse.lean:123   polynomial_inverse_closed
+  16319  PaperMatrix.lean:20   dilation_automorphism
+
+Lemma 3.2   [Proved]
+Rounding for canonical representatives in a common box, including all integer
+arguments, sample recovery and the factorial denominator.
+  18446  ProductRounding.lean:27   rounding_of_common_box
+  18632  ProductAlgebra.lean:109   unique_correction
+  18641  ProductAlgebra.lean:118   rep_translate
+  16333  PaperMatrix.lean:34   rounding_of_common_box
+    898  PolynomialRounding.lean:236   polynomial_rounding
+   6237  CanonicalRepInvariance.lean:29   canonicalRep
+
+Lemma 3.3   [Proved]
+The infimum is achieved. The proof bounds all minimizing corrections on compact
+sets and proves continuity, right invariance and the precise dimension bound.
+  18029  ProductSize.lean:44   energy_coordinates
+  18053  ProductSize.lean:68   isLeast_energy
+  18058  ProductSize.lean:73   continuous_size
+  18063  ProductSize.lean:78   size_bounds
+  18071  ProductSize.lean:86   size_translate
+  18076  ProductSize.lean:91   finite_minimizers
+   1344  SizeFunction.lean:188   exists_minimizer
+   1441  SizeFunction.lean:285   continuous_size
+   1455  SizeFunction.lean:299   size_mul_lattice
+   1503  SizeFunction.lean:347   size_le_strictUpper_dimension_bound
+   6461  ExactSizeLemmas.lean:25   finite_all_minimizers_on_compact
+
+Lemma 3.4   [Proved]
+The actual size varies on every nondegenerate interval of a nonconstant polynomial
+curve.
+  18155  ProductVariation.lean:65   size_varies
+   6486  ExactSizeLemmas.lean:50   polynomial_size_varies_on_interval
+
+Lemma 3.5   [Proved]
+Uniform sampling for the normalized family uses real mesh parameters and includes
+the last sample at the floor.
+  18265  ProductSampling.lean:92   uniform_sampling
+  18285  ProductSampling.lean:112   coefficient_bound
+  16360  PaperMatrix.lean:61   size_uniform_sampling
+   2625  NormalizedColoring.lean:67   normalized_family_uniform_sampling
+   2460  UniformSampling.lean:174   compact_family_uniform_all_color_sampling
+
+Lemma 3.6   [Proved]
+Initial flatness and the explicit leading-coefficient estimate.
+   1699  Interpolation.lean:175   exists_samples_force_initial_flatness
+   1600  Interpolation.lean:76   abs_coeff_le_of_bounded_interval
+
+Proposition 3.7   [Proved]
+The finite product uses a single shell color, one affine change, the exact
+dilation of (3.23), threshold 4W+2 and the estimate in (3.25).
+  18720  ProductSharp.lean:74   proposition_3_7
+  18669  ProductSharp.lean:23   bounded_step
+  18487  ProductRounding.lean:68   card_boxes
+  18334  PaperDilation.lean:19   dilation
+  18353  PaperDilation.lean:38   proposition_3_7
+   8358  SharpMatrixApproximation.lean:84   sharp_uniform_matrix_approximation
+   3606  UniformMatrixApproximation.lean:214   uniform_matrix_approximation_common_constant
+   3888  MatrixOrbitColoring.lean:99   matrix_polynomial_orbit_coloring
+
+Lemma 3.8   [Proved]
+The signed matrix identity gives last-column decoding, including equality with
+distance to the nearest integer.
+   4141  MatrixDecoding.lean:124   matrix_last_column_decoding
+   4185  MatrixDecoding.lean:168   matrix_decoding
+
+Example 3.9   [Proved]
+The four-by-four product, all centered entries, uniqueness of the integral
+correction, and the monomial substitution are checked.
+   6566  ExampleThree.lean:51   explicit_product
+   6597  ExampleThree.lean:82   residual_centered
+   6606  ExampleThree.lean:91   explicit_canonical_unique
+   6627  ExampleThree.lean:112   specialGP_example
+
+Theorem 4.1   [Conditional]
+The proof covers real unitriangular translations and quotients admitting a
+lattice-detecting representation. For general minimal nilrotations the missing
+step is an orbit coordinate theorem.
+  18800  Paper.lean:23   theorem_4_1
+  16390  V4.lean:23   theorem41
+  11226  NilCoordinates.lean:134   CoordinateInput
+  11198  NilCoordinates.lean:106   HasPolynomialCoordinates
+  11204  NilCoordinates.lean:112   returns_of_polynomial_coordinates
+  11304  NilCoordinates.lean:212   returns
+  11033  TriangularReturns.lean:219   hasSpecialReturnNeighborhoods_of_left_translation
+
+Proposition 4.2   [Conditional]
+The countable inverse-limit arguments and the equivalence for ArithmeticSystem are
+unconditional. The Lie-system statement still uses two geometric hypotheses. The
+proof in PolyFiniteOrder requires no separate identification of polynomial orbit
+closures.
+  18809  Paper.lean:32   proposition_4_2
+  17877  PolyFiniteOrder.lean:121   proposition42
+  17860  PolyFiniteOrder.lean:104   point_models
+  17868  PolyFiniteOrder.lean:112   multiple_models
+  17806  PolyFiniteOrder.lean:50   arithmetic_pro
+  16914  PolySeparation.lean:46   eq_of_regional
+  15357  PolynomialModels.lean:61   proposition_4_2_of_geometry
+  15324  PolynomialModels.lean:28   MinimalShiftInput
+  11567  ReverseModels.lean:256   proposition_4_2_of_coordinates
+  11340  ReverseModels.lean:29   OrbitInput
+  11423  ReverseModels.lean:112   point_models
+  11545  ReverseModels.lean:234   multiple_models
+   9069  ProLimits.lean:178   pointwise_iff
+   9084  ProLimits.lean:193   multiple_iff
+  16776  ArithmeticOrbits.lean:160   arithmetic_proposition_4_2
+
+Theorem 4.3   [Conditional]
+The maximal factor has the usual universal property, including commutation with
+the given maps. Only the inverse-limit implication for systems of finite order is
+needed for this result.
+  18816  Paper.lean:39   theorem_4_3
+  17683  FiniteOrder.lean:79   FiniteOrderInput
+  17737  FiniteOrder.lean:133   structureInput
+  17693  FiniteOrder.lean:89   quotient
+  17469  FaceQuotient.lean:166   quotient_order
+  17910  MetricPairs.lean:27   metricRegionalPair_iff
+  16280  RegionalPairs.lean:118   RegionallyProximalAllOrders.facePair
+  15433  FacePairs.lean:69   FacePair.finiteSumsTo
+  16412  V4.lean:45   theorem43
+  15276  PairCriterion.lean:90   CubeSeparation
+  15249  PairCriterion.lean:63   fiber_of_sums
+  14827  FiberLifting.lean:188   linearLifting
+  14598  MinimalPoints.lean:202   approximate_diagonal
+   9798  FactorArgument.lean:57   exceptional_returns
+   9186  LinearVisits.lean:80   finite_shift_lift
+   8716  Piecewise.lean:51   exceptional_not_piecewise
+
+Proposition 4.4   [Proved]
+The equivalence holds for every finite number of colors. Covers may overlap. The
+reverse direction uses a two-sided shift and a minimal subsystem.
+   9540  ClopenCorrespondence.lean:209   rLarge_iff_clopenRecurrence
+   9356  ClopenCorrespondence.lean:25   multipleReturns_iff_image_intersection
+   9421  ClopenCorrespondence.lean:90   orbit_subsystem
+
+Corollary 4.5   [Conditional]
+The three-color obstruction and disjoint splitting are unconditional. The positive
+binary conclusion uses the same pair criterion as Theorem 1.7(ii).
+  18839  Paper.lean:62   corollary_4_5
+  18843  Paper.lean:66   partition_failure
+  16818  Construction.lean:36   syndetic_obstruction
+  16837  Construction.lean:55   separation
+  16848  Construction.lean:66   disproof
+  16853  Construction.lean:71   partition
+   9714  ThreeColors.lean:61   not_three_large_union
+   9736  ThreeColors.lean:83   split_offThree
+  10171  Odd.lean:84   not_three_large_union_odd
+
+Lemma 5.1   [Proved]
+The approximation constant can be chosen arbitrarily small while keeping the
+length threshold independent of coefficients.
+   5615  Theorems.lean:47   constant_bootstrap
+
+Alweiss example used in Corollary 4.5   [Proved]
+A summable frequency sequence supplies a nil-Bohr recurrent phase set and one
+binary coloring avoiding all its 200-term progressions.
+  16799  Construction.lean:17   Alweiss.recurrent_obstruction
+  16805  Construction.lean:23   Alweiss.phase_witness
+   9879  Alweiss.lean:23   PhaseSet
+  10056  Alweiss.lean:200   blocks
+  14184  AlweissWeightedCircleTower.lean:61   weighted_circle_tower
+  13108  AlweissTowers.lean:23   graph_of_towers
+  13062  AlweissSpectrum.lean:131   CircleTower.spectrum
+  11992  AlweissGraph.lean:163   fromGraph
+  11708  AlweissCompact.lean:134   fromPointwise
+  10512  AlweissPrefix.lean:168   fromPrefix
+
+Remark 4.6   [Conditional]
+The odd-difference three-color obstruction is unconditional. The binary conclusion
+uses the same pair criterion.
+  10171  Odd.lean:84   not_three_large_union_odd
+  16837  Construction.lean:55   separation
+
+REPLAY AND INTEGRITY
+
+The source imports Mathlib and has no dependency on the project modules. Use Lean
+4.36.0-rc1 and the Mathlib revision pinned in the adjacent project. After fetching
+the dependencies, place the standalone file in the modular project directory and
+run the following commands there.
+
+    lake env lean -DwarningAsError=true -o NilBohrV4.olean NilBohrV4.lean
+    lake env leanchecker -v NilBohrV4
+
+The standalone declaration audit covered 2,263 declarations including 438 private
+names. The modular audit covered 2,336 including 438 private names and included
+the solution module. Allowed axioms were propext, Classical.choice and Quot.sound.
+Both the standalone module and the Palomar.Solution wrapper replayed locally with
+leanchecker.
+
+The independent challenge file contains intentional holes in the review
+statements. It is outside both proof builds. The local comparison checked 52
+target signatures and 87 records of definitions and constructors, allowing for
+module names and elaborator-generated names. The number of review targets is not a
+count of results in the paper. Conditional targets retain the extra hypotheses. No
+external comparator or referee review is represented by these checks.
+
+SHA-256 of the standalone source with LF line endings
+11fc903a82190fb8bcc3f3a229db44d9c4a04fbd4273b1076300abf1125ff672

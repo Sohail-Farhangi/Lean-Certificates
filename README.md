@@ -49,4 +49,13 @@ The certificate covers all numbered theorems, lemmas, and propositions, plus Cor
 - [Standalone source and reader guide](Furstenberg%20correspondence%20for%20countable%20monoids%20and%20IP-r-star%20Szemeredi%20for%20countably%20infinite%20groups/Standalone/)
 - [Palomar modular snapshot](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/10b8d94b021cbaaa49c9914985c713904e5dea36) · `10b8d94b021cbaaa49c9914985c713904e5dea36`
 
+## 2-Large Sets and Nil-Bohr Recurrence: A Disproof of the 2-Large Is Large Conjecture
+
+**Partial Lean certificate for version 4.** The arithmetic results, the clopen correspondence and the Alweiss example are proved. The disproof in Corollary 4.5 remains conditional on two geometric inputs listed in the project README.
+
+- [Paper](https://arxiv.org/abs/2610.16605v4)
+- [Lean Pool / Palomar project and coverage guide](2-Large%20Sets%20and%20Nil-Bohr%20Recurrence%20-%20A%20Disproof%20of%20the%202-Large%20Is%20Large%20Conjecture/LeanPool-Palomar/README.md)
+- [Standalone source and reader guide](2-Large%20Sets%20and%20Nil-Bohr%20Recurrence%20-%20A%20Disproof%20of%20the%202-Large%20Is%20Large%20Conjecture/Standalone/)
+- [Palomar modular snapshot](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/e3b7a6f3fa90b909ef3901b953d83830d11b4955) · `e3b7a6f3fa90b909ef3901b953d83830d11b4955`
+
 The Lean certificate files are available under [Apache-2.0](LICENSE).
