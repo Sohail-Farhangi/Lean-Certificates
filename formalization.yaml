@@ -3,9 +3,8 @@ version: v0.4
 project:
   name: "2-Large Sets and Nil-Bohr Recurrence: A Disproof of the 2-Large Is Large Conjecture"
   description: >-
-    Partial Lean formalization of the fourth arXiv version. Includes
-    arithmetic approximation, the phase construction and the clopen
-    correspondence. The main disproof remains conditional.
+    Proofs of the numbered results of arXiv version 4, including the
+    disproof in Corollary 4.5 and the geometric results used in Section 4.
   authors: [Ryan Alweiss, Sohail Farhangi]
   responsible_maintainers: [Sohail Farhangi]
   license: Apache-2.0
@@ -15,7 +14,7 @@ sources:
     authors: [Ryan Alweiss, Sohail Farhangi]
     type: paper
     id: "arXiv:2610.16605v4"
-    location: "Sections 1 through 5"
+    location: "Sections 1 through 5 and the partition observation in Section 6"
     relationship: formalizes
 
 classification:
@@ -30,18 +29,18 @@ automation:
 
 status:
   scope: >-
-    Partial. Theorem 1.7(ii), Theorem 4.1, Proposition 4.2, Theorem 4.3,
-    Corollary 4.5 and the partition consequence have conditional
-    reductions only. Counts exclude the independent challenge stubs.
+    The numbered theorems, lemmas, propositions, corollaries and
+    Example 3.9, with additional remarks and applications. Counts
+    exclude the independent challenge statements.
   sorry_count: 0
   sorry_in_definitions: 0
   axioms: [propext, Classical.choice, Quot.sound]
 
 fidelity:
   divergences: >-
-    Two open geometric hypotheses are visible in the conditional
-    statements. The unconditional arithmetic analogue uses a different
-    class of systems. See the README for the exact distinctions.
+    Explicit positivity for starts and steps. Alternative proofs of
+    the phase construction and structural inputs. No claim to resolve
+    the questions in Section 6 or to formalize all historical citations.
 
 review:
   status: agent-reviewed
@@ -234,27 +233,143 @@ alignment:
       lean: NilBohr.Submission.constant_bootstrap
       module: Palomar.Solution
       status: proved
-    - source: "Theorem 1.7(ii), conditional reduction only"
+    - source: "Theorem 1.7(ii)"
       lean: NilBohr.Submission.theorem_1_7_ii
       module: Palomar.Solution
       status: proved
-    - source: "Theorem 4.1, conditional reduction only"
+    - source: "Theorem 4.1"
       lean: NilBohr.Submission.theorem_4_1
       module: Palomar.Solution
       status: proved
-    - source: "Proposition 4.2, conditional reduction only"
+    - source: "Proposition 4.2"
       lean: NilBohr.Submission.proposition_4_2
       module: Palomar.Solution
       status: proved
-    - source: "Theorem 4.3, conditional reduction only"
+    - source: "Theorem 4.3"
       lean: NilBohr.Submission.theorem_4_3
       module: Palomar.Solution
       status: proved
-    - source: "Corollary 4.5, conditional reduction only"
+    - source: "Corollary 4.5"
       lean: NilBohr.Submission.corollary_4_5
       module: Palomar.Solution
       status: proved
-    - source: "Partition consequence, conditional reduction only"
+    - source: "Partition consequence"
       lean: NilBohr.Submission.partition_failure
+      module: Palomar.Solution
+      status: proved
+    - source: "Corollary 4.5, full witness"
+      lean: NilBohr.Submission.separation
+      module: Palomar.Solution
+      status: proved
+    - source: "Remark 4.6"
+      lean: NilBohr.Submission.remark_4_6
+      module: Palomar.Solution
+      status: proved
+    - source: "Application after Theorem 4.1"
+      lean: NilBohr.Submission.return_obstruction
+      module: Palomar.Solution
+      status: proved
+    - source: "Finite-order structure implication"
+      lean: NilBohr.Submission.finite_order
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 4.3, maximal factor existence"
+      lean: NilBohr.Submission.maximal
+      module: Palomar.Solution
+      status: proved
+    - source: "Section 4, single inverse limit"
+      lean: NilBohr.Submission.arithmetic_iff_pro
+      module: Palomar.Solution
+      status: proved
+    - source: "Section 4, single inverse limit"
+      lean: NilBohr.Submission.flatten
+      module: Palomar.Solution
+      status: proved
+    - source: "Section 4, universal factor property"
+      lean: NilBohr.Submission.universal_iff
+      module: Palomar.Solution
+      status: proved
+    - source: "Section 4, minimality criterion"
+      lean: NilBohr.Submission.minimal_iff_dense_orbit
+      module: Palomar.Solution
+      status: proved
+    - source: "Proposition 4.2, finite stages"
+      lean: NilBohr.Submission.nilsystem_equivalence
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 1.7(ii), maximal factor proof"
+      lean: NilBohr.Submission.piecewise_via_maximal
+      module: Palomar.Solution
+      status: proved
+    - source: "Section 6, finite partition argument"
+      lean: NilBohr.Submission.large_partition_regular
+      module: Palomar.Solution
+      status: proved
+    - source: "Section 6, finite partition argument"
+      lean: NilBohr.Submission.two_large_cell
+      module: Palomar.Solution
+      status: proved
+    - source: "Remark 1.10"
+      lean: NilBohr.Submission.polychromatic
+      module: Palomar.Solution
+      status: proved
+    - source: "Remark 1.10"
+      lean: NilBohr.Submission.delete_smallest
+      module: Palomar.Solution
+      status: proved
+    - source: "After Definition 1.3"
+      lean: NilBohr.Submission.no_pairs
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.1, finite product"
+      lean: NilBohr.Submission.product_mul_mem
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.1, finite product"
+      lean: NilBohr.Submission.product_inverse_mem
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.1, finite product"
+      lean: NilBohr.Submission.product_reparam_mem
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.2, finite product"
+      lean: NilBohr.Submission.product_rounding_of_common_box
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.3, finite product"
+      lean: NilBohr.Submission.product_isLeast_energy
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.3, finite product"
+      lean: NilBohr.Submission.product_continuous_size
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.3, finite product"
+      lean: NilBohr.Submission.product_size_bounds
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.3, finite product"
+      lean: NilBohr.Submission.product_size_translate
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.3, finite product"
+      lean: NilBohr.Submission.product_finite_minimizers
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.4, finite product"
+      lean: NilBohr.Submission.product_size_varies
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.5, finite product"
+      lean: NilBohr.Submission.product_uniform_sampling
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.5, finite product"
+      lean: NilBohr.Submission.product_coefficient_bound
+      module: Palomar.Solution
+      status: proved
+    - source: "Proposition 3.7, finite product"
+      lean: NilBohr.Submission.product_proposition_3_7
       module: Palomar.Solution
       status: proved

@@ -10,9 +10,7 @@ public import Mathlib.Topology.Algebra.Group.Quotient
 
 The class consists of systems conjugate to left translations on compact
 quotients by discrete subgroups of finite-dimensional nilpotent real Lie
-groups. Connectedness and simple connectedness are not imposed. The two
-reverse implications from finite-stage recurrence and the forward theorem
-on neighborhoods remain explicit inputs to the final proposition.
+groups. Connectedness and simple connectedness are not imposed. See Paper.lean for the specialization of the general implications proved here.
 -/
 
 @[expose] public section

@@ -2,24 +2,26 @@
 
 Ryan Alweiss and Sohail Farhangi · [arXiv:2610.16605v4](https://arxiv.org/abs/2610.16605v4) · [Full text](https://arxiv.org/html/2610.16605v4)
 
-**Partial Lean certificate.** The disproof in Corollary 4.5 remains conditional. The main arithmetic coloring theorem, its consequences, Proposition 4.4, and the existence of a nil-Bohr recurrent set that fails 2-largeness are proved without extra mathematical assumptions.
+**Lean certificate for version 4.** The numbered theorems, lemmas, propositions, corollaries and Example 3.9 have proofs. In particular, [Paper.lean](NilBohr/Paper.lean) contains the following theorem with no hypotheses.
 
-## What to check first
+```lean
+theorem corollary_4_5 :
+    ∃ S : Set ℕ, TwoLarge S ∧ ¬ RLarge S 3
+```
 
-- [Definitions](NilBohr/Definitions.lean) and [Theorems](NilBohr/Theorems.lean) give the quantifiers for the main coloring theorem and the arithmetic recurrence, density and extremal consequences. The bound and threshold precede the coefficients. One coloring works for all subsequent lengths.
-- [Construction](NilBohr/Construction.lean) proves `Alweiss.phase_witness` and `Alweiss.recurrent_obstruction`. The theorem `V4.syndetic_obstruction` gives a syndetic nil-Bohr recurrent set that fails 3-largeness and a disjoint splitting into two sets that fail 2-largeness. The assertion that the union is 2-large still has a hypothesis.
-- [Paper](NilBohr/Paper.lean) gives the five conditional statements and the partition consequence with the two remaining inputs displayed. [ClopenCorrespondence](NilBohr/ClopenCorrespondence.lean) is unconditional for every finite number of colors.
+## Where to start
 
-## Remaining hypotheses
+- For the disproof, read `Paper.separation` and `Paper.partition_failure` in [Paper](NilBohr/Paper.lean). They give the witness, both coloring obstructions, and a disjoint partition into two sets that fail binary largeness. [Construction](NilBohr/Construction.lean) proves the existence of the required recurrent set using a summable phase sequence.
+- For Theorem 1.9, compare [Definitions](NilBohr/Definitions.lean) with [Theorems](NilBohr/Theorems.lean). The bound and threshold precede the real coefficients. One coloring works for all subsequent lengths.
+- For the geometry, see the guides to [Theorem 4.1](Theorem41.md) and [finite-order systems](FiniteOrder.md). The proofs are [Malcev.nil_return](NilBohr/NilReturn.lean) and [HKM.finite_order](NilBohr/HKMFinite.lean). No geometric theorem is added as an axiom or left as an extra hypothesis in the paper statements.
 
-| Parameter | Content | Used for |
-| --- | --- | --- |
-| [`NilSystems.CoordinateInput`](NilBohr/NilCoordinates.lean) | At each point of a minimal Lie nilsystem, represent a continuous statistic vanishing precisely there on a positive-power orbit by the size of a polynomial unitriangular matrix based at the identity. | 4.1, 4.2, 1.7(ii), 4.5 |
-| [`FiniteOrderInput NilSystems.IsNil`](NilBohr/FiniteOrder.lean) | A minimal system whose dynamical cubes in some dimension ≥ 2 cannot have just one exceptional vertex is an inverse limit of nilsystems. This is a weakening of [Host–Kra–Maass, Theorem 1.2, (2) ⇒ (3)](https://arxiv.org/pdf/0905.3098#page=4). | 4.2, 4.3, 1.7(ii), 4.5 |
+## Section 4
 
-Neither parameter has been discharged. Each appears as an argument in the formal statements. The coordinate condition is a sufficient geometric route to the return-neighborhood property used in the article. [NilSystems](NilBohr/NilSystems.lean) defines Lie nilsystems by conjugacy to translations on compact quotients by discrete subgroups. [ProLimits](NilBohr/ProLimits.lean) uses countable towers with surjective bonding maps.
+[NilSystems](NilBohr/NilSystems.lean) defines a nilsystem by conjugacy to a left translation on a compact quotient of a finite-dimensional nilpotent real Lie group by a discrete subgroup. The group need not be connected. [ProLimits](NilBohr/ProLimits.lean) uses countable towers of such systems with surjective bonding maps.
 
-[PolyFiniteOrder](NilBohr/PolyFiniteOrder.lean) proves the reverse implications needed in Proposition 4.2 from the second parameter. It passes twice through inverse-limit cylinders. [PolyMaximal](NilBohr/PolyMaximal.lean) concerns two successive inverse limits. The paper's Theorem 4.3 uses the supplied maximal factor among single inverse limits and the usual commuting factorization property. [ArithmeticOrbits](NilBohr/ArithmeticOrbits.lean) proves an unconditional analogue of Proposition 4.2 with the class of systems defined by arithmetic return neighborhoods. The distinction from the Lie-system assertion matters.
+[PolyFiniteOrder](NilBohr/PolyFiniteOrder.lean) constructs the pointwise and multiple-return tests in Proposition 4.2. [HKMMaximal](NilBohr/HKMMaximal.lean) constructs the maximal factor as a single countable inverse limit of Lie nilsystems. [HKMCoalescent](NilBohr/HKMCoalescent.lean) proves that the universality wording before Theorem 4.3 suffices for the commuting factorization used in the proof. Theorem 1.7(ii) has both a direct proof through this maximal factor and a proof through arithmetic factors.
+
+The development keeps some reusable implications and alternate proofs with explicit hypotheses, such as the polynomial coordinate criterion. For the final statements use [Paper](NilBohr/Paper.lean), [Theorems](NilBohr/Theorems.lean) and the links below. The questions in Section 6 and historical comparisons to other work are outside the claim of coverage.
 
 ## Paper map
 
@@ -30,7 +32,7 @@ Each row links to the principal declarations. The standalone guide also gives ex
 | Theorem 1.4 | Proved | [`twoLarge_one_frequency`](NilBohr/BohrConsequences.lean#L36). The one-frequency conclusion holds with strict approximation for every real frequency. |
 | Theorem 1.5 | Proved | [`twoLarge_bohrRecurrent`](NilBohr/BohrConsequences.lean#L32) · [`explicit_bohr_shell_blocking`](NilBohr/QuantitativeBohrColoring.lean#L22). Simultaneous Bohr recurrence. The independent energy proof in Section 2 also gives the explicit shell estimate. |
 | Theorem 1.7(i) | Proved | [`twoLarge_nilBohrRecurrent`](NilBohr/Theorems.lean#L25). Binary largeness implies arithmetic nil-Bohr recurrence by taking two colors in Theorem 1.9. |
-| Theorem 1.7(ii) | Conditional | [`theorem_1_7_ii`](NilBohr/Paper.lean#L56) · [`arithmetic_criterion`](NilBohr/Paper.lean#L50). The two-cell argument uses a factor separating pairs. The proof uses the two geometric inputs below. An alternate route uses only the finite-order implication for arithmetic systems. |
+| Theorem 1.7(ii) | Proved | [`theorem_1_7_ii`](NilBohr/Paper.lean#L83) · [`piecewise_via_maximal`](NilBohr/Paper.lean#L77). For piecewise syndetic sets the two properties are equivalent. One proof uses the maximal pro-nilfactor and another uses arithmetic factors. |
 | Theorem 1.8 | Proved | [`densityLarge_limsup_nilBohrRecurrent`](NilBohr/Theorems.lean#L37) · [`densityLarge_nilBohrRecurrent`](NilBohr/Theorems.lean#L30). The ordinary upper asymptotic density is a real limsup on [1,N]. An equivalent formulation uses arbitrarily large finite witnesses. |
 | Theorem 1.9 | Proved | [`PolychromaticApproximation`](NilBohr/Definitions.lean#L90) · [`polychromaticApproximation`](NilBohr/MainTheorem.lean#L28). The bound and threshold precede the real coefficients. The coloring precedes every start, step and length. The exponent is specific to each expression. |
 | Corollary 1.11 | Proved | [`szemeredi_number_comparison`](NilBohr/Theorems.lean#L53) · [`fixed_neighborhood_szemeredi_comparison`](NilBohr/NeighborhoodConsequences.lean#L59). Both extremal inequalities for every finite ambient set, with the prescribed shrinking neighborhoods. The fixed-neighborhood consequence is included. |
@@ -43,14 +45,16 @@ Each row links to the principal declarations. The standalone guide also gives ex
 | Proposition 3.7 | Proved | [`proposition_3_7`](NilBohr/ProductSharp.lean#L74) · [`bounded_step`](NilBohr/ProductSharp.lean#L23). The finite product uses a single shell color, one affine change, the exact dilation of (3.23), threshold 4W+2 and the estimate in (3.25). |
 | Lemma 3.8 | Proved | [`matrix_last_column_decoding`](NilBohr/MatrixDecoding.lean#L124) · [`matrix_decoding`](NilBohr/MatrixDecoding.lean#L168). The signed matrix identity gives last-column decoding, including equality with distance to the nearest integer. |
 | Example 3.9 | Proved | [`explicit_product`](NilBohr/ExampleThree.lean#L51) · [`residual_centered`](NilBohr/ExampleThree.lean#L82). The four-by-four product, all centered entries, uniqueness of the integral correction, and the monomial substitution are checked. |
-| Theorem 4.1 | Conditional | [`theorem_4_1`](NilBohr/Paper.lean#L23) · [`theorem41`](NilBohr/V4.lean#L23). The proof covers real unitriangular translations and quotients admitting a lattice-detecting representation. For general minimal nilrotations the missing step is an orbit coordinate theorem. |
-| Proposition 4.2 | Conditional | [`proposition_4_2`](NilBohr/Paper.lean#L32) · [`proposition42`](NilBohr/PolyFiniteOrder.lean#L121). The countable inverse-limit arguments and the equivalence for ArithmeticSystem are unconditional. The Lie-system statement still uses two geometric hypotheses. The proof in PolyFiniteOrder requires no separate identification of polynomial orbit closures. |
-| Theorem 4.3 | Conditional | [`theorem_4_3`](NilBohr/Paper.lean#L39) · [`FiniteOrderInput`](NilBohr/FiniteOrder.lean#L79). The maximal factor has the usual universal property, including commutation with the given maps. Only the inverse-limit implication for systems of finite order is needed for this result. |
+| Theorem 4.1 | Proved | [`theorem_4_1`](NilBohr/Paper.lean#L25) · [`nil_return`](NilBohr/NilReturn.lean#L40). The local neighborhood theorem for all minimal nilsystems follows from a lattice induction on the simply connected cover. The local assertion holds even without minimality. |
+| Proposition 4.2 | Proved | [`proposition_4_2`](NilBohr/Paper.lean#L34) · [`nilsystem_equivalence`](NilBohr/Paper.lean#L41). Pointwise recurrence, multiple recurrence and arithmetic nil-Bohr recurrence are equivalent both for nilsystems and for countable inverse limits. |
+| Theorem 4.3 | Proved | [`theorem_4_3`](NilBohr/Paper.lean#L48) · [`maximal`](NilBohr/HKMMaximal.lean#L119). The exceptional set is never piecewise syndetic. The proof includes existence of the maximal pro-nilfactor and derives commuting factorizations from universality. |
 | Proposition 4.4 | Proved | [`rLarge_iff_clopenRecurrence`](NilBohr/ClopenCorrespondence.lean#L209) · [`multipleReturns_iff_image_intersection`](NilBohr/ClopenCorrespondence.lean#L25). The equivalence holds for every finite number of colors. Covers may overlap. The reverse direction uses a two-sided shift and a minimal subsystem. |
-| Corollary 4.5 | Conditional | [`corollary_4_5`](NilBohr/Paper.lean#L62) · [`partition_failure`](NilBohr/Paper.lean#L66). The three-color obstruction and disjoint splitting are unconditional. The positive binary conclusion uses the same pair criterion as Theorem 1.7(ii). |
+| Corollary 4.5 | Proved | [`corollary_4_5`](NilBohr/Paper.lean#L89) · [`separation`](NilBohr/Paper.lean#L98). A 2-large set that fails 3-largeness, with an explicit witness description and a disjoint splitting. |
 | Lemma 5.1 | Proved | [`constant_bootstrap`](NilBohr/Theorems.lean#L47). The approximation constant can be chosen arbitrarily small while keeping the length threshold independent of coefficients. |
 | Alweiss example used in Corollary 4.5 | Proved | [`Alweiss.recurrent_obstruction`](NilBohr/Construction.lean#L17) · [`Alweiss.phase_witness`](NilBohr/Construction.lean#L23). A summable frequency sequence supplies a nil-Bohr recurrent phase set and one binary coloring avoiding all its 200-term progressions. |
-| Remark 4.6 | Conditional | [`not_three_large_union_odd`](NilBohr/Odd.lean#L84) · [`separation`](NilBohr/Construction.lean#L55). The odd-difference three-color obstruction is unconditional. The binary conclusion uses the same pair criterion. |
+| Remark 4.6 | Proved | [`remark_4_6`](NilBohr/Paper.lean#L108) · [`partition_failure`](NilBohr/Paper.lean#L93). The disjoint partition and the construction using odd differences for every eligible set E. |
+| Remark 1.10 | Proved | [`polychromatic`](NilBohr/Footnote.lean#L44) · [`delete_smallest`](NilBohr/Footnote.lean#L61). Every edge meets every color class. Merging colors and deleting a smallest class give the two stated consequences. |
+| Auxiliary observations | Proved | [`no_pairs`](NilBohr/Footnote.lean#L92) · [`footnote_2`](NilBohr/Footnote.lean#L25). The finite-color pair obstruction, the density counterexample in footnote 2, and the elementary finite partition argument in Section 6. |
 
 ## Conventions and proof choices
 
@@ -68,10 +72,20 @@ lake build
 lake build Palomar.Solution
 lake env lean -DwarningAsError=true Audit.lean
 lake env leanchecker -v Palomar.Solution
+lake env lean -DwarningAsError=true --run Replay.lean
 ```
 
-The [proof root](NilBohr.lean) imports 134 modules. [Audit.lean](Audit.lean) checked 2,336 declarations including 438 private names and allowed only `propext`, `Classical.choice` and `Quot.sound`. The proof modules and [solution](Palomar/Solution.lean) have no placeholders or added axioms. The last command replays the wrapper. The full standalone source was replayed separately. See the standalone guide for that procedure.
+The [proof root](NilBohr.lean) imports 224 modules. [Audit.lean](Audit.lean) checked 3,811 declarations including 699 private names and allowed only `propext`, `Classical.choice` and `Quot.sound`. The proof modules and [solution](Palomar/Solution.lean) have no placeholders or added axioms. The leanchecker command replays the solution wrapper. [Replay.lean](Replay.lean) loads a separate environment containing only external dependencies and replays the development in dependency order with Lean's kernel. The replay checked 3,801 declarations across 226 modules including the root and solution. It excludes 17 compiler-generated implementations, as does Lean's own replay function. These are the executable versions of recursive definitions and one constructor index. The declarations used in proofs were replayed. The audit counts distinct names in the imported environment, while replay counts entries module by module. The full standalone source was also replayed with leanchecker. See the standalone guide for that procedure.
 
-[Palomar/Challenge.lean](Palomar/Challenge.lean) has 52 comparison targets, each with an intentional `sorry`. No proof module imports it. Use `lake build Palomar.Challenge` to check the statements separately. The target list includes reductions labeled conditional. Locally, all 52 theorem signatures and 87 definition and constructor records matched after normalization of module names and generated identifiers. The local comparison does not establish that the Lean translation captures every detail of the prose. The external Palomar comparator has not been run.
+[Palomar/Challenge.lean](Palomar/Challenge.lean) has 81 comparison targets, each with an intentional `sorry`. No proof module imports it. Use `lake build Palomar.Challenge` to check the statements separately. Locally, all 81 theorem signatures and 109 definition and constructor records matched after normalization of module names and generated identifiers. This comparison checks consistency between the two Lean files. Both sets of signatures come from the formalization. Comparing them with the published mathematics remains a separate review. The external Palomar comparator has not been run.
+
+To repeat the local comparison with Python 3, run these commands from this directory after building the solution.
+
+```sh
+lake build Palomar.Challenge
+lake env lean -DwarningAsError=true CheckChallenge.lean
+lake env lean -DwarningAsError=true CheckSolution.lean
+python compare.py
+```
 
 The project includes [comparator.json](comparator.json) and [formalization.yaml](formalization.yaml). The proof development was produced with OpenAI Codex. External review and registration are separate from these checks.

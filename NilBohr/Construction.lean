@@ -4,10 +4,10 @@ public import NilBohr.AlweissWeightedCircleTower
 public import NilBohr.V4
 public import NilBohr.ArithmeticOrbits
 
-/-! # The recurrent set and the remaining implication
+/-! # The recurrent set and the separation argument
 
 The set of Alweiss and both coloring obstructions are unconditional.
-The binary largeness of the enlarged set still uses a structural input.
+The binary largeness of the enlarged set uses a pair criterion proved in Paper.lean.
 -/
 
 @[expose] public section

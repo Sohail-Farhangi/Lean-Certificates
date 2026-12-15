@@ -8,7 +8,7 @@ public import NilBohr.MainTheorem
 These public statements have no assumed main coloring theorem. They instantiate
 the modular deductions in `Consequences.lean` with the proved Theorem 1.9.
 `NilBohrRecurrent` is the paper's special-generalized-polynomial formulation;
-see NilSystems and Separation for the dynamical implications and their assumptions.
+see Paper.proposition_4_2 for the characterization by pro-nilsystems.
 -/
 
 @[expose] public section
