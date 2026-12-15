@@ -2,7 +2,7 @@ module
 
 public import NilBohr
 
-/-! Proofs of the review targets. See README.md for the remaining hypotheses in Section 4. -/
+/-! Proofs of the review targets. -/
 
 @[expose] public section
 noncomputable section
@@ -11,7 +11,7 @@ namespace NilBohr
 open Polynomial Matrix Function Set TopologicalSpace
 
 open ProLimits WeightedMatrices PolynomialRounding SizeFunction CanonicalRepresentative
-open PaperDilation MatrixDecoding ExampleThree TopologicalReturnTimes NilSystems Alweiss
+open PaperDilation MatrixDecoding ExampleThree TopologicalReturnTimes NilSystems Alweiss HKM
 
 namespace Submission
 
@@ -399,53 +399,282 @@ theorem syndetic_obstruction :
 theorem constant_bootstrap : ArbitrarilySmallPolychromaticApproximation :=
   @NilBohr.Theorems.constant_bootstrap
 
-/-- Theorem 1.7(ii), conditional reduction only. -/
+/-- Theorem 1.7(ii). -/
 theorem theorem_1_7_ii :
-    ∀ (_coord : CoordinateInput) (_order : FiniteOrderInput IsNil)
-    {S : Set ℕ} (_hs : PiecewiseSyndetic S),
+    ∀ {S : Set ℕ} (_hs : PiecewiseSyndetic S),
     TwoLarge S ↔ NilBohrRecurrent S :=
   @NilBohr.Paper.theorem_1_7_ii
 
-/-- Theorem 4.1, conditional reduction only. -/
+/-- Theorem 4.1. -/
 theorem theorem_4_1 :
-    ∀ (_coord : CoordinateInput)
-    {X : Type} [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X] [Nonempty X]
+    ∀ {X : Type} [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X] [Nonempty X]
     (T : X ≃ₜ X) (_hT : IsNil X T) (_hm : ForwardMinimal T)
     (x : X) (U : Set X) (_ho : IsOpen U) (_hx : x ∈ U),
     ∃ m : ℕ, 0 < m ∧ ∃ P : Fin m → SpecialGP, ∃ ε : ℝ,
       0 < ε ∧ specialNeighborhood P ε ⊆ returnTimes T x U :=
   @NilBohr.Paper.theorem_4_1
 
-/-- Proposition 4.2, conditional reduction only. -/
+/-- Proposition 4.2. -/
 theorem proposition_4_2 :
-    ∀ (_coord : CoordinateInput) (_order : FiniteOrderInput IsNil)
-    (S : Set ℕ),
+    ∀ (S : Set ℕ),
     (NilBohrRecurrent S ↔ Pointwise (IsPro IsNil) S) ∧
     (Pointwise (IsPro IsNil) S ↔ Multiple (IsPro IsNil) S) :=
   @NilBohr.Paper.proposition_4_2
 
-/-- Theorem 4.3, conditional reduction only. -/
+/-- Theorem 4.3. -/
 theorem theorem_4_3 :
-    ∀ (_order : FiniteOrderInput IsNil)
-    {X Y : Type} [TopologicalSpace X] [TopologicalSpace Y]
+    ∀ {X Y : Type} [TopologicalSpace X] [TopologicalSpace Y]
     [CompactSpace X] [CompactSpace Y] [MetrizableSpace X] [MetrizableSpace Y]
     [Nonempty X] (T : X ≃ₜ X) (R : Y ≃ₜ Y) (π : X → Y)
-    (_hm : ForwardMinimal T) (_h : MaximalProFactor IsNil T R π)
+    (_hm : ForwardMinimal T) (_h : HKM.UniversalFactor IsNil T R π)
     (U : Set X) (_ho : IsOpen U) (ℓ : ℕ),
     ¬ PiecewiseSyndetic (multipleReturns R (interior (π '' U)) ℓ \ multipleReturns T U ℓ) :=
   @NilBohr.Paper.theorem_4_3
 
-/-- Corollary 4.5, conditional reduction only. -/
+/-- Corollary 4.5. -/
 theorem corollary_4_5 :
-    ∀ (_coord : CoordinateInput) (_order : FiniteOrderInput IsNil),
     ∃ S : Set ℕ, TwoLarge S ∧ ¬ RLarge S 3 :=
   @NilBohr.Paper.corollary_4_5
 
-/-- Partition consequence, conditional reduction only. -/
+/-- Partition consequence. -/
 theorem partition_failure :
-    ∀ (_coord : CoordinateInput) (_order : FiniteOrderInput IsNil),
     ∃ A B : Set ℕ, Disjoint A B ∧ TwoLarge (A ∪ B) ∧ ¬ TwoLarge A ∧ ¬ TwoLarge B :=
   @NilBohr.Paper.partition_failure
+
+/-- Corollary 4.5, full witness. -/
+theorem separation :
+    ∃ E : Set ℕ, NilBohrRecurrent E ∧ ¬ TwoLarge E ∧
+      TwoLarge (offThree ∪ E) ∧ ¬ RLarge (offThree ∪ E) 3 ∧
+      ¬ VanDerWaerdenLarge (offThree ∪ E) ∧
+      Disjoint offThree (E \ offThree) ∧ offThree ∪ (E \ offThree) = offThree ∪ E ∧
+      ¬ TwoLarge offThree ∧ ¬ TwoLarge (E \ offThree) ∧
+      TwoLarge (offTwo ∪ E) ∧ ¬ RLarge (offTwo ∪ E) 3 :=
+  @NilBohr.Paper.separation
+
+/-- Remark 4.6. -/
+theorem remark_4_6 :
+    ∀ {E : Set ℕ} (_hr : NilBohrRecurrent E) (_he : ¬ TwoLarge E),
+    TwoLarge (offTwo ∪ E) ∧ ¬ RLarge (offTwo ∪ E) 3 :=
+  @NilBohr.Paper.remark_4_6
+
+/-- Application after Theorem 4.1. -/
+theorem return_obstruction :
+    ∀ {X : Type} [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X] [Nonempty X]
+    (T : X ≃ₜ X) (_hT : IsNil X T) (_hm : ForwardMinimal T)
+    (x : X) (U : Set X) (_hx : x ∉ closure U),
+    ¬ TwoLarge (returnTimes T x U) :=
+  @NilBohr.Paper.return_obstruction
+
+/-- Finite-order structure implication. -/
+theorem finite_order : FiniteOrderInput IsNil :=
+  @NilBohr.HKM.finite_order
+
+/-- Theorem 4.3, maximal factor existence. -/
+theorem maximal : HasMaximalFactors IsNil :=
+  @NilBohr.HKM.maximal
+
+/-- Section 4, single inverse limit. -/
+theorem arithmetic_iff_pro :
+    ∀ {X : Type} [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X] [Nonempty X] {T : X ≃ₜ X} (_hm : ForwardMinimal T),
+    ArithmeticSystem X T ↔ IsPro IsNil X T :=
+  @NilBohr.HKM.arithmetic_iff_pro
+
+/-- Section 4, single inverse limit. -/
+theorem flatten :
+    ∀ {X : Type} [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X] [Nonempty X] {T : X ≃ₜ X} (_hm : ForwardMinimal T),
+    IsPro (IsPro IsNil) X T ↔ IsPro IsNil X T :=
+  @NilBohr.HKM.flatten
+
+/-- Section 4, universal factor property. -/
+theorem universal_iff :
+    ∀ {X Y : Type} [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X] [TopologicalSpace Y] [MetrizableSpace Y] {T : X ≃ₜ X} {R : Y ≃ₜ Y} {π : X → Y} [Nonempty X] (_hm : ForwardMinimal T),
+    UniversalFactor IsNil T R π ↔ MaximalProFactor IsNil T R π :=
+  @NilBohr.HKM.universal_iff
+
+/-- Section 4, minimality criterion. -/
+theorem minimal_iff_dense_orbit :
+    ∀ {X : Type} [TopologicalSpace X] {T : X ≃ₜ X} [RegularSpace X] [Nonempty X] (_hT : IsNil X T),
+    ForwardMinimal T ↔ ∃ x : X, Dense {y | ∃ n : ℕ, 0 < n ∧ T^[n] x = y} :=
+  @NilBohr.NilSystems.minimal_iff_dense_orbit
+
+/-- Proposition 4.2, finite stages. -/
+theorem nilsystem_equivalence :
+    ∀ (S : Set ℕ),
+    (NilBohrRecurrent S ↔ Pointwise IsNil S) ∧
+    (Pointwise IsNil S ↔ Multiple IsNil S) :=
+  @NilBohr.Paper.nilsystem_equivalence
+
+/-- Theorem 1.7(ii), maximal factor proof. -/
+theorem piecewise_via_maximal :
+    ∀ {S : Set ℕ} (_hs : PiecewiseSyndetic S)
+    (_hr : NilBohrRecurrent S), TwoLarge S :=
+  @NilBohr.Paper.piecewise_via_maximal
+
+/-- Section 6, finite partition argument. -/
+theorem large_partition_regular :
+    ∀ {S : Set ℕ} (_hS : VanDerWaerdenLarge S)
+    {ι : Type} [Fintype ι] (A : ι → Set ℕ) (_hcover : S ⊆ ⋃ i, A i),
+    ∃ i, VanDerWaerdenLarge (A i) :=
+  @NilBohr.Footnote.large_partition_regular
+
+/-- Section 6, finite partition argument. -/
+theorem two_large_cell :
+    ∀ {S : Set ℕ} (_hS : VanDerWaerdenLarge S)
+    {ι : Type} [Fintype ι] (A : ι → Set ℕ) (_hcover : S ⊆ ⋃ i, A i),
+    ∃ i, TwoLarge (A i) :=
+  @NilBohr.Footnote.two_large_cell
+
+/-- Remark 1.10. -/
+theorem polychromatic :
+    ∀ {X : Type*} {r : ℕ} (edges : Set (Set X)) (c : X → Fin r)
+    (_hit : ∀ E ∈ edges, ∀ i, ∃ x ∈ E, c x = i),
+    (∀ i, ∀ E ∈ edges, (E ∩ {x | c x = i}).Nonempty ∧ ¬ E ⊆ {x | c x ≠ i}) ∧
+    (∀ b : Fin r → Fin 2, Function.Surjective b →
+      ∀ E ∈ edges, ∃ x ∈ E, ∃ y ∈ E, b (c x) ≠ b (c y)) :=
+  @NilBohr.Footnote.polychromatic
+
+/-- Remark 1.10. -/
+theorem delete_smallest :
+    ∀ {X : Type*} {r : ℕ} (_hr : 0 < r) (A : Finset X)
+    (edges : Set (Set X)) (c : X → Fin r)
+    (_hit : ∀ E ∈ edges, ∀ i, ∃ x ∈ E, c x = i),
+    ∃ e : Fin r, (∀ i, (A.filter fun x => c x = e).card ≤ (A.filter fun x => c x = i).card) ∧
+      (∀ E ∈ edges, ¬ E ⊆ (↑(A.filter fun x => c x ≠ e) : Set X)) ∧
+      (1 - 1 / (r : ℝ)) * A.card ≤ ((A.filter fun x => c x ≠ e).card : ℝ) :=
+  @NilBohr.Footnote.delete_smallest
+
+/-- After Definition 1.3. -/
+theorem no_pairs :
+    ∀ {S : Set ℕ} (_hS : ¬ BohrRecurrent S),
+    ∃ r : ℕ, 0 < r ∧ ∃ c : ℕ → Fin r,
+      ∀ a d : ℕ, 0 < d → d ∈ S → c (a + d) ≠ c a :=
+  @NilBohr.Footnote.no_pairs
+
+open MatrixProduct in
+/-- Lemma 3.1, finite product. -/
+theorem product_mul_mem :
+    ∀ {m : ℕ} {n : Fin m → ℕ} {a : Weights n} (_ha : ∀ s, Monotone (a s))
+    {A B : Curves n} (_hA : A ∈ H a) (_hB : B ∈ H a), A * B ∈ H a :=
+  @NilBohr.MatrixProduct.mul_mem
+
+open MatrixProduct in
+/-- Lemma 3.1, finite product. -/
+theorem product_inverse_mem :
+    ∀ {m : ℕ} {n : Fin m → ℕ} {a : Weights n} (_ha : ∀ s, Monotone (a s))
+    {A : Curves n} (_hA : A ∈ H a), ∃ B ∈ H a, A * B = 1 ∧ B * A = 1 :=
+  @NilBohr.MatrixProduct.inverse_mem
+
+open MatrixProduct in
+/-- Lemma 3.1, finite product. -/
+theorem product_reparam_mem :
+    ∀ {m : ℕ} {n : Fin m → ℕ} {a : Weights n} {A : Curves n} (_hA : A ∈ H a) (b q : ℝ),
+    reparam A b q ∈ H a :=
+  @NilBohr.MatrixProduct.reparam_mem
+
+open MatrixProduct in
+/-- Lemma 3.2, finite product. -/
+theorem product_rounding_of_common_box :
+    ∀ {m : ℕ} {n : Fin m → ℕ} (a : Weights n) (_ha : ∀ s, Monotone (a s)) (D M : ℕ)
+    (_hD : ∀ s i j, i < j → a s j - a s i ≤ D) (_hM : D + 2 ≤ M)
+    (A : Curves n) (hA : ∀ s, UnitUpper (A s)) (_hdA : ∀ s, DegreeBound (a s) (A s))
+    (lo : Coordinate n → ℝ) (ξ : ℝ) (_hξ : 0 ≤ ξ)
+    (_hsmall : (2 : ℝ) ^ (D + 1) * ξ < 1)
+    (_hbox : ∀ s i j (hij : i < j), ∀ t : ℕ, t < M →
+      PaperMatrix.rep (A s) (hA s) t i j ∈
+        Set.Icc (lo ⟨s,⟨(i,j),hij⟩⟩) (lo ⟨s,⟨(i,j),hij⟩⟩ + ξ)),
+    ∃ C Q : Curves n,
+      (∀ s, UnitUpper (C s)) ∧ (∀ s, UnitUpper (Q s)) ∧
+      (∀ s, DegreeBound (a s) (C s)) ∧ (∀ s, DegreeBound (a s) (Q s)) ∧
+      (∀ s, IntegerValued (C s)) ∧ (∀ s, A s * C s = Q s) ∧
+      (∀ s, ∀ t : ℕ, t < M → evalMat (Q s) t = PaperMatrix.rep (A s) (hA s) t) ∧
+      ∀ s i j, IsIntegralReal (((a s j - a s i).factorial : ℝ) *
+        (C s i j).coeff (a s j - a s i)) :=
+  @NilBohr.MatrixProduct.rounding_of_common_box
+
+open MatrixProduct in
+/-- Lemma 3.3, finite product. -/
+theorem product_isLeast_energy :
+    ∀ {m : ℕ} {n : Fin m → ℕ} (A : G n),
+    IsLeast (Set.range fun C : Γ n => MatrixProduct.energy (translate A C)) (MatrixProduct.size A) :=
+  @NilBohr.MatrixProduct.isLeast_energy
+
+open MatrixProduct in
+/-- Lemma 3.3, finite product. -/
+theorem product_continuous_size :
+    ∀ {m : ℕ} (n : Fin m → ℕ), Continuous (MatrixProduct.size (n := n)) :=
+  @NilBohr.MatrixProduct.continuous_size
+
+open MatrixProduct in
+/-- Lemma 3.3, finite product. -/
+theorem product_size_bounds :
+    ∀ {m : ℕ} {n : Fin m → ℕ} (A : G n), 0 ≤ MatrixProduct.size A ∧ MatrixProduct.size A ≤ (ν n : ℝ) / 4 :=
+  @NilBohr.MatrixProduct.size_bounds
+
+open MatrixProduct in
+/-- Lemma 3.3, finite product. -/
+theorem product_size_translate :
+    ∀ {m : ℕ} {n : Fin m → ℕ} (A : G n) (C : Γ n), MatrixProduct.size (translate A C) = MatrixProduct.size A :=
+  @NilBohr.MatrixProduct.size_translate
+
+open MatrixProduct in
+/-- Lemma 3.3, finite product. -/
+theorem product_finite_minimizers :
+    ∀ {m : ℕ} {n : Fin m → ℕ} (K : Set (G n)) (_hK : IsCompact K),
+    Set.Finite {C : Γ n | ∃ A ∈ K, MatrixProduct.size A = MatrixProduct.energy (translate A C)} :=
+  @NilBohr.MatrixProduct.finite_minimizers
+
+open MatrixProduct in
+/-- Lemma 3.4, finite product. -/
+theorem product_size_varies :
+    ∀ {m : ℕ} {n : Fin m → ℕ} (Q : Curves n) (hQ : ∀ s, UnitUpper (Q s))
+    {u v : ℝ} (_huv : curve Q hQ u ≠ curve Q hQ v) {a b : ℝ} (_hab : a < b),
+    ∃ s ∈ Set.Icc a b, ∃ t ∈ Set.Icc a b, MatrixProduct.size (curve Q hQ s) ≠ MatrixProduct.size (curve Q hQ t) :=
+  @NilBohr.MatrixProduct.size_varies
+
+open MatrixProduct in
+/-- Lemma 3.5, finite product. -/
+theorem product_uniform_sampling :
+    ∀ {m : ℕ} (n : Fin m → ℕ) (D r : ℕ) (_hr : 1 ≤ r),
+    ∃ h > (0 : ℝ), ∃ T₀ : ℝ, 1 ≤ T₀ ∧ ∀ Q : Curves n, ∀ hQ : ∀ s, UnitUpper (Q s),
+      Degrees Q D →
+      (∀ t ∈ Set.Icc (0 : ℝ) 1, ‖entries (curve Q hQ t)‖ ≤ 1) →
+      ‖entries (curve Q hQ 1) - entries (curve Q hQ 0)‖ = 1 / 4 →
+      ∀ T : ℝ, T₀ ≤ T → ∀ c : ℕ, c < r →
+        ∃ j : ℕ, j ≤ Nat.floor T ∧
+          Int.floor (MatrixProduct.size (curve Q hQ ((j : ℝ) / T)) / h) % (r : ℤ) = c :=
+  @NilBohr.MatrixProduct.uniform_sampling
+
+open MatrixProduct in
+/-- Lemma 3.5, finite product. -/
+theorem product_coefficient_bound :
+    ∀ {m : ℕ} (n : Fin m → ℕ) (D r : ℕ) (_hr : 1 ≤ r),
+    ∃ h > (0 : ℝ), ∃ M : ℕ, D + 2 ≤ M ∧
+      ∀ Q : Curves n, ∀ hQ : ∀ s, UnitUpper (Q s), Degrees Q D → ∀ J : ℝ, 0 < J →
+        (∀ k : ℕ, k < M → ∀ s i j, i < j → |evalMat (Q s) k i j| ≤ 1 / 2) →
+        ∀ c : ℕ, c < r →
+          (∀ j : ℕ, j ≤ Nat.floor J →
+            Int.floor (MatrixProduct.size (curve Q hQ j) / h) % (r : ℤ) ≠ c) →
+          ∀ s i j, i < j → ∀ w : ℕ, 0 < w → (Q s i j).natDegree ≤ w →
+            |(Q s i j).coeff w| ≤
+              ((2 : ℝ) ^ w * (w : ℝ) ^ w / (w.factorial : ℝ)) * (3 / 4) / J ^ w :=
+  @NilBohr.MatrixProduct.coefficient_bound
+
+open MatrixProduct in
+/-- Proposition 3.7, finite product. -/
+theorem product_proposition_3_7 :
+    ∀ {m : ℕ} (n : Fin m → ℕ) (D r : ℕ) (_hr : 1 ≤ r),
+    ∃ W : ℕ, 0 < W ∧ 0 < dilation D W ∧ ∃ h > (0 : ℝ),
+      ∀ a : Weights n, (∀ s, StrictMono (a s)) → (∀ s i j, i < j → a s j - a s i ≤ D) →
+      ∀ A : Curves n, ∀ hA : ∀ s, UnitUpper (A s), (∀ s, DegreeBound (a s) (A s)) →
+      ∀ k : ℕ, 4 * W + 2 ≤ k → ∀ c : ℕ, c < r →
+      (∀ j : ℕ, j < k → Int.floor (MatrixProduct.size (curve A hA j) / h) % (r : ℤ) ≠ c) →
+      ∃ γ : Γ n, ∃ E : G n,
+        (∀ s, dilate (a s) (dilation D W : ℝ) (extract (a s) (A s)) * (γ s).val =
+          (E s).val) ∧
+        ∀ s i j, i < j → let w := a s j - a s i; |(E s).val i j| ≤
+            (((2 : ℝ) ^ w * (w : ℝ) ^ w / (w.factorial : ℝ)) * (3 / 4)) *
+              (2 * (dilation D W : ℝ)) ^ w / (k : ℝ) ^ w :=
+  @NilBohr.MatrixProduct.proposition_3_7
 
 end Submission
 end NilBohr

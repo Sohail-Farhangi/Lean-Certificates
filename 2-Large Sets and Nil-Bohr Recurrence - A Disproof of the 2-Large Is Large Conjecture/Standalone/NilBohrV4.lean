@@ -9,6 +9,7 @@ public import Mathlib.Algebra.BigOperators.GroupWithZero.Finset
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Algebra.GCDMonoid.Finset
 public import Mathlib.Algebra.Group.ForwardDiff
+public import Mathlib.Algebra.MvPolynomial.Eval
 public import Mathlib.Algebra.Order.BigOperators.Expect
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Algebra.Order.BigOperators.Ring.Finset
@@ -23,9 +24,15 @@ public import Mathlib.Algebra.Polynomial.Eval.Degree
 public import Mathlib.Algebra.Polynomial.OfFn
 public import Mathlib.Algebra.Polynomial.Roots
 public import Mathlib.Algebra.Ring.GeomSum
+public import Mathlib.Analysis.Calculus.ContDiff.RCLike
+public import Mathlib.Analysis.Calculus.InverseFunctionTheorem.FDeriv
+public import Mathlib.Analysis.Fourier.AddCircle
 public import Mathlib.Analysis.Fourier.AddCircleMulti
+public import Mathlib.Analysis.InnerProductSpace.Spectrum
 public import Mathlib.Analysis.Normed.Group.AddCircle
 public import Mathlib.Analysis.Normed.Group.Constructions
+public import Mathlib.Analysis.Normed.Module.Convex
+public import Mathlib.Analysis.Normed.Module.FiniteDimension
 public import Mathlib.Analysis.Real.Cardinality
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.Analysis.SpecificLimits.Basic
@@ -44,12 +51,19 @@ public import Mathlib.Data.Nat.Factorial.Basic
 public import Mathlib.Data.PNat.Basic
 public import Mathlib.Data.Set.Finite.Basic
 public import Mathlib.Geometry.Manifold.Algebra.LieGroup
+public import Mathlib.GroupTheory.Finiteness
 public import Mathlib.GroupTheory.Nilpotent
+public import Mathlib.GroupTheory.Schreier
+public import Mathlib.GroupTheory.SpecificGroups.Cyclic
 public import Mathlib.LinearAlgebra.Lagrange
 public import Mathlib.LinearAlgebra.Matrix.Block
 public import Mathlib.LinearAlgebra.Matrix.Defs
+public import Mathlib.LinearAlgebra.Projection
 public import Mathlib.Logic.Equiv.Fin.Basic
 public import Mathlib.Logic.Equiv.Prod
+public import Mathlib.MeasureTheory.Group.Integral
+public import Mathlib.MeasureTheory.Integral.Bochner.ContinuousLinearMap
+public import Mathlib.MeasureTheory.Measure.Haar.Basic
 public import Mathlib.Order.Filter.AtTopBot.Basic
 public import Mathlib.Order.Filter.Finite
 public import Mathlib.Order.Fin.Basic
@@ -60,26 +74,42 @@ public import Mathlib.RingTheory.Polynomial.Pochhammer
 public import Mathlib.Tactic
 public import Mathlib.Tactic.ComputeDegree
 public import Mathlib.Tactic.FieldSimp
+public import Mathlib.Tactic.Group
 public import Mathlib.Tactic.IntervalCases
 public import Mathlib.Tactic.Linarith
 public import Mathlib.Tactic.Positivity
 public import Mathlib.Tactic.Ring
+public import Mathlib.Topology.Algebra.Group.Basic
+public import Mathlib.Topology.Algebra.Group.Neighborhood
+public import Mathlib.Topology.Algebra.Group.Pointwise
 public import Mathlib.Topology.Algebra.Group.Quotient
 public import Mathlib.Topology.Algebra.Group.ZPow
 public import Mathlib.Topology.Algebra.InfiniteSum.Real
+public import Mathlib.Topology.Algebra.Module.LocallyConvex
+public import Mathlib.Topology.Algebra.OpenSubgroup
 public import Mathlib.Topology.Algebra.Polynomial
 public import Mathlib.Topology.Algebra.Semigroup
 public import Mathlib.Topology.Clopen
 public import Mathlib.Topology.Closure
+public import Mathlib.Topology.CompactOpen
 public import Mathlib.Topology.Compactness.Compact
+public import Mathlib.Topology.Connected.LocallyPathConnected
+public import Mathlib.Topology.ContinuousMap.Algebra
+public import Mathlib.Topology.ContinuousMap.SecondCountableSpace
+public import Mathlib.Topology.GDelta.MetrizableSpace
 public import Mathlib.Topology.Homeomorph.Defs
 public import Mathlib.Topology.Homeomorph.Lemmas
 public import Mathlib.Topology.Instances.Matrix
+public import Mathlib.Topology.Instances.RealVectorSpace
+public import Mathlib.Topology.IsLocalHomeomorph
+public import Mathlib.Topology.Maps.Proper.Basic
 public import Mathlib.Topology.MetricSpace.HausdorffDistance
 public import Mathlib.Topology.MetricSpace.ProperSpace
 public import Mathlib.Topology.MetricSpace.Pseudo.Defs
 public import Mathlib.Topology.Metrizable.Basic
+public import Mathlib.Topology.Metrizable.Uniformity
 public import Mathlib.Topology.Metrizable.Urysohn
+public import Mathlib.Topology.OpenPartialHomeomorph.Constructions
 public import Mathlib.Topology.Order
 public import Mathlib.Topology.Order.Compact
 public import Mathlib.Topology.Order.IntermediateValue
@@ -87,12 +117,12 @@ public import Mathlib.Topology.Order.Lattice
 public import Mathlib.Topology.Separation.Hausdorff
 public import Mathlib.Topology.Separation.Regular
 public import Mathlib.Topology.Sequences
+public import Mathlib.Topology.TietzeExtension
 public import Mathlib.Topology.UniformSpace.HeineCantor
 
 /-! # Alweiss and Farhangi, arXiv 2610.16605v4
 
-Arithmetic results and clopen correspondence are proved unconditionally.
-See the reader guide for the explicit dependencies of the remaining Section 4 results.
+Proofs of the numbered results, including the nilsystem structure and return-time arguments.
 -/
 
 @[expose] public section
@@ -5576,7 +5606,7 @@ end
 These public statements have no assumed main coloring theorem. They instantiate
 the modular deductions in `Consequences.lean` with the proved Theorem 1.9.
 `NilBohrRecurrent` is the paper's special-generalized-polynomial formulation;
-see NilSystems and Separation for the dynamical implications and their assumptions.
+see Paper.proposition_4_2 for the characterization by pro-nilsystems.
 -/
 
 section
@@ -8431,9 +8461,8 @@ end
 /-!
 # The topological deduction after Theorem 4.1
 
-This file proves the short argument following the external return-neighborhood
-theorem. The local special-polynomial neighborhood property is an explicit
-hypothesis, not an axiom and not a proved fact about nilmanifolds here.
+The deduction here works for arbitrary systems with special return neighborhoods.
+Theorem 4.1 supplies this property for minimal Lie nilsystems in Paper.lean.
 No continuity or nilpotence assumption is needed for the deduction itself.
 -/
 
@@ -8456,7 +8485,7 @@ def HasSpecialReturnNeighborhoods (T : X → X) (x : X) : Prop :=
 
 /-- If returns to neighborhoods of `x` contain special-polynomial
 neighborhoods, nil-Bohr recurrent return times to `U` force `x` into its
-closure. The external neighborhood characterization is a visible hypothesis. -/
+closure. The local neighborhood characterization is a visible hypothesis. -/
 theorem mem_closure_of_nilBohrRecurrent_returnTimes
     (T : X → X) (x : X) (hreturn : HasSpecialReturnNeighborhoods T x)
     (U : Set X) (hrec : NilBohrRecurrent (returnTimes T x U)) :
@@ -8470,7 +8499,7 @@ theorem mem_closure_of_nilBohrRecurrent_returnTimes
 
 /-- The deduction after Theorem 4.1: away from the closure of the target,
 the positive return-time set cannot be 2-large. This does not claim to prove
-the external nilmanifold return-neighborhood characterization. -/
+the nilmanifold return-neighborhood characterization. -/
 theorem not_twoLarge_returnTimes_of_not_mem_closure
     (T : X → X) (x : X) (hreturn : HasSpecialReturnNeighborhoods T x)
     (U : Set X) (hx : x ∉ closure U) :
@@ -10188,9 +10217,7 @@ end
 
 The class consists of systems conjugate to left translations on compact
 quotients by discrete subgroups of finite-dimensional nilpotent real Lie
-groups. Connectedness and simple connectedness are not imposed. The two
-reverse implications from finite-stage recurrence and the forward theorem
-on neighborhoods remain explicit inputs to the final proposition.
+groups. Connectedness and simple connectedness are not imposed. See Paper.lean for the specialization of the general implications proved here.
 -/
 
 section
@@ -10292,7 +10319,7 @@ end
 
 /-! # The main implications in Section 4 of arXiv 2610.16605v4
 
-Every outside input is an explicit argument. The proof of the separation
+See Paper.lean for the proofs of the hypotheses in these implications. The proof of the separation
 uses only the forward part of the return-neighborhood characterization.
 -/
 
@@ -16786,10 +16813,10 @@ end
 
 /-! ## Construction -/
 
-/-! # The recurrent set and the remaining implication
+/-! # The recurrent set and the separation argument
 
 The set of Alweiss and both coloring obstructions are unconditional.
-The binary largeness of the enlarged set still uses a structural input.
+The binary largeness of the enlarged set uses a pair criterion proved in Paper.lean.
 -/
 
 section
@@ -16867,173 +16894,6 @@ theorem not_partition_regular (coord : CoordinateInput) (hstr : StructureInput) 
 
 end V4
 end NilBohr
-end
-
-/-! ## PolySeparation -/
-
-/-!
-# Separation of minimal arithmetic systems by nilfactors
-
-The Hales-Jewett argument turns finite sums into binary largeness of the
-hitting times of any neighborhood of the target. In an arithmetic system,
-the coloring theorem then forces the two points to coincide. Thus the
-higher regional proximal relation on a minimal arithmetic system is
-diagonal. If nilfactors detect non-proximal pairs, they separate all its
-points. Only common refinements of pairs of factors on such systems are
-needed for the inverse-limit conclusion.
--/
-
-section
-noncomputable section
-
-namespace NilBohr.PolySeparation
-
-open Set Function TopologicalSpace TopologicalReturnTimes TestFactor
-open ProLimits NilSystems SizeSequences
-
-variable {X : Type} [TopologicalSpace X] {T : X ≃ₜ X} {x y : X}
-
-theorem large_visits (h : FiniteSumsTo T x y) {U : Set X} (ho : IsOpen U) (hy : y ∈ U) :
-    TwoLarge (returnTimes T x U) := by
-  intro k _ c
-  obtain ⟨d,hd,hx,a,hc⟩ := h.colored U ho hy (fun t => c (t+1)) k
-  refine ⟨a+1,d,Nat.succ_pos _,hd,⟨hd,hx⟩,?_⟩
-  intro j hj
-  rw [show a + 1 + j*d = a + j*d + 1 by omega]
-  exact hc _ hj.le
-
-theorem eq_of_finite_sums [T2Space X] (ha : ArithmeticSystem X T)
-    (h : FiniteSumsTo T x y) : x = y := by
-  by_contra hne
-  obtain ⟨U,V,ho,hv,hx,hy,hdis⟩ := t2_separation hne
-  have hc := mem_closure_of_nilBohrRecurrent_returnTimes T x (ha x) V
-    (Theorems.twoLarge_nilBohrRecurrent (large_visits h hv hy))
-  obtain ⟨z,hzu,hzv⟩ := mem_closure_iff.mp hc U ho hx
-  exact Set.disjoint_left.mp hdis hzu hzv
-
-theorem eq_of_regional [CompactSpace X] [T2Space X] (ha : ArithmeticSystem X T)
-    (hm : ForwardMinimal T) (h : RegionallyProximalAllOrders T x y) : x = y :=
-  eq_of_finite_sums ha ((h.facePair hm).finiteSumsTo hm)
-
-def Refinable : Prop :=
-  ∀ (X : Type) [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X] [Nonempty X]
-    (T : X ≃ₜ X), ForwardMinimal T → ArithmeticSystem X T →
-      ∀ A B : TestFactor IsNil T, ∃ C, Refines C A ∧ Refines C B
-
-theorem refinable_of_common (h : CommonRefinements IsNil) : Refinable :=
-  fun X _ _ _ _ T hm _ => (h X T hm).2
-
-variable [CompactSpace X] [MetrizableSpace X] [Nonempty X]
-
-theorem eq_of_same (h : CubeSeparation IsNil)
-    (ha : ArithmeticSystem X T) (hm : ForwardMinimal T) (he : Same IsNil T x y) : x = y :=
-  eq_of_finite_sums ha (h X T hm x y he)
-
-/-- A nontrivial arithmetic system already has a nilfactor whenever the
-separation implication holds. -/
-theorem exists_factor (h : CubeSeparation IsNil)
-    (ha : ArithmeticSystem X T) (hm : ForwardMinimal T) (he : x ≠ y) :
-    Nonempty (TestFactor IsNil T) := by
-  by_contra hn
-  exact he (eq_of_same h ha hm fun A => (hn ⟨A⟩).elim)
-
-/-- The projections of a countable refining family present the original
-system as an inverse limit. No class membership of a general joining is
-required here. -/
-theorem pro_of_separated (h : CubeSeparation IsNil) (href : Refinable)
-    (ha : ArithmeticSystem X T) (hm : ForwardMinimal T)
-    (hfac : Nonempty (TestFactor IsNil T)) : IsPro IsNil X T := by
-  obtain ⟨D⟩ := hfac
-  obtain ⟨A,hA,hs⟩ := chain D (href X T hm ha)
-  obtain ⟨P⟩ := tower A hA
-  have ht := projectMap A
-  refine ⟨{
-    stage := P.stage
-    belongs := P.belongs
-    bond := P.bond
-    bondCont := P.bondCont
-    bondOnto := P.bondOnto
-    bondComm := P.bondComm
-    p := fun i => P.p i ∘ project A
-    cont := fun i => (P.cont i).comp ht.cont
-    comm := fun i x => (congrArg (P.p i) (ht.intertwine x)).trans (P.comm i _)
-    compat := fun i x => P.compat i _
-    separate := ?_
-    realize := ?_
-  }⟩
-  · intro x y hxy
-    have he : project A x = project A y := P.separate _ _ hxy
-    exact eq_of_same h ha hm (hs x y (fun i => congrFun (congrArg Subtype.val he) i))
-  · intro f hf
-    obtain ⟨z,hz⟩ := P.realize f hf
-    obtain ⟨x,rfl⟩ := ht.onto z
-    exact ⟨x,hz⟩
-
-/-- A nontrivial return test is available from the arithmetic model of
-the half-integer frequency. Hence there is at least one minimal nilfactor. -/
-theorem nontrivial_model (h : CubeSeparation IsNil) :
-    ∃ (Y : Type) (_ : TopologicalSpace Y) (_ : CompactSpace Y) (_ : MetrizableSpace Y)
-      (_ : Nonempty Y) (R : Y ≃ₜ Y), IsNil Y R ∧ ForwardMinimal R := by
-  let P : Fin 1 → SpecialGP := fun _ => .atom (1/2) 1 one_pos
-  obtain ⟨Y,_,_,_,_,R,ha,hm,u,U,_,hu,hs⟩ :=
-    ReverseModels.point_models arithmetic_orbit_input 1 one_pos P (1/2) (by norm_num)
-  have hne : u ≠ R u := by
-    intro he
-    have hv : (1 : ℕ) ∈ returnTimes R u U := ⟨one_pos, by simpa only
-      [iterate_one, ← he] using hu⟩
-    have hx := (hs hv).2 0
-    norm_num [P, SpecialGP.eval, integerDistance, round_eq] at hx
-  obtain ⟨A⟩ := exists_factor h ha hm hne
-  exact ⟨A.stage.X,inferInstance,inferInstance,inferInstance,⟨A.p u⟩,A.stage.T,
-    A.belongs,A.map.minimal hm⟩
-
-variable {S : Set ℕ}
-
-theorem arithmetic_of_point (h : CubeSeparation IsNil) (href : Refinable)
-    (hr : Pointwise (IsPro IsNil) S) : NilBohrRecurrent S := by
-  apply (arithmetic_pointwise_iff S).mpr
-  intro X _ _ _ _ T ha hm x U ho hx
-  by_cases he : x = T x
-  · obtain ⟨Y,_,_,_,_,R,hR,hmR⟩ := nontrivial_model h
-    obtain ⟨d,hd,hpos,_⟩ := hr Y R (isPro_of_mem hR) hmR
-      Classical.ofNonempty univ isOpen_univ (mem_univ _)
-    have hfix : Function.IsFixedPt T x := he.symm
-    exact ⟨d,hd,hpos,by rwa [(hfix.iterate d).eq]⟩
-  exact hr X T (pro_of_separated h href ha hm (exists_factor h ha hm he)) hm x U ho hx
-
-theorem arithmetic_of_multiple_returns (h : CubeSeparation IsNil) (href : Refinable)
-    (hr : Multiple (IsPro IsNil) S) : NilBohrRecurrent S := by
-  apply (arithmetic_multiple_iff S).mpr
-  intro X _ _ _ _ T ha hm U ho hne ℓ hℓ
-  obtain ⟨x,hx⟩ := hne
-  by_cases he : x = T x
-  · obtain ⟨Y,_,_,_,_,R,hR,hmR⟩ := nontrivial_model h
-    obtain ⟨d,hd,hpos,_⟩ := hr Y R (isPro_of_mem hR) hmR
-      univ isOpen_univ univ_nonempty ℓ hℓ
-    have hfix : Function.IsFixedPt T x := he.symm
-    refine ⟨d,hd,hpos,x,fun j _ => ?_⟩
-    rwa [(hfix.iterate (j*d)).eq]
-  exact hr X T (pro_of_separated h href ha hm (exists_factor h ha hm he)) hm U ho ⟨x,hx⟩ ℓ hℓ
-
-/-- Proposition 4.2 without the identification of polynomial shift
-subsystems as individual Lie nilsystems. -/
-theorem proposition42 (hc : Theorem41 IsNil) (h : CubeSeparation IsNil)
-    (href : Refinable) (S : Set ℕ) :
-    (NilBohrRecurrent S ↔ Pointwise (IsPro IsNil) S) ∧
-    (Pointwise (IsPro IsNil) S ↔ Multiple (IsPro IsNil) S) :=
-  ⟨⟨theorem41_iff.mp (pro_theorem41_iff.mpr hc) S, arithmetic_of_point h href⟩,
-    ⟨fun hr => pro_multiple_of_theorem41 hc (arithmetic_of_point h href hr),
-      fun hr => theorem41_iff.mp (pro_theorem41_iff.mpr hc) S
-        (arithmetic_of_multiple_returns h href hr)⟩⟩
-
-theorem proposition42_of_structure (hc : CoordinateInput) (h : V4.StructureInput)
-    (href : Refinable) (S : Set ℕ) :
-    (NilBohrRecurrent S ↔ Pointwise (IsPro IsNil) S) ∧
-    (Pointwise (IsPro IsNil) S ↔ Multiple (IsPro IsNil) S) :=
-  proposition42 (theorem41_of_coordinates hc) (V4.cubes_of_structure h) href S
-
-end NilBohr.PolySeparation
-end
 end
 
 /-! ## FaceRelation -/
@@ -17757,6 +17617,11501 @@ end FiniteOrderInput
 end NilBohr
 end
 
+/-! ## HKMDistal -/
+
+/-!
+# Distal actions by independent powers
+
+For a system with a finite order, the pointwise closure of any group of
+coordinatewise powers consists of invertible maps. Its elements do not
+have to be continuous. We use right multiplication, which is continuous
+for the topology of pointwise convergence.
+-/
+
+section
+
+namespace NilBohr.HKM
+
+open Set Function FiberRecurrence Face
+
+variable {X ι : Type} [TopologicalSpace X]
+
+/-- A pair of distinct points remains in a closed subset disjoint from
+the diagonal under every common iterate. -/
+def Distal (T : X ≃ₜ X) : Prop :=
+  ∀ x y : X, x ≠ y → ∃ D : Set (X × X), IsClosed D ∧ (∀ z, (z,z) ∉ D) ∧
+    ∀ k : ℤ, ((T ^ k) x,(T ^ k) y) ∈ D
+
+theorem distal_of_order [CompactSpace X] [T2Space X] {T : X ≃ₜ X} {n : ℕ}
+    (h : ∀ x y, Rel T n x y → x = y) : Distal T := by
+  intro x y hne
+  have hf : FactorMap T T id := ⟨continuous_id, surjective_id,fun _ => rfl⟩
+  obtain ⟨D,hd,hxy,hdis,_,hshift⟩ := disjoint_pair hf h x y hne
+  exact ⟨D,hd,hdis,hshift _ _ hxy⟩
+
+/-- A family of continuous powers with exponents given by the weights
+in S, closed pointwise in the space of all maps. -/
+def envelope (T : X ≃ₜ X) (S : Set (ι → ℤ)) : Set ((ι → X) → ι → X) :=
+  closure ((fun w => ⇑(skew T w)) '' S)
+
+theorem stable {T : X ≃ₜ X} {S : Set (ι → ℤ)} {A : Set (ι → X)}
+    (hc : IsClosed A) (h : ∀ w ∈ S, MapsTo (skew T w) A A)
+    {p : (ι → X) → ι → X} (hp : p ∈ envelope T S) : MapsTo p A A := by
+  intro z hz
+  refine closure_minimal (t := (fun q => q z) ⁻¹' A) ?_
+    (hc.preimage (continuous_apply z)) hp
+  rintro _ ⟨w,hw,rfl⟩
+  exact h w hw hz
+
+theorem closed_comp {T : X ≃ₜ X} {S : Set (ι → ℤ)}
+    (ha : ∀ a ∈ S, ∀ b ∈ S, a + b ∈ S)
+    {p q} (hp : p ∈ envelope T S) (hq : q ∈ envelope T S) : p ∘ q ∈ envelope T S := by
+  have hc : Continuous (fun f : (ι → X) → ι → X => f ∘ q) :=
+    continuous_pi fun z => continuous_apply _
+  refine closure_minimal (t := (fun f => f ∘ q) ⁻¹' envelope T S) ?_
+    (isClosed_closure.preimage hc) hp
+  rintro _ ⟨a,ha',rfl⟩
+  have hc' : Continuous (fun f : (ι → X) → ι → X => (skew T a) ∘ f) :=
+    continuous_pi fun z => (skew T a).continuous.comp (continuous_apply _)
+  refine MapsTo.closure ?_ hc' hq
+  rintro _ ⟨b,hb,rfl⟩
+  exact ⟨a+b,ha a ha' b hb,funext fun v => funext fun i =>
+    (zpow_zpow_apply T (a i) (b i) (v i)).symm⟩
+
+theorem Distal.idempotent {T : X ≃ₜ X} (hd : Distal T) {S : Set (ι → ℤ)}
+    {p} (hp : p ∈ envelope T S) (h : p ∘ p = p) : p = id := by
+  funext v i
+  by_contra hne
+  obtain ⟨D,hc,hdis,hD⟩ := hd _ _ hne
+  have hmem : (p (p v) i,p v i) ∈ D := by
+    let f := fun q : (ι → X) → ι → X => (q (p v) i,q v i)
+    have hf : Continuous f := ((continuous_apply i).comp (continuous_apply _)).prodMk
+      ((continuous_apply i).comp (continuous_apply _))
+    refine closure_minimal (t := f ⁻¹' D) ?_ (hc.preimage hf) hp
+    rintro _ ⟨a,_,rfl⟩
+    exact hD (a i)
+  have he : p (p v) = p v := congrFun h v
+  rw [he] at hmem
+  exact hdis _ hmem
+
+variable [CompactSpace X] [T2Space X]
+
+theorem Distal.inverse {T : X ≃ₜ X} (hd : Distal T) {S : Set (ι → ℤ)}
+    (ha : ∀ a ∈ S, ∀ b ∈ S, a + b ∈ S) {p} (hp : p ∈ envelope T S) :
+    ∃ q ∈ envelope T S, q ∘ p = id ∧ p ∘ q = id := by
+  let E := envelope T S
+  let : Semigroup ((ι → X) → ι → X) :=
+    { mul := fun f g => f ∘ g, mul_assoc := fun _ _ _ => rfl }
+  have hc : ∀ g : (ι → X) → ι → X, Continuous (· * g) :=
+    fun g => continuous_pi fun z => continuous_apply (g z)
+  let J := (fun q : (ι → X) → ι → X => q * p) '' E
+  have hJ : IsCompact J := isClosed_closure.isCompact.image (hc p)
+  have hmul : ∀ f ∈ J, ∀ g ∈ J, f * g ∈ J := by
+    rintro _ ⟨r,hr,rfl⟩ _ ⟨s,hs,rfl⟩
+    exact ⟨_, closed_comp ha (closed_comp ha hr hp) hs, rfl⟩
+  obtain ⟨e, ⟨q,hq,he⟩, hid⟩ := exists_idempotent_in_compact_subsemigroup hc J
+    ⟨_, p, hp, rfl⟩ hJ hmul
+  subst e
+  have hqp : q ∘ p = id := hd.idempotent (closed_comp ha hq hp) hid
+  refine ⟨q,hq,hqp,hd.idempotent (closed_comp ha hp hq) ?_⟩
+  funext v
+  exact congrArg p (congrFun hqp (q v))
+
+theorem Distal.reflect_mem {T : X ≃ₜ X} (hd : Distal T) {S : Set (ι → ℤ)}
+    (ha : ∀ a ∈ S, ∀ b ∈ S, a + b ∈ S)
+    (A : Set (ι → X)) (hc : IsClosed A) (h : ∀ w ∈ S, MapsTo (skew T w) A A)
+    (v z : ι → X) (hz : z ∈ closure ((fun w => skew T w v) '' S))
+    (hA : z ∈ A) : v ∈ A := by
+  have he : z ∈ (fun q => q v) '' envelope T S := by
+    refine closure_minimal ?_ (isClosed_closure.isCompact.image (continuous_apply v)).isClosed hz
+    rintro _ ⟨w,hw,rfl⟩
+    exact ⟨_, subset_closure ⟨w,hw,rfl⟩,rfl⟩
+  obtain ⟨p,hp,rfl⟩ := he
+  obtain ⟨q,hq,hqp,_⟩ := hd.inverse ha hp
+  exact (show q (p v) = v from congrFun hqp v) ▸ stable hc h hq hA
+
+/-- On a distal system the face orbit is minimal even for a point
+outside the space of dynamical cubes. -/
+theorem Distal.face_reflect {T : X ≃ₜ X} (hd : Distal T)
+    (A : Set (Cube ι X)) (hc : IsClosed A)
+    (h : ∀ w, MapsTo (face T w) A A)
+    (v z : Cube ι X) (hz : z ∈ closure (range fun w => face T w v))
+    (hA : z ∈ A) : v ∈ A := by
+  let S := range (fun w : ι → ℤ => fun s : Finset ι => ∑ i ∈ s, w i)
+  have ha : ∀ a ∈ S, ∀ b ∈ S, a + b ∈ S := by
+    rintro _ ⟨w,rfl⟩ _ ⟨u,rfl⟩
+    exact ⟨w+u,by funext s; simp [Finset.sum_add_distrib]⟩
+  refine hd.reflect_mem ha A hc ?_ v z (closure_mono ?_ hz) hA
+  · rintro _ ⟨w,rfl⟩
+    exact h w
+  · rintro _ ⟨w,rfl⟩
+    exact ⟨_,⟨w,rfl⟩,rfl⟩
+
+end NilBohr.HKM
+end
+
+/-! ## HKMCorners -/
+
+/-!
+# Completion of dynamical corners and uniqueness
+
+We prove completion by applying face motions one axis at a time. This
+makes the entire boundary below the final vertex constant. At each
+step we take a limit of face motions with one weight zero. Previously
+normalized boundary faces therefore remain constant. Distality allows
+us to reverse the limiting motion.
+-/
+
+section
+
+namespace NilBohr.HKM
+
+open Set Function FiberRecurrence Face
+
+variable {X : Type} [TopologicalSpace X] {n : ℕ}
+
+/-- All lower faces are dynamical cubes. Repeating a face along the omitted
+axis gives a convenient dimension-preserving formulation. -/
+def Corner (T : X ≃ₜ X) (v : V n X) : Prop :=
+  ∀ i : Fin n, eraseFace i v ∈ Q T (Fin n)
+
+def upToTop (v u : V n X) : Prop :=
+  ∀ s, s ≠ Finset.univ → v s = u s
+
+theorem corner_closed (T : X ≃ₜ X) :
+    IsClosed {v : V n X | Corner T v} := by
+  refine forall_closed fun i => isClosed_closure.preimage ?_
+  exact continuous_pi fun s => continuous_apply _
+
+theorem Corner.shift {T : X ≃ₜ X} {v : V n X} (h : Corner T v) (w : Fin n → ℤ) :
+    Corner T (face T w v) := by
+  intro i
+  have he : eraseFace i (face T w v) = face T (eraseWeight i w) (eraseFace i v) := by
+    funext s
+    change (T ^ (∑ j ∈ s.erase i, w j)) (v (s.erase i)) =
+      (T ^ (∑ j ∈ s, eraseWeight i w j)) (v (s.erase i))
+    rw [eraseWeight_eq]
+  rw [he]
+  exact face_Q T _ (h i)
+
+theorem upToTop.shift {T : X ≃ₜ X} {v u : V n X} (h : upToTop v u) (w : Fin n → ℤ) :
+    upToTop (face T w v) (face T w u) :=
+  fun s hs => congrArg (T ^ (∑ i ∈ s, w i)) (h _ hs)
+
+variable [CompactSpace X] [T2Space X]
+
+/-- Normalize one lower face without losing the equalities across that axis. -/
+theorem normalize_one (T : X ≃ₜ X) (hm : ForwardMinimal T)
+    (i : Fin n) (v : V n X) (hv : Corner T v) :
+    ∃ u ∈ closure (range fun w => face T w v), (∀ s : Finset (Fin n), u (s.erase i) = v ∅) ∧
+      ∀ s, v s = v (s.erase i) → u s = u (s.erase i) := by
+  let K := closure {z : V n X | ∃ w : Fin n → ℤ, w i = 0 ∧ z = face T w v}
+  have hc : IsClosed K := isClosed_closure
+  have he : Continuous (eraseFace i : V n X → V n X) :=
+    continuous_pi fun _ => continuous_apply _
+  let B := closure (range fun w => face T w (eraseFace i v))
+  have hB : (fun _ => v ∅) ∈ B := by
+    have hstab (w : Fin n → ℤ) : MapsTo (face T w) B B := by
+      apply MapsTo.closure _ (face T _).continuous
+      rintro _ ⟨a,rfl⟩
+      exact ⟨w+a,(shift_add T _ _ _).symm⟩
+    refine recover_constant T hm _ B isClosed_closure hstab ?_ (eraseFace i v)
+      (subset_closure ⟨0, face_zero T _⟩) (by simp [eraseFace])
+    apply closure_minimal _ isClosed_closure
+    rintro _ ⟨w,rfl⟩
+    exact face_Q T w (hv i)
+  have him : (fun _ => v ∅) ∈ eraseFace i '' K := by
+    refine closure_minimal ?_ ((hc.isCompact.image he).isClosed.preimage he) hB
+    rintro _ ⟨w,rfl⟩
+    refine ⟨_,subset_closure ⟨eraseWeight i w, by simp [eraseWeight],rfl⟩,?_⟩
+    funext s
+    change (T ^ (∑ j ∈ s.erase i, eraseWeight i w j)) (v (s.erase i)) =
+      (T ^ (∑ j ∈ s.erase i,w j)) (v ((s.erase i).erase i))
+    rw [eraseWeight_eq, Finset.erase_idem]
+  obtain ⟨u,hu,hue⟩ := him
+  refine ⟨u, closure_mono ?_ hu, fun s => congrFun hue s, ?_⟩
+  · rintro _ ⟨w,_,rfl⟩
+    exact ⟨w,rfl⟩
+  · intro s hs
+    refine closure_minimal (t := {z : V n X | z s = z (s.erase i)}) ?_
+      (isClosed_eq (continuous_apply _) (continuous_apply _)) hu
+    rintro _ ⟨w,hw,rfl⟩
+    change (T ^ (∑ j ∈ s,w j)) (v s) = (T ^ (∑ j ∈ s.erase i,w j)) (v (s.erase i))
+    rw [Finset.sum_erase _ hw, hs]
+
+/-- A corner can be made constant on every vertex except the top by
+a pointwise limit of face actions. -/
+theorem normalize (T : X ≃ₜ X) (hm : ForwardMinimal T) (v : V n X) (hv : Corner T v) :
+    ∃ u ∈ closure (range fun w => face T w v), upToTop u (fun _ => v ∅) := by
+  let K := closure (range fun w => face T w v)
+  have hK (w) : MapsTo (face T w) K K := by
+    apply MapsTo.closure _ (face T _).continuous
+    rintro _ ⟨a,rfl⟩
+    exact ⟨w+a,(shift_add T _ _ _).symm⟩
+  have hbase (u) (hu : u ∈ K) : u ∅ = v ∅ := by
+    refine closure_minimal (t := {z : V n X | z ∅ = v ∅}) ?_
+      (isClosed_eq (continuous_apply _) continuous_const) hu
+    rintro _ ⟨w,rfl⟩
+    change (T ^ (∑ i ∈ (∅ : Finset (Fin n)), w i)) (v ∅) = v ∅
+    simp
+  have hin (u) (hu : u ∈ K) : Corner T u := by
+    refine closure_minimal ?_ (corner_closed T) hu
+    rintro _ ⟨w,rfl⟩
+    exact hv.shift w
+  have haux (A : Finset (Fin n)) : ∃ u ∈ K, ∀ s, ¬ A ⊆ s → u s = v ∅ := by
+    induction A using Finset.induction_on with
+    | empty => exact ⟨_, subset_closure ⟨0,rfl⟩, by simp⟩
+    | @insert i A hi ih =>
+      obtain ⟨u,hu,hA⟩ := ih
+      obtain ⟨z,hz,hz₀,he⟩ := normalize_one T hm i u (hin u hu)
+      refine ⟨z,closure_minimal ?_ isClosed_closure hz,?_⟩
+      · rintro _ ⟨w,rfl⟩
+        exact hK w hu
+      · intro s hs
+        rw [← hbase _ hu, ← hz₀ s]
+        by_cases his : i ∈ s
+        · have hh : ¬ A ⊆ s := fun hA => hs (Finset.insert_subset his hA)
+          have hh' : ¬ A ⊆ s.erase i := fun hA => hh (hA.trans (Finset.erase_subset _ _))
+          exact he s ((hA _ hh).trans (hA _ hh').symm)
+        · rw [Finset.erase_eq_of_notMem his]
+  obtain ⟨u,hu,he⟩ := haux Finset.univ
+  exact ⟨u,hu,fun s hs => he s (fun h => hs (Finset.Subset.antisymm (Finset.subset_univ _) h))⟩
+
+/-- Every compatible corner in a minimal distal system can be completed. -/
+theorem complete {T : X ≃ₜ X} (hm : ForwardMinimal T) (hd : Distal T)
+    (v : V n X) (hv : Corner T v) :
+    ∃ u ∈ Q T (Fin n), upToTop v u := by
+  let A := {p : V n X × V n X | p.2 ∈ Q T (Fin n) ∧ upToTop p.1 p.2}
+  have hc : IsClosed A := (isClosed_closure.preimage continuous_snd).inter
+    (forall_closed fun s => forall_closed fun _ => isClosed_eq
+      ((continuous_apply s).comp continuous_fst) ((continuous_apply s).comp continuous_snd))
+  let B := Prod.fst '' A
+  have hB : IsClosed B := (hc.isCompact.image continuous_fst).isClosed
+  obtain ⟨z,hz,he⟩ := normalize T hm v hv
+  have hvB : v ∈ B := by
+    refine hd.face_reflect B hB ?_ _ _ hz ⟨(z,fun _ => v ∅), ⟨constant_Q T _,he⟩,rfl⟩
+    rintro w _ ⟨⟨a,b⟩,⟨hb,hab⟩,rfl⟩
+    exact ⟨(face T w a, face T w b), ⟨face_Q _ _ hb,hab.shift w⟩,rfl⟩
+  obtain ⟨⟨a,b⟩,⟨hb,hab⟩,ha⟩ := hvB
+  change a = v at ha
+  exact ⟨b,hb,ha ▸ hab⟩
+
+/-- If the one-exception cube test is trivial in dimension n then the
+top vertex is uniquely determined by its boundary in that dimension. -/
+theorem unique {T : X ≃ₜ X} (hm : ForwardMinimal T)
+    (h : ∀ x y, Rel T n x y → x = y)
+    (v u : V n X) (hv : v ∈ Q T (Fin n)) (hu : u ∈ Q T (Fin n))
+    (he : upToTop v u) : v = u := by
+  classical
+  by_contra hn
+  have hne : v Finset.univ ≠ u Finset.univ := by
+    intro h'
+    apply hn
+    funext s
+    by_cases hs : s = Finset.univ
+    · exact hs.symm ▸ h'
+    · exact he s hs
+  obtain ⟨D,hD,hdis,hdiag⟩ := distal_of_order h _ _ hne
+  let W := V n X × V n X
+  let B : Set W := closure (range fun w => (face T w v, face T w u))
+  have hc : IsClosed B := isClosed_closure
+  have hB : B ⊆ {p : W | p.1 ∈ Q T (Fin n) ∧ p.2 ∈ Q T (Fin n) ∧
+      upToTop p.1 p.2 ∧ (p.1 Finset.univ, p.2 Finset.univ) ∈ D} := by
+    have hq : IsClosed {p : W | p.1 ∈ Q T (Fin n) ∧ p.2 ∈ Q T (Fin n) ∧
+        upToTop p.1 p.2 ∧ (p.1 Finset.univ, p.2 Finset.univ) ∈ D} :=
+      (isClosed_closure.preimage continuous_fst).inter
+        ((isClosed_closure.preimage continuous_snd).inter
+          ((forall_closed fun s => forall_closed fun _ => isClosed_eq
+            ((continuous_apply s).comp continuous_fst) ((continuous_apply s).comp continuous_snd)).inter
+          (hD.preimage (((continuous_apply _).comp continuous_fst).prodMk
+            ((continuous_apply _).comp continuous_snd)))))
+    apply closure_minimal _ hq
+    rintro _ ⟨w,rfl⟩
+    exact ⟨face_Q T w hv, face_Q T w hu,he.shift w, hdiag _⟩
+  have hst (w) : MapsTo (face T w) (Prod.fst '' B) (Prod.fst '' B) := by
+    let g := fun p : W => (face T w p.1,face T w p.2)
+    have hg : MapsTo g B B := by
+      apply MapsTo.closure _ (((face T w).continuous.comp continuous_fst).prodMk
+        ((face T w).continuous.comp continuous_snd))
+      rintro _ ⟨a,rfl⟩
+      exact ⟨w+a, Prod.ext (shift_add T _ _ _).symm (shift_add T _ _ _).symm⟩
+    rintro _ ⟨p,hp,rfl⟩
+    exact ⟨_,hg hp,rfl⟩
+  have h0 : v ∈ Prod.fst '' B := ⟨_,subset_closure ⟨0,rfl⟩,face_zero T _⟩
+  obtain ⟨⟨a,b⟩,hab,ha⟩ := recover_constant T hm (v ∅) (Prod.fst '' B)
+    (hc.isCompact.image continuous_fst).isClosed hst
+    (by rintro _ ⟨p,hp,rfl⟩; exact (hB hp).1) _ h0 rfl
+  change a = fun _ => v ∅ at ha
+  subst a
+  obtain ⟨_,hb,hbe,hbd⟩ := hB hab
+  have heq : cut n (b Finset.univ) (v ∅) = fun s : Finset (Fin n) => b sᶜ := by
+    funext s
+    by_cases hs : s = ∅
+    · simp [cut,hs]
+    · have hsc : sᶜ ≠ Finset.univ := by simpa using hs
+      exact (show cut n _ _ s = v ∅ by simp [cut,hs]).trans (hbe sᶜ hsc)
+  have hrel : Rel T n (b Finset.univ) (v ∅) := by
+    unfold Face.Rel
+    rw [heq]
+    exact reflect_Q T b hb
+  change (v ∅, b Finset.univ) ∈ D at hbd
+  rw [h _ _ hrel] at hbd
+  exact hdis _ hbd
+
+end NilBohr.HKM
+end
+
+/-! ## HKMNilspace -/
+
+/-!
+# The dynamical nilspace of a finite-order minimal system
+
+Vertices are subsets of the set of axes. A map of discrete cubes is a
+cube morphism precisely when it pulls back integer linear forms to
+integer affine forms. The corner condition tests the lower faces,
+with axes other than the omitted one indexed by an arbitrary bijection.
+-/
+
+section
+
+namespace NilBohr.HKM
+
+open Set Function FiberRecurrence Face
+
+abbrev Vertex (n : ℕ) := Finset (Fin n)
+
+/-- Equivalently, the pullback of each individual coordinate is integer
+affine. The displayed version tests all integer linear combinations. -/
+def CubeMap {m n : ℕ} (f : Vertex m → Vertex n) : Prop :=
+  ∀ w : Fin n → ℤ, ∃ a : ℤ, ∃ v : Fin m → ℤ, ∀ s,
+    (∑ i ∈ f s, w i) = a + ∑ i ∈ s, v i
+
+/-- Choose one of the two parallel faces and apply a map on that face. -/
+def onFace {X : Type} {n : ℕ} (g : X → X) (i : Fin n) (b : Bool) (v : V n X) : V n X :=
+  fun s => if decide (i ∈ s) = b then g (v s) else v s
+
+variable {X : Type} [TopologicalSpace X] {n m : ℕ}
+
+/-- A compact ergodic nilspace of degree at most d, on a given compact
+metrizable space. Erasing the omitted axis in a lower face repeats its
+values along that axis. This is equivalent to indexing that face by
+the remaining axes, using the composition axiom in both directions. -/
+structure Nilspace (X : Type) [TopologicalSpace X] (d : ℕ) where
+  cubes : ∀ n : ℕ, Set (V n X)
+  closed : ∀ n, IsClosed (cubes n)
+  constant : ∀ n x, (fun _ => x) ∈ cubes n
+  ergodic : ∀ v, v ∈ cubes 1
+  compose : ∀ {m n} (f : Vertex m → Vertex n), CubeMap f →
+    ∀ v ∈ cubes n, v ∘ f ∈ cubes m
+  completion : ∀ {n} (v : V n X), (∀ i : Fin n, eraseFace i v ∈ cubes n) →
+    ∃ u ∈ cubes n, upToTop v u
+  uniqueness : ∀ u ∈ cubes (d+1), ∀ v ∈ cubes (d+1), upToTop v u → v = u
+
+/-- A homeomorphism and its inverse act as translations of height one. -/
+def Translation {d : ℕ} (C : Nilspace X d) (T : X ≃ₜ X) : Prop :=
+  ∀ k : ℤ, ∀ n : ℕ, ∀ i : Fin n, ∀ b, ∀ v ∈ C.cubes n, onFace (T ^ k) i b v ∈ C.cubes n
+
+theorem map_cube (T : X ≃ₜ X) {f : Vertex m → Vertex n} (hf : CubeMap f) :
+    MapsTo (fun v => v ∘ f) (Q T (Fin n)) (Q T (Fin m)) := by
+  have hc : Continuous (fun v : V n X => v ∘ f) := continuous_pi fun _ => continuous_apply _
+  apply MapsTo.closure _ hc
+  rintro _ ⟨w,x,rfl⟩
+  obtain ⟨a,v,he⟩ := hf w
+  refine ⟨v,(T ^ a) x,?_⟩
+  funext s
+  change (T ^ (∑ i ∈ f s,w i)) x = (T ^ (∑ i ∈ s,v i)) ((T ^ a) x)
+  rw [zpow_zpow_apply,he,add_comm]
+
+theorem all_edges (T : X ≃ₜ X) (hm : ForwardMinimal T) (v : V 1 X) :
+    v ∈ Q T (Fin 1) := by
+  let f := fun x => fun s : Vertex 1 => if (0 : Fin 1) ∈ s then x else v ∅
+  have hc : Continuous f := by
+    apply continuous_pi
+    intro i
+    by_cases hi : 0 ∈ i
+    · simp only [f, hi, ↓reduceIte]
+      exact continuous_id
+    · simp only [f, hi, ↓reduceIte]
+      exact continuous_const
+  have he : v = f (v Finset.univ) := by
+    funext s
+    by_cases hs : 0 ∈ s
+    · have ht : s = Finset.univ := Finset.eq_univ_of_forall (fun i => by
+        rw [Subsingleton.elim i 0]; exact hs)
+      simp [ht,f]
+    · have ht : s = ∅ := Finset.eq_empty_of_forall_notMem fun i => by
+        rw [Subsingleton.elim i 0]; exact hs
+      simp [ht,f]
+  rw [he]
+  refine minimal_image_subset hm f hc _ isClosed_closure (v ∅) ?_ _
+  intro n
+  refine subset_closure ⟨fun i => if (0 : Fin 1) = i then (n : ℤ) else 0,v ∅,?_⟩
+  funext s
+  change (if (0 : Fin 1) ∈ s then _ else _) =
+    (T ^ (∑ i ∈ s,if (0 : Fin 1) = i then (n : ℤ) else 0)) (v ∅)
+  by_cases hs : 0 ∈ s <;> simp only [hs, Finset.sum_ite_eq, ↓reduceIte, FiberRecurrence.zpow_iterate,
+    zpow_zero, Homeomorph.one_apply]
+
+theorem onFace_cube (T : X ≃ₜ X) (k : ℤ) (i : Fin n) (b : Bool) (v : V n X)
+    (hv : v ∈ Q T (Fin n)) : onFace (T ^ k) i b v ∈ Q T (Fin n) := by
+  cases b
+  · have he : onFace (T ^ k) i false v =
+        diag T k (face T (fun j => if i = j then -k else 0) v) := by
+      funext s
+      change (if decide (i ∈ s) = false then (T ^ k) (v s) else v s) =
+        (T ^ k) ((T ^ (∑ j ∈ s,if i = j then -k else 0)) (v s))
+      by_cases hs : i ∈ s <;> simp [hs]
+    rw [he]
+    exact diag_Q T _ (face_Q T _ hv)
+  · have he : onFace (T ^ k) i true v = face T (fun j => if i = j then k else 0) v := by
+      funext s
+      change (if decide (i ∈ s) = true then (T ^ k) (v s) else v s) =
+        (T ^ (∑ j ∈ s,if i = j then k else 0)) (v s)
+      by_cases hs : i ∈ s <;> simp [hs]
+    rw [he]
+    exact face_Q T _ hv
+
+variable [CompactSpace X] [T2Space X]
+
+/-- The full nilspace axioms hold for a minimal system of finite order. -/
+def dynamical (T : X ≃ₜ X) (hm : ForwardMinimal T) (d : ℕ)
+    (h : ∀ x y, Face.Rel T (d+1) x y → x = y) : Nilspace X d where
+  cubes := fun n => Q T (Fin n)
+  closed := fun _ => isClosed_closure
+  constant := fun _ x => constant_Q T x
+  ergodic := all_edges T hm
+  compose := fun _ hf _ hv => map_cube T hf hv
+  completion := complete hm (distal_of_order h)
+  uniqueness := fun u hu v hv => unique hm h v u hv hu
+
+theorem translation (T : X ≃ₜ X) (hm : ForwardMinimal T) (d : ℕ)
+    (h : ∀ x y, Face.Rel T (d+1) x y → x = y) :
+    Translation (dynamical T hm d h) T :=
+  fun k _ i b v hv => onFace_cube T k i b v hv
+
+open TopologicalSpace ProLimits
+
+/-- A geometric input restricted to compact ergodic nilspaces endowed
+with a minimal translation of height one. -/
+def TranslationInput (K : SystemClass) : Prop :=
+  ∀ (X : Type) [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X]
+    [Nonempty X] (T : X ≃ₜ X), ForwardMinimal T →
+      ∀ d : ℕ, 0 < d → ∀ C : Nilspace X d, Translation C T → IsPro K X T
+
+theorem TranslationInput.finiteOrder {K : SystemClass} (h : TranslationInput K) :
+    FiniteOrderInput K := by
+  rintro Z _ _ _ _ R hm ⟨n,hn,he⟩
+  cases n with
+  | zero => omega
+  | succ d => exact h Z R hm d (by omega) _ (translation R hm d he)
+
+end NilBohr.HKM
+end
+
+/-! ## HKMGluing -/
+
+/-!
+# Gluing of dynamical cubes
+
+Writing a cube as two layers gives a relation on pairs of cubes. The
+relation is closed under applying the same cube motions to both layers,
+and under independent diagonal translations of the individual layers.
+For a distal system we use an inverse in the enveloping semigroup to glue
+two cubes sharing a layer.
+-/
+
+section
+
+namespace NilBohr.HKM
+
+open Set Function FiberRecurrence Face
+
+variable {X : Type} [TopologicalSpace X] {n : ℕ}
+
+def Adjacent (T : X ≃ₜ X) (a b : V n X) : Prop :=
+  (a,b) ∈ layers '' Q T (Fin (n+1))
+
+theorem Adjacent.move {T : X ≃ₜ X} {a b : V n X} (hab : Adjacent T a b)
+    (w : Fin n → ℤ) (r s : ℤ) :
+    Adjacent T (diag T r (face T w a)) (diag T s (face T w b)) := by
+  obtain ⟨v,hv,he⟩ := hab
+  obtain ⟨rfl,rfl⟩ := Prod.mk.inj he
+  refine ⟨_,diag_Q T r (face_Q T (Fin.cons (s-r) w) hv),?_⟩
+  apply Prod.ext
+  · change diag T r (lo (face T (Fin.cons (s-r) w) v)) = diag T r (face T w (lo v))
+    simp [lo_face]
+  · change diag T r (hi (face T (Fin.cons (s-r) w) v)) = diag T s (face T w (hi v))
+    simp only [hi_face,Fin.cons_zero,Fin.cons_succ]
+    funext t
+    change (T ^ r) ((T ^ (s-r)) (face T w (hi v) t)) = (T ^ s) (face T w (hi v) t)
+    rw [zpow_zpow_apply,add_sub_cancel]
+
+theorem Adjacent.swap {T : X ≃ₜ X} {a b : V n X} (hab : Adjacent T a b) :
+    Adjacent T b a := by
+  obtain ⟨v,hv,he⟩ := hab
+  obtain ⟨rfl,rfl⟩ := Prod.mk.inj he
+  let flip := fun s : Vertex (n+1) =>
+    if 0 ∈ s then s.erase 0 else insert 0 s
+  have hf : CubeMap flip := by
+    intro w
+    refine ⟨w 0,fun i => w i + if (0 : Fin (n+1)) = i then -2 * w 0 else 0,?_⟩
+    intro s
+    rw [Finset.sum_add_distrib,Finset.sum_ite_eq]
+    by_cases h : 0 ∈ s
+    · simp only [flip,h,↓reduceIte]
+      have hh := Finset.add_sum_erase s w h
+      omega
+    · simp [flip,h]
+  refine ⟨_,map_cube T hf hv,?_⟩
+  apply Prod.ext <;> funext s <;> simp [layers,lo,hi,flip]
+
+theorem adjacent_self {T : X ≃ₜ X} {v : V n X} (h : v ∈ Q T (Fin n)) :
+    Adjacent T v v := by
+  let drop := fun s : Vertex (n+1) => Finset.univ.filter (fun i : Fin n => i.succ ∈ s)
+  have hd : CubeMap drop := by
+    intro w
+    refine ⟨0,(Fin.cons 0 w : Fin (n+1) → ℤ),?_⟩
+    intro s
+    have he : (drop s).map (Fin.succEmb n) = s.erase 0 := by
+      ext i
+      cases i using Fin.cases <;> simp [drop]
+    rw [zero_add,← Finset.sum_erase s (show (Fin.cons 0 w : Fin (n+1) → ℤ) 0 = 0 by simp),← he,
+      Finset.sum_map]
+    simp
+  refine ⟨_,map_cube T hd h,?_⟩
+  have hh (s : Finset (Fin n)) : drop (insert 0 (s.map (Fin.succEmb n))) = s := by
+    ext i
+    simp [drop]
+  have hl (s : Finset (Fin n)) : drop (s.map (Fin.succEmb n)) = s := by
+    ext i
+    simp [drop]
+  exact Prod.ext (funext fun s => congrArg v (hl s)) (funext fun s => congrArg v (hh s))
+
+variable [CompactSpace X] [T2Space X]
+
+theorem adjacent_closed (T : X ≃ₜ X) :
+    IsClosed {p : V n X × V n X | Adjacent T p.1 p.2} :=
+  (isClosed_closure.isCompact.image layers_cont).isClosed
+
+private def allPowers (n : ℕ) : Set (Vertex n → ℤ) :=
+  {k | ∃ m : ℤ, ∃ w : Fin n → ℤ, ∀ s, k s = m + ∑ i ∈ s, w i}
+
+private theorem allPowers_add (n : ℕ) :
+    ∀ a ∈ allPowers n, ∀ b ∈ allPowers n, a+b ∈ allPowers n := by
+  rintro a ⟨m,w,hw⟩ b ⟨k,v,hv⟩
+  refine ⟨m+k,w+v,?_⟩
+  intro s
+  simp only [Pi.add_apply,hw,hv,Finset.sum_add_distrib]
+  omega
+
+private theorem map_pair {T : X ≃ₜ X} {p : V n X → V n X}
+    (hp : p ∈ envelope T (allPowers n)) (a b : V n X) (hab : Adjacent T a b) :
+    Adjacent T (p a) (p b) := by
+  let f := fun q : V n X → V n X => (q a,q b)
+  have hc : Continuous f := (continuous_apply _).prodMk (continuous_apply _)
+  refine closure_minimal (t := f ⁻¹' {z | Adjacent T z.1 z.2}) ?_
+    ((adjacent_closed T).preimage hc) hp
+  rintro _ ⟨k,⟨m,w,hw⟩,rfl⟩
+  have he (z : V n X) : skew T k z = diag T m (face T w z) := by
+    funext s
+    change (T ^ k s) (z s) = (T ^ m) ((T ^ (∑ i ∈ s,w i)) (z s))
+    rw [hw,zpow_zpow_apply]
+  change Adjacent T (skew T k a) (skew T k b)
+  rw [he,he]
+  exact hab.move w m m
+
+/-- Every adjacent pair is obtained by evaluating a pointwise limit of
+simultaneous cube motions, with independent diagonal offsets. -/
+private theorem pair_motion {T : X ≃ₜ X} (hm : ForwardMinimal T)
+    (x : X) {a b : V n X} (hab : Adjacent T a b) :
+    ∃ p q : V n X → V n X, q ∈ envelope T (allPowers n) ∧
+      p (fun _ => x) = a ∧ q (fun _ => x) = b ∧
+      ∀ c d, Adjacent T c d → Adjacent T (p c) (q d) := by
+  let F := V n X → V n X
+  let B := {z : F × F | z.2 ∈ envelope T (allPowers n) ∧
+    ∀ c d, Adjacent T c d → Adjacent T (z.1 c) (z.2 d)}
+  have hc : IsClosed B := (isClosed_closure.preimage continuous_snd).inter
+    (forall_closed fun c => forall_closed fun d => forall_closed fun _ =>
+      (adjacent_closed T).preimage (((continuous_apply c).comp continuous_fst).prodMk
+        ((continuous_apply d).comp continuous_snd)))
+  let ev := fun z : F × F => (z.1 (fun _ => x),z.2 (fun _ => x))
+  have he : Continuous ev := ((continuous_apply _).comp continuous_fst).prodMk
+    ((continuous_apply _).comp continuous_snd)
+  have hp : IsClosed (ev '' B) := (hc.isCompact.image he).isClosed
+  have hmem : (a,b) ∈ ev '' B := by
+    obtain ⟨v,hv,heq⟩ := hab
+    rw [← heq]
+    refine closure_minimal (t := layers ⁻¹' (ev '' B)) ?_ (hp.preimage layers_cont) hv
+    rintro _ ⟨w,y,rfl⟩
+    let f : X → V (n+1) X := fun u => face T w (fun _ => u)
+    have hf : Continuous f := (face T w).continuous.comp (continuous_pi fun _ => continuous_id)
+    refine minimal_image_subset hm f hf (layers ⁻¹' (ev '' B))
+      (hp.preimage layers_cont) x ?_ y
+    intro m
+    let v' := fun i : Fin n => w i.succ
+    let p := fun z : V n X => diag T m (face T v' z)
+    let q := fun z : V n X => diag T (w 0 + m) (face T v' z)
+    refine ⟨(p,q),⟨?_,fun c d h => h.move v' _ _⟩,?_⟩
+    · let k := fun s : Vertex n => (w 0 + m) + ∑ i ∈ s, v' i
+      refine subset_closure ⟨k,⟨_,v',fun _ => rfl⟩,?_⟩
+      exact funext fun z => funext fun s =>
+        (zpow_zpow_apply T (w 0 + m) (∑ i ∈ s, v' i) (z s)).symm
+    · apply Prod.ext
+      · change diag T m (face T v' (fun _ => x)) = lo (face T w (fun _ => T^[m] x))
+        rw [lo_face,diag_comm]
+        exact congrArg (face T v') (funext fun _ => FiberRecurrence.zpow_iterate T m x)
+      · change diag T (w 0 + m) (face T v' (fun _ => x)) = hi (face T w (fun _ => T^[m] x))
+        rw [hi_face]
+        have hh : (fun _ : Vertex n => T^[m] x) = diag T m (fun _ => x) :=
+          funext fun _ => (FiberRecurrence.zpow_iterate T m x).symm
+        unfold hi
+        rw [hh,← diag_comm]
+        exact funext fun _ => (zpow_zpow_apply T (w 0) _ _).symm
+  obtain ⟨⟨p,q⟩,⟨hq,hpq⟩,heq⟩ := hmem
+  exact ⟨p,q,hq,(Prod.mk.inj heq).1,(Prod.mk.inj heq).2,hpq⟩
+
+/-- Two cubes agreeing on a common layer can be concatenated. -/
+theorem Adjacent.glue {T : X ≃ₜ X} (hm : ForwardMinimal T) (hd : Distal T)
+    {a b c : V n X} (hab : Adjacent T a b) (hbc : Adjacent T b c) :
+    Adjacent T a c := by
+  obtain ⟨p,q,hq,ha,hb,hpq⟩ := pair_motion hm (a ∅) hab
+  obtain ⟨r,hr,hrq,hqr⟩ := hd.inverse (allPowers_add n) hq
+  have hrb : r b = fun _ => a ∅ := by
+    rw [← hb]
+    exact congrFun hrq _
+  have h := hpq _ _ (map_pair hr b c hbc)
+  rwa [hrb,ha,show q (r c) = c from congrFun hqr c] at h
+
+end NilBohr.HKM
+end
+
+/-! ## HKMTransport -/
+
+/-!
+# Transport between fibers of the highest-order projection
+
+A pair in a fiber determines a unique vertical motion through every
+point by completing one cube. Continuity follows from compactness
+and uniqueness. Since the system is minimal, commuting with T then
+determines the motion from one of its values.
+-/
+
+section
+
+namespace NilBohr.HKM
+
+open Set Function FiberRecurrence Face
+
+variable {X : Type} {d : ℕ}
+
+/-- A single exception at the top vertex. -/
+def tip (d : ℕ) (x y : X) : V d X :=
+  fun s => if s = Finset.univ then y else x
+
+def tailSet (s : Vertex (d+1)) : Vertex d :=
+  Finset.univ.filter (fun i : Fin d => i.succ ∈ s)
+
+theorem tailSet_lo (s : Vertex d) : tailSet (s.map (Fin.succEmb d)) = s := by
+  ext i
+  simp [tailSet]
+
+theorem tailSet_hi (s : Vertex d) : tailSet (insert 0 (s.map (Fin.succEmb d))) = s := by
+  ext i
+  simp [tailSet]
+
+def stack (a b : V d X) : V (d+1) X :=
+  fun s => if 0 ∈ s then b (tailSet s) else a (tailSet s)
+
+theorem layers_stack (a b : V d X) : layers (stack a b) = (a,b) := by
+  apply Prod.ext <;> funext s <;>
+    simp [layers, lo, hi, stack, tailSet_lo, tailSet_hi]
+
+theorem stack_layers (v : V (d+1) X) : stack (lo v) (hi v) = v :=
+  layers_injective (layers_stack _ _)
+
+theorem eq_top (s : Vertex (d+1)) :
+    s = Finset.univ ↔ 0 ∈ s ∧ tailSet s = Finset.univ := by
+  constructor
+  · rintro rfl
+    simp [tailSet]
+  · rintro ⟨h0,he⟩
+    apply Finset.eq_univ_of_forall
+    intro i
+    cases i using Fin.cases with
+    | zero => exact h0
+    | succ j =>
+      have h : j ∈ tailSet s := he.symm ▸ Finset.mem_univ _
+      exact (Finset.mem_filter.mp h).2
+
+variable [TopologicalSpace X]
+
+theorem adjacent_iff (T : X ≃ₜ X) (a b : V d X) :
+    Adjacent T a b ↔ stack a b ∈ Q T (Fin (d+1)) := by
+  constructor
+  · rintro ⟨v,hv,he⟩
+    obtain ⟨rfl,rfl⟩ := Prod.mk.inj he
+    rwa [stack_layers]
+  · intro h
+    exact ⟨_,h,layers_stack a b⟩
+
+theorem tip_iff (T : X ≃ₜ X) (x y : X) :
+    tip d x y ∈ Q T (Fin d) ↔ Face.Rel T d y x := by
+  have he : (fun s : Vertex d => tip d x y sᶜ) = cut d y x := by
+    funext s
+    simp [tip,cut]
+  have he' : (fun s : Vertex d => cut d y x sᶜ) = tip d x y := by
+    funext s
+    simp [tip,cut]
+  unfold Face.Rel
+  exact ⟨fun h => he ▸ reflect_Q T _ h, fun h => he' ▸ reflect_Q T _ h⟩
+
+theorem duplicate (T : X ≃ₜ X) {a : V d X} (ha : a ∈ Q T (Fin d)) :
+    stack a a ∈ Q T (Fin (d+1)) :=
+  (adjacent_iff _ _ _).mp (adjacent_self ha)
+
+theorem two_colors (T : X ≃ₜ X) (hm : ForwardMinimal T) (x z : X) :
+    (fun s : Vertex (d+1) => if 0 ∈ s then z else x) ∈ Q T (Fin (d+1)) := by
+  let f := fun s : Vertex (d+1) => if 0 ∈ s then (Finset.univ : Vertex 1) else ∅
+  have hf : CubeMap f := by
+    intro w
+    refine ⟨0,fun i => if 0 = i then (∑ j,w j) else 0,?_⟩
+    intro s
+    by_cases h : 0 ∈ s <;> simp [h,f]
+  let v := fun s : Vertex 1 => if (0 : Fin 1) ∈ s then z else x
+  have he : v ∘ f = fun s => if 0 ∈ s then z else x := by
+    funext s
+    by_cases h : 0 ∈ s <;> simp [v,f,h]
+  exact he ▸ map_cube T hf (all_edges T hm v)
+
+theorem tip_corner {T : X ≃ₜ X} (hm : ForwardMinimal T) {x y : X}
+    (h : Face.Rel T d y x) (z : X) : Corner T (stack (tip d x y) (tip d z z)) := by
+  intro i
+  cases i using Fin.cases with
+  | zero =>
+    have he : eraseFace 0 (stack (tip d x y) (tip d z z)) = stack (tip d x y) (tip d x y) := by
+      funext s
+      have htail : tailSet (s.erase 0) = tailSet s := by
+        ext j
+        simp [tailSet]
+      simp [eraseFace,stack,htail]
+    rw [he]
+    exact duplicate T ((tip_iff T x y).mpr h)
+  | succ j =>
+    have he : eraseFace j.succ (stack (tip d x y) (tip d z z)) =
+        fun s => if 0 ∈ s then z else x := by
+      funext s
+      have ht : tailSet (s.erase j.succ) ≠ Finset.univ := by
+        intro he
+        have hh : j ∈ tailSet (s.erase j.succ) := he.symm ▸ Finset.mem_univ _
+        simp [tailSet] at hh
+      simp [eraseFace,stack,tip,ht,(Fin.succ_ne_zero j).symm]
+    rw [he]
+    exact two_colors T hm _ _
+
+/-- A pair of tips on opposite faces of a (d+1)-cube. -/
+def Parallel (T : X ≃ₜ X) (d : ℕ) (x y z w : X) : Prop :=
+  Adjacent T (tip d x y) (tip d z w)
+
+omit [TopologicalSpace X] in
+theorem stack_agree (x y z w u : X) :
+    upToTop (stack (tip d x y) (tip d z w)) (stack (tip d x y) (tip d z u)) := by
+  intro s hs
+  by_cases h0 : 0 ∈ s
+  · have htail : tailSet s ≠ Finset.univ := fun he => hs ((eq_top s).mpr ⟨h0,he⟩)
+    simp [stack,tip,h0,htail]
+  · simp [stack,h0]
+
+variable [CompactSpace X] [T2Space X] {T : X ≃ₜ X}
+
+theorem parallel_exists_unique (hm : ForwardMinimal T)
+    (h : ∀ x y, Face.Rel T (d+1) x y → x = y)
+    {x y : X} (hr : Face.Rel T d y x) (z : X) :
+    ∃! w, Parallel T d x y z w := by
+  obtain ⟨v,hv,he⟩ := complete hm (distal_of_order h) _ (tip_corner hm hr z)
+  let w := v Finset.univ
+  have heq : stack (tip d x y) (tip d z w) = v := by
+    funext s
+    by_cases ht : s = Finset.univ
+    · subst s
+      have hh : tailSet (Finset.univ : Vertex (d+1)) = Finset.univ :=
+        ((eq_top _).mp rfl).2
+      simp [stack,w,tip,hh]
+    · exact (stack_agree x y z w z s ht).trans (he s ht)
+  refine ⟨w,(adjacent_iff _ _ _).mpr (heq.symm ▸ hv),?_⟩
+  intro u hu
+  have hmatch := unique hm h _ _ ((adjacent_iff _ _ _).mp hu)
+    ((adjacent_iff _ _ _).mp (show Parallel T d x y z w from (adjacent_iff _ _ _).mpr
+      (heq.symm ▸ hv))) (stack_agree x y z u w)
+  have hh : tailSet (Finset.univ : Vertex (d+1)) = Finset.univ := ((eq_top _).mp rfl).2
+  simpa [stack,tip,hh] using congrFun hmatch Finset.univ
+
+/-- We need the value of d only to be positive for the top structure
+group to be defined over genuine edges. -/
+structure FiniteOrder (T : X ≃ₜ X) (d : ℕ) : Prop where
+  minimal : ForwardMinimal T
+  order : ∀ x y, Face.Rel T (d+1) x y → x = y
+  pos : 0 < d
+
+omit [CompactSpace X] [T2Space X] in
+theorem Parallel.right {x y z w : X} (h : Parallel T d x y z w) :
+    Face.Rel T d w z := by
+  obtain ⟨v,hv,he⟩ := Adjacent.swap h
+  have heq : lo v = tip d z w := (Prod.mk.inj he).1
+  exact (tip_iff _ _ _).mp (heq ▸ lower_Q T hv)
+
+omit [CompactSpace X] [T2Space X] in
+theorem Parallel.translate {x y z w : X} (h : Parallel T d x y z w) (n : ℤ) :
+    Parallel T d x y ((T ^ n) z) ((T ^ n) w) := by
+  have he := Adjacent.move h 0 0 n
+  rw [face_zero,face_zero] at he
+  have hh : tip d ((T ^ n) z) ((T ^ n) w) = diag T n (tip d z w) := by
+    funext s
+    change (if s = Finset.univ then _ else _) =
+      (T ^ n) (if s = Finset.univ then _ else _)
+    split <;> rfl
+  unfold Parallel
+  rw [hh]
+  exact he
+
+theorem parallel_closed (T : X ≃ₜ X) (d : ℕ) :
+    IsClosed {p : (X × X) × X × X | Parallel T d p.1.1 p.1.2 p.2.1 p.2.2} := by
+  have hc : Continuous (fun z : X × X => tip d z.1 z.2) := by
+    apply continuous_pi
+    intro s
+    by_cases hs : s = Finset.univ
+    · simp only [tip, hs, ↓reduceIte]
+      exact continuous_snd
+    · simp only [tip, hs, ↓reduceIte]
+      exact continuous_fst
+  exact (adjacent_closed T).preimage ((hc.comp continuous_fst).prodMk (hc.comp continuous_snd))
+
+namespace FiniteOrder
+
+variable (H : FiniteOrder T d)
+
+noncomputable def motion {x y : X} (h : Face.Rel T d y x) : X → X :=
+  fun z => Classical.choose (parallel_exists_unique H.minimal H.order h z)
+
+theorem parallel {x y : X} (h : Face.Rel T d y x) (z : X) :
+    Parallel T d x y z (H.motion h z) :=
+  (Classical.choose_spec (parallel_exists_unique H.minimal H.order h z)).1
+
+theorem motion_eq {x y : X} (h : Face.Rel T d y x) {z w : X} (hp : Parallel T d x y z w) :
+    H.motion h z = w :=
+  ((Classical.choose_spec (parallel_exists_unique H.minimal H.order h z)).2 w hp).symm
+
+theorem motion_self {x y : X} (h : Face.Rel T d y x) : H.motion h x = y :=
+  H.motion_eq h (adjacent_self ((tip_iff _ _ _).mpr h))
+
+theorem motion_translate {x y : X} (h : Face.Rel T d y x) (k : ℤ) (z : X) :
+    H.motion h ((T ^ k) z) = (T ^ k) (H.motion h z) :=
+  H.motion_eq h ((H.parallel h z).translate k)
+
+theorem motion_cont {x y : X} (h : Face.Rel T d y x) : Continuous (H.motion h) := by
+  apply continuous_of_isClosed_graph
+  have he : (H.motion h).graph =
+      {p : X × X | Parallel T d x y p.1 p.2} := by
+    ext p
+    constructor
+    · intro hp
+      change H.motion h p.1 = p.2 at hp
+      change Parallel T d x y p.1 p.2
+      rw [← hp]
+      exact H.parallel h _
+    · intro hp
+      exact H.motion_eq h hp
+  rw [he]
+  exact (parallel_closed T d).preimage (show Continuous (fun p : X × X => ((x,y),p))
+    from continuous_const.prodMk continuous_id)
+
+theorem motion_origin {x y : X} (h : Face.Rel T d y x) (z : X) :
+    H.motion (H.parallel h z).right = H.motion h := by
+  funext w
+  apply H.motion_eq
+  exact Adjacent.glue H.minimal (distal_of_order H.order)
+    (Adjacent.swap (H.parallel h z)) (H.parallel h w)
+
+end FiniteOrder
+
+end NilBohr.HKM
+end
+
+/-! ## HKMStructureGroup -/
+
+/-!
+# The top structure group
+
+A useful simplification for dynamical cubes is that a continuous map
+commuting with T may be applied on one layer alone. This follows by
+approximating the value at the base point by iterates, with the other
+face parameters fixed. Consequently every vertical motion commutes
+with every continuous equivariant map. The top structure group is the
+compact abelian group of these motions with pointwise convergence.
+-/
+
+section
+
+namespace NilBohr.HKM
+
+open Function Set FiberRecurrence Face
+
+variable {X : Type} [TopologicalSpace X] {T : X ≃ₜ X} {d : ℕ}
+
+theorem map_layer [CompactSpace X] [T2Space X]
+    (hm : ForwardMinimal T) (f : X → X) (hc : Continuous f) (he : Semiconj f T T)
+    (v : V d X) (hv : v ∈ Q T (Fin d)) : Adjacent T v (f ∘ v) := by
+  let g := fun u : V d X => (u, f ∘ u)
+  have hg : Continuous g := continuous_id.prodMk
+    (continuous_pi fun _ => hc.comp (continuous_apply _))
+  refine closure_minimal (t := g ⁻¹' {z | Adjacent T z.1 z.2}) ?_
+    ((adjacent_closed T).preimage hg) hv
+  rintro _ ⟨w,x,rfl⟩
+  let u := face T w (fun _ => x)
+  let j := fun y => (u, face T w (fun _ => y))
+  have hj : Continuous j := continuous_const.prodMk
+    ((face T w).continuous.comp (continuous_pi fun _ => continuous_id))
+  have hf : f ∘ u = face T w (fun _ => f x) := funext fun s =>
+    semiconj_zpow he (∑ i ∈ s, w i) _
+  change Adjacent T u (f ∘ u)
+  rw [hf]
+  refine minimal_image_subset hm j hj _ (adjacent_closed T) x ?_ (f x)
+  intro n
+  have had := (adjacent_self (face_Q T w (constant_Q T x))).move 0 0 n
+  rw [face_zero,diag_comm T w n] at had
+  have hn : diag T n (fun _ : Vertex d => x) = (fun _ => T^[n] x) :=
+    funext fun _ => FiberRecurrence.zpow_iterate T n x
+  rw [hn] at had
+  exact had
+
+variable [CompactSpace X] [T2Space X]
+
+namespace FiniteOrder
+
+variable (H : FiniteOrder T d)
+
+theorem motion_central {x y : X} (h : Face.Rel T d y x)
+    (f : X → X) (hc : Continuous f) (he : Semiconj f T T) (z : X) :
+    H.motion h (f z) = f (H.motion h z) := by
+  have hh := H.parallel h z
+  have had := map_layer H.minimal f hc he _
+    ((tip_iff _ _ _).mpr (Parallel.right hh))
+  have hf : f ∘ tip d z (H.motion h z) = tip d (f z) (f (H.motion h z)) := by
+    funext s
+    by_cases hs : s = Finset.univ <;> simp [tip,hs]
+  rw [hf] at had
+  exact H.motion_eq h (Adjacent.glue H.minimal (distal_of_order H.order) hh had)
+
+end FiniteOrder
+
+/-- Continuous self-maps over the order-(d−1) projection commuting
+with the transformation. Invertibility will follow from the cube test. -/
+structure Vertical (H : FiniteOrder T d) where
+  toFun : X → X
+  cont : Continuous toFun
+  equiv : Semiconj toFun T T
+  same : ∀ z, Face.Rel T d (toFun z) z
+
+namespace Vertical
+
+variable {H : FiniteOrder T d}
+
+instance : CoeFun (Vertical H) (fun _ => X → X) := ⟨toFun⟩
+
+omit [CompactSpace X] [T2Space X] in
+@[ext] theorem ext {f g : Vertical H} (h : ∀ z, f z = g z) : f = g := by
+  cases f
+  cases g
+  congr
+  exact funext h
+
+instance : TopologicalSpace (Vertical H) := TopologicalSpace.induced toFun inferInstance
+
+omit [CompactSpace X] [T2Space X] in
+theorem eval_cont (z : X) : Continuous (fun f : Vertical H => f z) :=
+  (continuous_apply z).comp (continuous_induced_dom (f := toFun))
+
+instance : T2Space (Vertical H) :=
+  (show Topology.IsEmbedding (toFun : Vertical H → X → X) from
+    ⟨⟨rfl⟩,fun _ _ he => ext (congrFun he)⟩).t2Space
+
+omit [CompactSpace X] in
+theorem eq_at {f g : Vertical H} {z : X} (he : f z = g z) : f = g := by
+  apply ext
+  refine minimal_image_subset H.minimal id continuous_id {x | f x = g x}
+    (isClosed_eq f.cont g.cont) z ?_
+  intro n
+  change f (T^[n] z) = g (T^[n] z)
+  rw [f.equiv.iterate_right,g.equiv.iterate_right,he]
+
+noncomputable def move (H : FiniteOrder T d) {x y : X} (h : Face.Rel T d y x) :
+    Vertical H where
+  toFun := H.motion h
+  cont := H.motion_cont h
+  equiv := fun z => by simpa only [zpow_one] using H.motion_translate h 1 z
+  same := fun z => (H.parallel h z).right
+
+theorem move_self (H : FiniteOrder T d) {x y : X} (h : Face.Rel T d y x) :
+    move H h x = y := H.motion_self h
+
+theorem move_eq (f : Vertical H) (x : X) : move H (f.same x) = f :=
+  eq_at (move_self H (f.same x))
+
+theorem central (f : Vertical H) (g : X → X) (hc : Continuous g) (he : Semiconj g T T)
+    (z : X) : f (g z) = g (f z) := by
+  conv_lhs => rw [← f.move_eq z]
+  exact (H.motion_central (f.same z) g hc he z).trans (congrArg g (move_self H (f.same z)))
+
+instance : One (Vertical H) :=
+  ⟨⟨id,continuous_id,fun _ => rfl,rel_diag T d⟩⟩
+
+instance : Mul (Vertical H) :=
+  ⟨fun f g => ⟨f ∘ g, f.cont.comp g.cont,fun z => by
+    change f (g (T z)) = T (f (g z))
+    rw [g.equiv,f.equiv],
+    fun z => (relation T H.minimal d).trans (f.same (g z)) (g.same z)⟩⟩
+
+variable [Nonempty X]
+
+noncomputable instance : Inv (Vertical H) :=
+  ⟨fun f => move H ((f.same (Classical.arbitrary X)).symm H.minimal)⟩
+
+noncomputable instance : CommGroup (Vertical H) where
+  mul_assoc := fun _ _ _ => rfl
+  one_mul := fun _ => rfl
+  mul_one := fun _ => rfl
+  mul_comm := fun f g => ext (f.central g g.cont g.equiv)
+  inv_mul_cancel := fun f =>
+    eq_at (move_self H ((f.same (Classical.arbitrary X)).symm H.minimal))
+
+omit [Nonempty X] in
+theorem graph_iff (x z w : X) (f : Vertical H) :
+    f z = w ↔ Parallel T d x (f x) z w := by
+  have he : H.motion (f.same x) z = f z :=
+    congrArg (fun q : Vertical H => q z) (move_eq f x)
+  constructor
+  · intro hh
+    rw [← hh]
+    exact he ▸ H.parallel (f.same x) z
+  · intro hp
+    exact he.symm.trans (H.motion_eq _ hp)
+
+theorem action_cont : Continuous (fun p : Vertical H × X => p.1 p.2) := by
+  let x := Classical.arbitrary X
+  apply continuous_of_isClosed_graph
+  let g := fun p : (Vertical H × X) × X => ((x,p.1.1 x),p.1.2,p.2)
+  have hc : Continuous g :=
+    (continuous_const.prodMk ((eval_cont _).comp (continuous_fst.comp continuous_fst))).prodMk
+      ((continuous_snd.comp continuous_fst).prodMk continuous_snd)
+  have he : (fun p : Vertical H × X => p.1 p.2).graph =
+      g ⁻¹' {p | Parallel T d p.1.1 p.1.2 p.2.1 p.2.2} := by
+    ext p
+    exact graph_iff x _ _ _
+  rw [he]
+  exact (parallel_closed T d).preimage hc
+
+omit [Nonempty X] in
+private theorem move_cont (x : X) : Continuous
+    (fun y : {y : X | Face.Rel T d y x} => move H y.prop) := by
+  apply continuous_induced_rng.mpr
+  apply continuous_pi
+  intro z
+  apply continuous_of_isClosed_graph
+  let g := fun p : {y : X | Face.Rel T d y x} × X => ((x,p.1.val),z,p.2)
+  have hc : Continuous g :=
+    (continuous_const.prodMk (continuous_subtype_val.comp continuous_fst)).prodMk
+      (continuous_const.prodMk continuous_snd)
+  have he : (fun y : {y : X | Face.Rel T d y x} => move H y.prop z).graph =
+      g ⁻¹' {p | Parallel T d p.1.1 p.1.2 p.2.1 p.2.2} := by
+    ext p
+    exact (graph_iff x _ _ _).trans (by
+      change Parallel T d x (move H p.1.prop x) z p.2 ↔ Parallel T d x p.1.val z p.2
+      rw [move_self])
+  change IsClosed (fun y : {y : X | Face.Rel T d y x} => move H y.prop z).graph
+  rw [he]
+  exact (parallel_closed T d).preimage hc
+
+instance : CompactSpace (Vertical H) := by
+  let x := Classical.arbitrary X
+  have hc : IsClosed {y | Face.Rel T d y x} :=
+    (rel_closed T d).preimage (show Continuous (fun y => (y,x)) from
+      continuous_id.prodMk continuous_const)
+  let : CompactSpace {y | Face.Rel T d y x} := isCompact_iff_compactSpace.mp hc.isCompact
+  exact (show Surjective (fun y : {y | Face.Rel T d y x} => move H y.prop) from
+    fun f => ⟨⟨f x, f.same x⟩,f.move_eq x⟩).compactSpace (move_cont x)
+
+instance : IsTopologicalGroup (Vertical H) where
+  continuous_mul := by
+    apply continuous_induced_rng.mpr
+    apply continuous_pi
+    intro z
+    exact action_cont.comp (continuous_fst.prodMk ((eval_cont z).comp continuous_snd))
+  continuous_inv := by
+    apply continuous_of_isClosed_graph
+    have hc : Continuous (fun p : Vertical H × Vertical H => p.1 * p.2) := by
+      apply continuous_induced_rng.mpr
+      apply continuous_pi
+      intro z
+      exact action_cont.comp (continuous_fst.prodMk ((eval_cont z).comp continuous_snd))
+    have he : (fun f : Vertical H => f⁻¹).graph = {p : Vertical H × Vertical H | p.1 * p.2 = 1} := by
+      ext p
+      change p.1⁻¹ = p.2 ↔ p.1 * p.2 = 1
+      exact inv_eq_iff_mul_eq_one
+    rw [he]
+    exact isClosed_eq hc continuous_const
+
+omit [Nonempty X] in
+theorem simple_transitivity (x y : X) :
+    Face.Rel T d y x ↔ ∃! f : Vertical H, f x = y := by
+  constructor
+  · intro h
+    exact ⟨move H h,move_self H h,fun _ he => eq_at (he.trans (move_self H h).symm)⟩
+  · rintro ⟨f,rfl,_⟩
+    exact f.same _
+
+end Vertical
+
+end NilBohr.HKM
+end
+
+/-! ## HKMTransfer -/
+
+/-!
+# Bounded real cocycles over a minimal homeomorphism
+
+A compact skew-product argument proves the Gottschalk–Hedlund theorem.
+A single invariant mean on continuous functions normalizes the solutions
+so that linear relations among cocycles hold exactly for their transfers.
+-/
+
+section
+
+namespace NilBohr.HKM
+
+open Set Function Filter FiberRecurrence
+open scoped Topology
+
+variable {X : Type} [TopologicalSpace X]
+
+private theorem compact_minimal {Z : Type} [TopologicalSpace Z] [T2Space Z]
+    (T : Z → Z) (K : Set Z) (hc : IsCompact K) (hne : K.Nonempty)
+    (hm : MapsTo T K K) :
+    ∃ M : Set Z, M ⊆ K ∧ IsCompact M ∧ M.Nonempty ∧ MapsTo T M M ∧
+      ∀ L : Set Z, IsClosed L → L.Nonempty → MapsTo T L L → L ⊆ M → L = M := by
+  let family := {L : Set Z | IsCompact L ∧ L.Nonempty ∧ MapsTo T L L}
+  have hchain : ∀ c ⊆ family, IsChain (· ⊆ ·) c → c.Nonempty →
+      ∃ L ∈ family, ∀ B ∈ c, L ⊆ B := by
+    intro c hsub hchain hne'
+    let : Nonempty c := hne'.coe_sort
+    have hcl := isClosed_sInter (fun _ ht => (show IsCompact _ from (hsub ht).1).isClosed)
+    obtain ⟨B,hB⟩ := hne'
+    refine ⟨⋂₀ c, ⟨(hsub hB).1.of_isClosed_subset hcl (sInter_subset_of_mem hB), ?_, ?_⟩,
+      fun _ ht => sInter_subset_of_mem ht⟩
+    · have hdir : DirectedOn (· ⊇ ·) c := by
+        intro A hA B hB
+        by_cases h : A = B
+        · subst B
+          exact ⟨A, hA, Subset.rfl, Subset.rfl⟩
+        rcases hchain hA hB h with h | h
+        · exact ⟨A, hA, Subset.rfl, h⟩
+        · exact ⟨B, hB, h, Subset.rfl⟩
+      exact IsCompact.nonempty_sInter_of_directed_nonempty_isCompact_isClosed
+        hdir (fun _ ht => (hsub ht).2.1)
+        (fun _ ht => (hsub ht).1) (fun _ ht => (hsub ht).1.isClosed)
+    · intro x hx
+      exact mem_sInter.mpr fun L hL => (hsub hL).2.2 (mem_sInter.mp hx L hL)
+  obtain ⟨M, hMK, hM⟩ := zorn_superset_nonempty family hchain K ⟨hc, hne, hm⟩
+  exact ⟨M, hMK, hM.prop.1, hM.prop.2.1, hM.prop.2.2,
+    fun _ hL hLne hLT hLM => hM.eq_of_subset
+      ⟨hM.prop.1.of_isClosed_subset hL hLM, hLne, hLT⟩ hLM⟩
+
+variable [CompactSpace X] [T2Space X] [Nonempty X] {T : X ≃ₜ X}
+
+/-- Gottschalk–Hedlund for an additive cocycle over the powers of T. -/
+theorem bounded_transfer (hm : ForwardMinimal T)
+    (a : ℤ → X → ℝ) (hc : ∀ n, Continuous (a n))
+    (ha : ∀ m n x, a (m+n) x = a m x + a n ((T ^ m) x))
+    (B : ℝ) (hb : ∀ n x, |a n x| ≤ B) :
+    ∃ f : X → ℝ, Continuous f ∧ (∀ x, |f x| ≤ B) ∧
+      ∀ n x, a n x = f ((T ^ n) x) - f x := by
+  let x₀ := Classical.arbitrary X
+  let S := fun p : X × ℝ => (T p.1,p.2 + a 1 p.1)
+  have hS : Continuous S := (T.continuous.comp continuous_fst).prodMk
+    (continuous_snd.add ((hc 1).comp continuous_fst))
+  let K := closure (range fun n : ℤ => ((T ^ n) x₀, a n x₀))
+  have hsub : K ⊆ (univ : Set X) ×ˢ Icc (-B) B := by
+    apply closure_minimal _ (isClosed_univ.prod isClosed_Icc)
+    rintro _ ⟨n,rfl⟩
+    exact ⟨mem_univ _,abs_le.mp (hb _ _)⟩
+  have hK : IsCompact K :=
+    (isCompact_univ.prod isCompact_Icc).of_isClosed_subset isClosed_closure hsub
+  have hKS : MapsTo S K K := by
+    apply MapsTo.closure _ hS
+    rintro _ ⟨n,rfl⟩
+    refine ⟨n+1,Prod.ext ?_ (ha n 1 x₀)⟩
+    change (T ^ (n+1)) x₀ = T ((T ^ n) x₀)
+    rw [add_comm n, zpow_add, Homeomorph.mul_apply, zpow_one]
+  obtain ⟨M,hM,hMc,hMn,hMs,hmin⟩ :=
+    compact_minimal S K hK (range_nonempty _).closure hKS
+  have hsingle (x : X) (u v : ℝ) (hu : (x,u) ∈ M) (hv : (x,v) ∈ M) : u = v := by
+    let c := v-u
+    let g := fun p : X × ℝ => (p.1,p.2 + c)
+    have hg : Continuous g := continuous_fst.prodMk (continuous_snd.add continuous_const)
+    have hn : (M ∩ g ⁻¹' M).Nonempty := by
+      refine ⟨(x,u),hu,?_⟩
+      change (x,u + (v-u)) ∈ M
+      rwa [add_sub_cancel]
+    have he : M ∩ g ⁻¹' M = M := by
+      refine hmin _ (hMc.isClosed.inter (hMc.isClosed.preimage hg)) hn ?_ inter_subset_left
+      rintro ⟨x,t⟩ ⟨ht,hg'⟩
+      have hh : g (S (x,t)) = S (g (x,t)) := by simp [g,S,add_right_comm]
+      exact ⟨hMs ht, show g (S (x,t)) ∈ M from hh.symm ▸ hMs hg'⟩
+    have hgM : MapsTo g M M := fun _ hm => (show _ ∈ M ∩ g ⁻¹' M from he.symm ▸ hm).2
+    obtain ⟨p,hp,hmax⟩ := hMc.exists_isMaxOn hMn (continuous_snd (X := X) (Y := ℝ)).continuousOn
+    obtain ⟨q,hq,hmin⟩ := hMc.exists_isMinOn hMn (continuous_snd (X := X) (Y := ℝ)).continuousOn
+    have hmax' : p.2 + (v-u) ≤ p.2 := hmax (hgM hp)
+    have hmin' : q.2 ≤ q.2 + (v-u) := hmin (hgM hq)
+    linarith
+  have hcover (x : X) : ∃ t, (x,t) ∈ M := by
+    obtain ⟨p,hp⟩ := hMn
+    have hproj : MapsTo T (Prod.fst '' M) (Prod.fst '' M) := by
+      rintro _ ⟨z,hz,rfl⟩
+      exact ⟨_,hMs hz,rfl⟩
+    have hx : x ∈ Prod.fst '' M := minimal_image_subset hm id continuous_id _
+      (hMc.image continuous_fst).isClosed p.1 (fun n => hproj.iterate n ⟨p,hp,rfl⟩) x
+    obtain ⟨⟨y,t⟩,hh,hxy⟩ := hx
+    exact ⟨t,(show y=x from hxy) ▸ hh⟩
+  choose f hf using hcover
+  have hfc : Continuous f := by
+    rw [continuous_iff_isClosed]
+    intro A hA
+    have he : f ⁻¹' A = Prod.fst '' (M ∩ Prod.snd ⁻¹' A) := by
+      ext x
+      constructor
+      · exact fun h => ⟨(x,f x),⟨hf x,h⟩,rfl⟩
+      · rintro ⟨⟨y,t⟩,⟨hyt,ht⟩,rfl⟩
+        change f y ∈ A
+        rw [← hsingle y t (f y) hyt (hf y)]
+        exact ht
+    rw [he]
+    exact ((hMc.inter_right (hA.preimage continuous_snd)).image continuous_fst).isClosed
+  have hstep (x) : f (T x) = f x + a 1 x := hsingle _ _ _ (hf _) (hMs (hf x))
+  refine ⟨f,hfc,fun x => abs_le.mpr (hsub (hM (hf x))).2,?_⟩
+  have hnat (n : ℕ) (x : X) : a n x = f ((T ^ (n : ℤ)) x) - f x := by
+    induction n with
+    | zero =>
+      have hh := ha 0 0 x
+      simp at hh ⊢
+      exact hh
+    | succ n ih =>
+      rw [Nat.cast_succ,ha,ih,add_comm (n : ℤ) 1, zpow_add, Homeomorph.mul_apply,zpow_one,hstep]
+      ring
+  intro n x
+  cases n with
+  | ofNat n => exact hnat n x
+  | negSucc n =>
+    have he := ha (Int.negSucc n) ((n+1 : ℕ) : ℤ) x
+    rw [show Int.negSucc n + ((n+1 : ℕ) : ℤ) = 0 by omega,hnat (n+1),zpow_zpow_apply,
+      show ((n+1 : ℕ) : ℤ) + Int.negSucc n = 0 by omega] at he
+    have h0 : a 0 x = 0 := by simpa using hnat 0 x
+    rw [h0,zpow_zero,Homeomorph.one_apply] at he
+    linarith
+
+
+noncomputable section
+
+/-- Average along an orbit segment starting at x. -/
+def orbitMean (T : X ≃ₜ X) (x : X) (f : X → ℝ) (n : ℕ) : ℝ :=
+  (∑ i ∈ Finset.range n, f (T^[i] x)) / (n : ℝ)
+
+def centeringFilter : Ultrafilter ℕ := Ultrafilter.of atTop
+
+/-- All transfers will be normalized using the same base point and ultrafilter. -/
+def Centered (T : X ≃ₜ X) (x : X) (f : X → ℝ) : Prop :=
+  Tendsto (orbitMean T x f) (centeringFilter : Filter ℕ) (𝓝 0)
+
+private theorem center_pos :
+    ∀ᶠ n in (centeringFilter : Filter ℕ), 0 < n :=
+  (eventually_gt_atTop 0).filter_mono (Ultrafilter.of_le _)
+
+omit [CompactSpace X] [T2Space X] [Nonempty X] in
+private theorem orbitMean_sub_const (x : X) (f : X → ℝ) (c : ℝ)
+    (n : ℕ) (hn : 0 < n) :
+    orbitMean T x (fun y => f y - c) n = orbitMean T x f n - c := by
+  rw [orbitMean,Finset.sum_sub_distrib,sub_div,orbitMean,Finset.sum_const,Finset.card_range,
+    nsmul_eq_mul,mul_comm (n : ℝ),mul_div_cancel_right₀ _ (by positivity : (n : ℝ) ≠ 0)]
+
+variable {x : X} {f g : X → ℝ}
+
+omit [CompactSpace X] [T2Space X] [Nonempty X] in
+theorem Centered.add (hf : Centered T x f) (hg : Centered T x g) :
+    Centered T x (fun y => f y + g y) := by
+  have h := Tendsto.add hf hg
+  rw [zero_add] at h
+  exact h.congr' (Eventually.of_forall fun _ => by simp [orbitMean,Finset.sum_add_distrib,add_div])
+
+omit [CompactSpace X] [T2Space X] [Nonempty X] in
+theorem Centered.sub (hf : Centered T x f) (hg : Centered T x g) :
+    Centered T x (fun y => f y - g y) := by
+  have h := Tendsto.sub hf hg
+  rw [sub_zero] at h
+  exact h.congr' (Eventually.of_forall fun _ => by simp [orbitMean,Finset.sum_sub_distrib,sub_div])
+
+omit [CompactSpace X] [T2Space X] [Nonempty X] in
+theorem Centered.step_iff (B : ℝ) (hb : ∀ y, |f y| ≤ B) :
+    Centered T x (fun y => f (T y)) ↔ Centered T x f := by
+  have hdelta : Centered T x (fun y => f (T y) - f y) := by
+    apply (tendsto_zero_iff_abs_tendsto_zero _).2
+    have hu : Tendsto (fun n : ℕ => 2 * B / (n : ℝ)) atTop (𝓝 0) :=
+      tendsto_const_nhds.div_atTop tendsto_natCast_atTop_atTop
+    refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds
+      (hu.mono_left (Ultrafilter.of_le _)) (fun _ => abs_nonneg _) ?_
+    intro n
+    have hsum := (Finset.sum_range_succ (fun i => f (T^[i] x)) n).symm.trans
+      (Finset.sum_range_succ' (fun i => f (T^[i] x)) n)
+    simp only [iterate_succ_apply',iterate_zero_apply] at hsum
+    have he : (∑ i ∈ Finset.range n, (f (T (T^[i] x)) - f (T^[i] x))) = f (T^[n] x) - f x := by
+      rw [Finset.sum_sub_distrib]
+      linarith
+    change |orbitMean T x (fun y => f (T y) - f y) n| ≤ 2 * B / (n : ℝ)
+    rw [orbitMean,he,abs_div,abs_of_nonneg (by positivity : 0 ≤ (n : ℝ))]
+    exact div_le_div_of_nonneg_right ((abs_sub _ _).trans
+      ((add_le_add (hb _) (hb _)).trans (by linarith))) (by positivity)
+  constructor
+  · intro h
+    simpa only [sub_sub_cancel] using h.sub hdelta
+  · intro h
+    simpa only [sub_add_cancel] using hdelta.add h
+
+omit [CompactSpace X] [T2Space X] [Nonempty X] in
+theorem Centered.shift (hf : Centered T x f) (B : ℝ) (hb : ∀ y, |f y| ≤ B) (k : ℤ) :
+    Centered T x (fun y => f ((T ^ k) y)) := by
+  have hsucc (n : ℤ) : Centered T x (fun y => f ((T ^ (n+1)) y)) ↔
+      Centered T x (fun y => f ((T ^ n) y)) := by
+    simp only [zpow_add,Homeomorph.mul_apply,zpow_one]
+    exact Centered.step_iff (T := T) (x := x) (f := fun y => f ((T ^ n) y)) B (fun _ => hb _)
+  refine Int.induction_on k (by simpa) (fun _ ih => (hsucc _).mpr ih) ?_
+  intro n ih
+  refine (hsucc _).mp ?_
+  simpa using ih
+
+omit [CompactSpace X] [T2Space X] [Nonempty X] in
+theorem Centered.unique (hm : ForwardMinimal T) (hf : Centered T x f) (hg : Centered T x g)
+    (hfc : Continuous f) (hgc : Continuous g)
+    (he : ∀ y, f (T y) - f y = g (T y) - g y) : f = g := by
+  have hstep (y : X) : f (T y) - g (T y) = f y - g y := by linarith [he y]
+  have hnat (n : ℕ) : f (T^[n] x) - g (T^[n] x) = f x - g x := by
+    induction n with
+    | zero => rfl
+    | succ n ih => rw [iterate_succ_apply',hstep,ih]
+  have hmean : Tendsto (orbitMean T x (fun y => f y - g y)) (centeringFilter : Filter ℕ)
+      (𝓝 (f x - g x)) := by
+    apply tendsto_const_nhds.congr'
+    filter_upwards [center_pos] with n hn
+    simp only [orbitMean,hnat,Finset.sum_const,Finset.card_range,nsmul_eq_mul]
+    rw [mul_comm (n : ℝ),mul_div_cancel_right₀ _ (by positivity : (n : ℝ) ≠ 0)]
+  have hx := tendsto_nhds_unique hmean (hf.sub hg)
+  funext y
+  exact sub_eq_zero.mp (minimal_image_subset hm (fun z => f z - g z) (hfc.sub hgc) {0}
+    isClosed_singleton x (fun n => (hnat n).trans hx) y)
+
+theorem normalized_transfer (hm : ForwardMinimal T) (x : X)
+    (a : ℤ → X → ℝ) (hc : ∀ n, Continuous (a n))
+    (ha : ∀ m n x, a (m+n) x = a m x + a n ((T ^ m) x))
+    (B : ℝ) (hb : ∀ n x, |a n x| ≤ B) :
+    ∃ f : X → ℝ, Continuous f ∧ Centered T x f ∧ (∀ x, |f x| ≤ 2 * B) ∧
+      ∀ n x, a n x = f ((T ^ n) x) - f x := by
+  obtain ⟨f,hfc,hf,h⟩ := bounded_transfer hm a hc ha B hb
+  have hmem : (centeringFilter.map (orbitMean T x f) : Filter ℝ) ≤ 𝓟 (Icc (-B) B) := by
+    rw [Ultrafilter.coe_map,le_principal_iff,mem_map]
+    apply center_pos.mono
+    intro n hn
+    apply abs_le.mp
+    rw [orbitMean,abs_div,abs_of_pos (by positivity : 0 < (n : ℝ)),div_le_iff₀ (by positivity)]
+    refine (Finset.abs_sum_le_sum_abs _ _).trans ?_
+    exact (Finset.sum_le_sum (s := Finset.range n) (fun i _ => hf (T^[i] x))).trans
+      (by simp [mul_comm])
+  obtain ⟨c,hc',hc''⟩ := isCompact_Icc.ultrafilter_le_nhds _ hmem
+  rw [Ultrafilter.coe_map] at hc''
+  have hmean : Tendsto (orbitMean T x f) (centeringFilter : Filter ℕ) (𝓝 c) := hc''
+  refine ⟨fun y => f y - c,hfc.sub continuous_const,?_,?_,?_⟩
+  · have hzero := hmean.sub (tendsto_const_nhds (x := c))
+    rw [sub_self] at hzero
+    exact hzero.congr' (center_pos.mono fun n hn => (orbitMean_sub_const _ _ c n hn).symm)
+  · intro y
+    exact (abs_sub _ _).trans ((add_le_add (hf y) (abs_le.mpr hc')).trans (by linarith))
+  · intro n y
+    rw [h]
+    ring
+
+end
+
+end NilBohr.HKM
+end
+end
+
+/-! ## HKMHigher -/
+
+/-!
+# Stability of bounded cocycles of arbitrary degree on dynamical cubes
+
+For a minimal cyclic action, normalizing transfers at one invariant mean
+allows us to integrate the directions one at a time. This gives a purely
+topological proof of the bounded real cocycle result and the estimate
+2^d times the uniform bound. The abelian Lie version follows by applying
+a local logarithm coordinatewise.
+-/
+
+section
+
+namespace NilBohr.HKM
+
+open Set Function Filter FiberRecurrence Face
+
+variable {X : Type} {d : ℕ}
+
+/-- The signed vertex sum, with coefficient +1 at the top. -/
+def alternating {A : Type} [Sub A] : ∀ d : ℕ, (X → A) → V d X → A
+  | 0, f, v => f (v ∅)
+  | n+1, f, v => alternating n f (hi v) - alternating n f (lo v)
+
+theorem continuous_alternating [TopologicalSpace X] {A : Type}
+    [TopologicalSpace A] [Sub A] [ContinuousSub A]
+    (f : X → A) (hf : Continuous f) (d : ℕ) : Continuous (alternating d f) := by
+  induction d with
+  | zero => exact hf.comp (continuous_apply _)
+  | succ d ih => exact (ih.comp layers_cont.snd).sub (ih.comp layers_cont.fst)
+
+private theorem update_cons_zero (w : Fin d → ℤ) (m n : ℤ) :
+    update (Fin.cons m w : Fin (d+1) → ℤ) 0 n = Fin.cons n w := by
+  funext i
+  cases i using Fin.cases <;> simp
+
+private theorem update_cons_succ (w : Fin d → ℤ) (i : Fin d) (m n : ℤ) :
+    update (Fin.cons m w : Fin (d+1) → ℤ) i.succ n = Fin.cons m (update w i n) := by
+  funext j
+  cases j using Fin.cases with
+  | zero => simp [Ne.symm (Fin.succ_ne_zero i)]
+  | succ j =>
+    by_cases hj : j = i
+    · subst j
+      simp
+    · simp [hj]
+
+variable [TopologicalSpace X] {T : X ≃ₜ X}
+
+/-- The concatenation axiom restricted to cubes of actual powers. -/
+def Rectangular (T : X ≃ₜ X) (a : (Fin d → ℤ) → X → ℝ) : Prop :=
+  ∀ (w : Fin d → ℤ) (i : Fin d) (m n : ℤ) (x : X),
+    a (update w i (m+n)) x = a (update w i m) x + a (update w i n) ((T ^ m) x)
+
+variable [CompactSpace X] [T2Space X] [Nonempty X]
+
+theorem rectangular_transfer (hm : ForwardMinimal T) (a : (Fin d → ℤ) → X → ℝ)
+    (hc : ∀ w, Continuous (a w)) (ha : Rectangular T a)
+    (B : ℝ) (hb : ∀ w x, |a w x| ≤ B) :
+    ∃ f : X → ℝ, Continuous f ∧ (∀ x, |f x| ≤ 2 ^ d * B) ∧
+      ∀ w x, a w x = alternating d f (face T w (fun _ => x)) := by
+  induction d generalizing B with
+  | zero =>
+    refine ⟨a 0,hc 0,fun x => by simpa using hb 0 x,?_⟩
+    intro w x
+    rw [Subsingleton.elim w 0]
+    change a 0 x = a 0 ((T ^ (∑ i ∈ (∅ : Finset (Fin 0)),(0 : Fin 0 → ℤ) i)) x)
+    simp
+  | succ d ih =>
+    let z := Classical.arbitrary X
+    have h (w : Fin d → ℤ) :
+        ∃ f : X → ℝ, Continuous f ∧ Centered T z f ∧ (∀ x, |f x| ≤ 2 * B) ∧
+          ∀ n x, a (Fin.cons n w) x = f ((T ^ n) x) - f x := by
+      refine normalized_transfer hm z (fun n => a (Fin.cons n w)) (fun _ => hc _) ?_ B
+        (fun _ => hb _)
+      intro m n x
+      simpa only [update_cons_zero] using ha (Fin.cons 0 w) 0 m n x
+    choose b hbc hbcen hbb hba using h
+    have hrect : Rectangular T b := by
+      intro w i m n
+      have hcent := (hbcen (update w i m)).add
+        ((hbcen (update w i n)).shift (2 * B) (hbb _) m)
+      have he : b (update w i (m+n)) =
+          fun x => b (update w i m) x + b (update w i n) ((T ^ m) x) := by
+        apply Centered.unique hm (hbcen _) hcent (hbc _)
+          ((hbc _).add ((hbc _).comp (T ^ m).continuous))
+        intro x
+        have hh := ha (Fin.cons 1 w) i.succ m n x
+        simp only [update_cons_succ,hba,zpow_one] at hh
+        have hcomm : T ((T ^ m) x) = (T ^ m) (T x) := by
+          have he : (T ^ (1 : ℤ)) ((T ^ m) x) = (T ^ m) ((T ^ (1 : ℤ)) x) := by
+            rw [zpow_zpow_apply,zpow_zpow_apply,add_comm]
+          simpa using he
+        rw [hcomm] at hh
+        linarith
+      exact congrFun he
+    obtain ⟨f,hf,hfb,hfa⟩ := ih b hbc hrect (2 * B) hbb
+    refine ⟨f,hf,fun x => (hfb x).trans (le_of_eq (by ring)),?_⟩
+    intro w x
+    have hey := hba (fun i => w i.succ) (w 0) x
+    rw [show Fin.cons (w 0) (fun i => w i.succ) = w by
+      funext i; cases i using Fin.cases <;> simp, hfa, hfa] at hey
+    rw [alternating,hi_face,lo_face,diag_comm]
+    exact hey
+
+
+/-- Bounded continuous real cocycles on dynamical cubes are coboundaries.
+Only concatenations of genuine orbit cubes need be checked. -/
+theorem cube_transfer (hm : ForwardMinimal T) (ρ : V d X → ℝ)
+    (hc : ContinuousOn ρ (Q T (Fin d)))
+    (ha : Rectangular T (fun w x => ρ (face T w (fun _ => x))))
+    (B : ℝ) (hb : ∀ v ∈ Q T (Fin d), |ρ v| ≤ B) :
+    ∃ f : X → ℝ, Continuous f ∧ (∀ x, |f x| ≤ 2 ^ d * B) ∧
+      ∀ v ∈ Q T (Fin d), ρ v = alternating d f v := by
+  have hQ (w : Fin d → ℤ) (x : X) : face T w (fun _ => x) ∈ Q T (Fin d) :=
+    subset_closure ⟨w,x,rfl⟩
+  have hcont (w : Fin d → ℤ) : Continuous (fun x => ρ (face T w (fun _ => x))) :=
+    hc.comp_continuous ((face T w).continuous.comp (continuous_pi fun _ => continuous_id))
+      (hQ w)
+  obtain ⟨f,hfc,hfb,hfa⟩ := rectangular_transfer hm _ hcont ha B
+    (fun w x => hb _ (hQ w x))
+  refine ⟨f,hfc,hfb,?_⟩
+  have he : IsClosed {v | v ∈ Q T (Fin d) ∧ ρ v = alternating d f v} := by
+    let C := Q T (Fin d)
+    have hC : IsClosed C := isClosed_closure
+    let A := {v : C | ρ v = alternating d f v}
+    have hA : IsClosed A := isClosed_eq (continuousOn_iff_continuous_domRestrict.mp hc)
+      ((continuous_alternating f hfc d).comp continuous_subtype_val)
+    have him : {v | v ∈ C ∧ ρ v = alternating d f v} = Subtype.val '' A := by
+      ext v
+      exact ⟨fun h => ⟨⟨v,h.1⟩,h.2,rfl⟩,by rintro ⟨v,hv,rfl⟩; exact ⟨v.2,hv⟩⟩
+    rw [him]
+    exact hC.isClosedEmbedding_subtypeVal.isClosedMap A hA
+  intro v hv
+  exact (show v ∈ {v | v ∈ Q T (Fin d) ∧ ρ v = alternating d f v} from
+    closure_minimal (by rintro _ ⟨w,x,rfl⟩; exact ⟨hQ w x,hfa w x⟩) he hv).2
+
+end NilBohr.HKM
+end
+
+/-! ## HKMLocalChart -/
+
+/-!
+# Small cocycles with coefficients in abelian Lie groups
+
+Only an additive local uniformization at the identity is needed. This
+includes tori with any discrete group of components. The neighborhood
+used for smallness is independent of the compact system.
+-/
+
+section
+
+namespace NilBohr.HKM
+
+open Set Function Filter FiberRecurrence Face Topology
+
+variable {X A ι : Type} {d : ℕ} [AddCommGroup A] [TopologicalSpace A]
+
+/-- A local additive uniformization by a real vector space. -/
+structure LocalChart (A : Type) [AddCommGroup A] [TopologicalSpace A] (ι : Type) where
+  q : (ι → ℝ) →+ A
+  continuous : Continuous q
+  e : OpenPartialHomeomorph (ι → ℝ) A
+  source : 0 ∈ e.source
+  agree : (q : (ι → ℝ) → A) = e
+
+noncomputable def LocalChart.torus (ι : Type) [Finite ι] :
+    LocalChart (ι → UnitAddCircle) ι where
+  q := {
+    toFun := fun v i => (v i : UnitAddCircle)
+    map_zero' := rfl
+    map_add' := fun _ _ => rfl
+  }
+  continuous := continuous_pi fun i => (AddCircle.continuous_mk' _).comp (continuous_apply i)
+  e := OpenPartialHomeomorph.pi fun _ : ι => AddCircle.openPartialHomeomorphCoe (1 : ℝ) (-1/2)
+  source := by
+    intro i _
+    change (0 : ℝ) ∈ Ioo (-1/2) (-1/2+1)
+    constructor <;> norm_num
+  agree := rfl
+
+noncomputable def LocalChart.withDiscrete (L : LocalChart A ι)
+    (D : Type) [TopologicalSpace D] [AddCommGroup D] [DiscreteTopology D] :
+    LocalChart (A × D) ι := by
+  let j := fun a : A => (a,(0 : D))
+  have hj : IsOpenEmbedding j := by
+    refine ⟨isEmbedding_prodMkLeft _,?_⟩
+    have he : range j = (univ : Set A) ×ˢ {(0 : D)} := by
+      ext x
+      exact ⟨by rintro ⟨a,rfl⟩; exact ⟨trivial,rfl⟩,
+        fun h => ⟨x.1,Prod.ext rfl (Eq.symm h.2)⟩⟩
+    rw [he]
+    exact isOpen_univ.prod (isOpen_discrete _)
+  let k := hj.toOpenPartialHomeomorph j
+  refine ⟨L.q.prod 0,L.continuous.prodMk continuous_const,L.e.trans k,⟨L.source,?_⟩,?_⟩
+  · exact mem_univ _
+  · funext x
+    change j (L.q x) = k (L.e x)
+    rw [show L.q x = L.e x from congrFun L.agree x]
+    rfl
+
+omit [TopologicalSpace A] in
+theorem alternating_map {D : Type} [AddCommGroup D] (h : D →+ A)
+    (f : X → D) (v : V d X) : h (alternating d f v) = alternating d (h ∘ f) v := by
+  induction d with
+  | zero => rfl
+  | succ d ih => rw [alternating,map_sub,ih,ih,alternating]
+
+theorem alternating_apply (f : X → ι → ℝ) (v : V d X) (i : ι) :
+    alternating d f v i = alternating d (fun x => f x i) v := by
+  induction d with
+  | zero => rfl
+  | succ d ih => rw [alternating,Pi.sub_apply,ih,ih,alternating]
+
+variable [TopologicalSpace X] {T : X ≃ₜ X}
+
+/-- Concatenation on orbit cubes, in any direction. -/
+def Cocycle (T : X ≃ₜ X) (ρ : V d X → A) : Prop :=
+  ∀ (w : Fin d → ℤ) (i : Fin d) (m n : ℤ) (x : X),
+    ρ (face T (update w i (m+n)) (fun _ => x)) =
+      ρ (face T (update w i m) (fun _ => x)) +
+      ρ (face T (update w i n) (fun _ => (T ^ m) x))
+
+variable [Fintype ι]
+
+private theorem small_logarithm (L : LocalChart A ι) (U : Set A) (hU : U ∈ 𝓝 0) (d : ℕ) :
+    ∃ B : ℝ, 0 < B ∧ (∀ v, ‖v‖ ≤ 2 ^ d * B → L.q v ∈ U) ∧
+      ∃ W ∈ 𝓝 (0 : A), ContinuousOn L.e.symm W ∧
+        (∀ a ∈ W, ‖L.e.symm a‖ ≤ B ∧ L.q (L.e.symm a) = a) ∧
+        ∀ a ∈ W, ∀ b ∈ W, ∀ c ∈ W, a = b + c →
+          L.e.symm a = L.e.symm b + L.e.symm c := by
+  have hq : L.q ⁻¹' U ∈ 𝓝 0 := L.continuous.continuousAt.preimage_mem_nhds (by simpa)
+  obtain ⟨r,hr,hrU⟩ := Metric.mem_nhds_iff.mp (inter_mem hq (L.e.open_source.mem_nhds L.source))
+  let B := r / (2 ^ d + 3)
+  have hB : 0 < B := by dsimp [B]; positivity
+  have hB' : (2 ^ d + 3) * B = r := mul_div_cancel₀ _ (by positivity)
+  have hr' : 2 * B < r := by nlinarith [show 0 ≤ 2 ^ d * B by positivity]
+  have hr'' : 2 ^ d * B < r := by linarith
+  refine ⟨B,hB,fun v hv => (hrU (by simpa [Metric.mem_ball] using hv.trans_lt hr'')).1,?_⟩
+  have hzero : L.e 0 = 0 := (congrFun L.agree _).symm.trans L.q.map_zero
+  have hzero' : L.e.symm 0 = 0 := by rw [← hzero]; exact L.e.left_inv L.source
+  have ht : 0 ∈ L.e.target := hzero ▸ L.e.map_source L.source
+  have hl : L.e.symm ⁻¹' Metric.ball 0 B ∈ 𝓝 0 :=
+    (L.e.continuousAt_symm ht).preimage_mem_nhds (by rw [hzero']; exact Metric.ball_mem_nhds _ hB)
+  let W := L.e.target ∩ L.e.symm ⁻¹' Metric.ball 0 B
+  have hb (a) (ha : a ∈ W) : ‖L.e.symm a‖ ≤ B :=
+    by simpa [Metric.mem_ball] using (Metric.mem_ball.mp ha.2).le
+  have he (a) (ha : a ∈ W) : L.q (L.e.symm a) = a :=
+    (congrFun L.agree _).trans (L.e.right_inv ha.1)
+  refine ⟨W,inter_mem (L.e.open_target.mem_nhds ht) hl,
+    L.e.continuousOn_symm.mono inter_subset_left,fun a ha => ⟨hb a ha,he a ha⟩,?_⟩
+  intro a ha b hb' c hc h
+  apply L.e.injOn (L.e.map_target ha.1)
+  · apply (hrU _).2
+    rw [Metric.mem_ball,dist_zero_right]
+    exact (norm_add_le _ _).trans_lt ((add_le_add (hb b hb') (hb c hc)).trans_lt (by linarith))
+  · rw [← L.agree,map_add,he a ha,he b hb',he c hc,h]
+
+
+/-- Small continuous cocycles are coboundaries with a continuous transfer
+in any prescribed neighborhood of zero. The neighborhood W is uniform
+over compact minimal systems. -/
+theorem small_cocycle (L : LocalChart A ι) (U : Set A) (hU : U ∈ 𝓝 0) (d : ℕ) :
+    ∃ W ∈ 𝓝 (0 : A), ∀ {Y : Type} [TopologicalSpace Y] [CompactSpace Y] [T2Space Y]
+      [Nonempty Y] {R : Y ≃ₜ Y}, ForwardMinimal R →
+      ∀ ρ : V d Y → A, ContinuousOn ρ (Q R (Fin d)) → Cocycle R ρ →
+        MapsTo ρ (Q R (Fin d)) W →
+      ∃ f : Y → A, Continuous f ∧ (∀ y, f y ∈ U) ∧
+        ∀ v ∈ Q R (Fin d), ρ v = alternating d f v := by
+  obtain ⟨B,hB,hBU,W,hW,hc,hb,hadd⟩ := small_logarithm L U hU d
+  refine ⟨W,hW,?_⟩
+  intro Y _ _ _ _ R hm ρ hρ ha hsmall
+  let a := L.e.symm ∘ ρ
+  have hcont : ContinuousOn a (Q R (Fin d)) := hc.comp hρ hsmall
+  have hQ (w : Fin d → ℤ) (x : Y) : face R w (fun _ => x) ∈ Q R (Fin d) :=
+    subset_closure ⟨w,x,rfl⟩
+  have htransfer (i : ι) :
+      ∃ f : Y → ℝ, Continuous f ∧ (∀ y, |f y| ≤ 2 ^ d * B) ∧
+        ∀ v ∈ Q R (Fin d), a v i = alternating d f v := by
+    refine cube_transfer hm (fun v => a v i) ((continuous_apply i).comp_continuousOn hcont)
+      ?_ B ?_
+    · intro w j m n x
+      exact congrFun (hadd _ (hsmall (hQ _ _)) _ (hsmall (hQ _ _)) _ (hsmall (hQ _ _))
+        (ha w j m n x)) i
+    · intro v hv
+      rw [← Real.norm_eq_abs]
+      exact (pi_norm_le_iff_of_nonneg hB.le).mp (hb _ (hsmall hv)).1 i
+  choose f hf hfb hfa using htransfer
+  let g := fun y i => f i y
+  refine ⟨L.q ∘ g,L.continuous.comp (continuous_pi hf),?_,?_⟩
+  · intro y
+    exact hBU _ ((pi_norm_le_iff_of_nonneg (by positivity : 0 ≤ 2 ^ d * B)).mpr
+      (fun i => by simpa using hfb i y))
+  · intro v hv
+    have he : a v = alternating d g v := by
+      funext i
+      rw [alternating_apply,hfa i v hv]
+    rw [← alternating_map,← he]
+    exact (hb _ (hsmall hv)).2.symm
+
+end NilBohr.HKM
+end
+
+/-! ## ComponentsDefs -/
+
+/-!
+# Polynomial orbit returns on connected nilmanifolds
+
+The difference convention uses a right inverse, so the first difference
+of the word aⁿb⁻ⁿ is the conjugate of ab⁻¹ by aⁿ.
+-/
+
+section
+noncomputable section
+
+namespace NilBohr.NilSystems.Components
+
+open Arithmetic Filter
+open scoped Topology
+
+def diff {G : Type} [Group G] (f : ℕ → G) : ℕ → G := fun n => f (n+1) * (f n)⁻¹
+
+def PolynomialOrbit {G : Type} [Group G] (f : ℕ → G) : Prop :=
+  ∃ k : ℕ, ∀ n, diff^[k] f n = 1
+
+/-- Arithmetic convergence for polynomial orbits in the connected case,
+at the identity coset. -/
+def ConnectedInput : Prop :=
+  ∀ (M : Nilrotation) [ConnectedSpace M.G] (f : ℕ → M.G),
+    f 0 = 1 → PolynomialOrbit f →
+      Tendsto (fun n => ((f n : M.G) : M.G ⧸ M.Γ))
+        arithmeticFilter (𝓝 ((1 : M.G) : M.G ⧸ M.Γ))
+
+end NilBohr.NilSystems.Components
+end
+end
+
+/-! ## ComponentsRootDefs -/
+
+/-! # Local squaring at the identity of a topological group -/
+
+section
+namespace NilBohr.NilSystems.Components
+
+open Filter Set
+open scoped Topology
+
+/-- A continuous inverse to squaring on a neighborhood of the identity.
+Repeated application shrinks the whole neighborhood uniformly. -/
+structure LocalRoots (G : Type) [Group G] [TopologicalSpace G] where
+  U : Set G
+  s : G → G
+  ho : IsOpen U
+  h1 : (1 : G) ∈ U
+  cont : ContinuousOn s U
+  maps : Set.MapsTo s U U
+  sq : ∀ x ∈ U, s x * s x = x
+  inj : U.InjOn (fun x => x * x)
+  shrink : ∀ V ∈ 𝓝 (1 : G), ∀ᶠ n : ℕ in atTop, Set.MapsTo (s^[n]) U V
+
+end NilBohr.NilSystems.Components
+end
+
+/-! ## ComponentsExtensionDefs -/
+
+/-! # Local central extensions of topological groups -/
+
+section
+namespace NilBohr.HKM
+
+open Function Filter
+open scoped Topology
+
+variable {G Q A ι : Type} [Group G] [TopologicalSpace G] [Group Q] [TopologicalSpace Q]
+    [AddCommGroup A] [TopologicalSpace A]
+
+/-- The image of the compact central abelian group locally exhausts
+the kernel. No global surjectivity of the projection is required. -/
+structure LocalExtension (L : LocalChart A ι) (π : G →* Q) (k : Multiplicative A →* G) : Prop where
+  hc : Continuous π
+  ho : IsOpenMap π
+  hk : Continuous k
+  hi : Injective k
+  hker : ∀ a, π (k a) = 1
+  hcent : ∀ a g, k a * g = g * k a
+  hloc : ∀ᶠ g in 𝓝 1, π g = 1 → ∃ a, k a = g
+  section_exists : ∃ s : Q → G, s 1 = 1 ∧
+    ∃ W ∈ 𝓝 (1:Q), ContinuousOn s W ∧ ∀ x ∈ W, π (s x) = x
+
+end NilBohr.HKM
+end
+
+/-! ## ComponentsLocalChart -/
+
+/-!
+# Product charts for a local central extension
+
+The data of a section and the additive chart on the central group
+give local coordinates relative to the quotient. We record the exact
+form of the inverse chart, since it is used to take square roots.
+-/
+
+section
+noncomputable section
+
+namespace NilBohr.HKM.LocalExtension
+
+open Function Filter Set Topology
+open scoped Topology
+
+variable {G Q A ι : Type} [Group G] [TopologicalSpace G] [IsTopologicalGroup G] [T2Space G]
+    [Group Q] [TopologicalSpace Q] [AddCommGroup A] [TopologicalSpace A] [CompactSpace A]
+    {L : LocalChart A ι} {π : G →* Q} {k : Multiplicative A →* G}
+
+structure Coordinates (π : G →* Q) (ι : Type) where
+  e : OpenPartialHomeomorph G (Q × (ι → ℝ))
+  src : (1 : G) ∈ e.source
+  zero : e 1 = (1,0)
+  proj : ∀ x, (e x).1 = π x
+  s : Q → G
+  j : (ι → ℝ) → G
+  eqn : ∀ q v, e.symm (q,v) = s q * j v
+  add : ∀ u v, j (u+v) = j u * j v
+  cent : ∀ u g, j u * g = g * j u
+  jzero : j 0 = 1
+
+theorem coordinates (h : LocalExtension L π k) : Nonempty (Coordinates π ι) := by
+  classical
+  obtain ⟨s,hs1,W,hw,hsc,hsp⟩ := h.section_exists
+  let r (x : G) := (s (π x))⁻¹ * x
+  have hr1 : r 1 = 1 := by simp [r,hs1]
+  have hrc : ContinuousOn r (π ⁻¹' W) :=
+    (hsc.comp h.hc.continuousOn (fun _ hx => hx)).inv.mul continuousOn_id
+  have hu : π ⁻¹' W ∈ 𝓝 (1 : G) := h.hc.continuousAt (by rwa [map_one])
+  have hloc : ∀ᶠ x in 𝓝 (1 : G), r x ∈ range k := by
+    have ht : Tendsto r (𝓝 1) (𝓝 1) := by simpa only [hr1] using (hrc.continuousAt hu).tendsto
+    filter_upwards [hu,ht.eventually h.hloc] with x hx he
+    exact he (by unfold r; rw [map_mul,map_inv,hsp _ hx,inv_mul_cancel])
+  let a (x : G) := (invFun k (r x)).toAdd
+  let T := (π ⁻¹' W) ∩ r ⁻¹' range k
+  have ht : T ∈ 𝓝 (1 : G) := inter_mem hu hloc
+  have ha (x : G) (hx : x ∈ T) : k (Multiplicative.ofAdd (a x)) = r x :=
+    invFun_eq hx.2
+  have ha1 : a 1 = 0 := by
+    apply (show Injective (fun u => k (Multiplicative.ofAdd u)) from
+      h.hi.comp Multiplicative.ofAdd.injective)
+    change k (Multiplicative.ofAdd (a 1)) = k 1
+    rw [ha _ (mem_of_mem_nhds ht),hr1,map_one]
+  have hac : ContinuousOn a T := by
+    have emb : IsEmbedding (fun u => k (Multiplicative.ofAdd u)) :=
+      (show Continuous (fun u => k (Multiplicative.ofAdd u)) from h.hk).isClosedEmbedding
+        (h.hi.comp Multiplicative.ofAdd.injective) |>.isEmbedding
+    exact emb.continuousOn_iff.mpr ((hrc.mono inter_subset_left).congr ha)
+  have hq : L.e 0 = 0 := (congrFun L.agree _).symm.trans L.q.map_zero
+  have ht0 : 0 ∈ L.e.target := hq ▸ L.e.map_source L.source
+  let V := interior T ∩ a ⁻¹' L.e.target
+  have hv : IsOpen V := (hac.mono interior_subset).isOpen_inter_preimage
+    isOpen_interior L.e.open_target
+  have h1 : (1 : G) ∈ V := ⟨mem_interior_iff_mem_nhds.mpr ht, by
+    change a 1 ∈ L.e.target; rw [ha1]; exact ht0⟩
+  let e (x : G) := (π x,L.e.symm (a x))
+  let j (v : ι → ℝ) := k (Multiplicative.ofAdd (L.q v))
+  let l (z : Q × (ι → ℝ)) := s z.1 * j z.2
+  have hj : Continuous j := h.hk.comp L.continuous
+  let P := interior W ×ˢ L.e.source
+  have hc : ContinuousOn l P := (hsc.comp continuous_fst.continuousOn
+    (fun z (hx : z ∈ P) => interior_subset hx.1)).mul (hj.comp continuous_snd).continuousOn
+  let U := P ∩ l ⁻¹' V
+  have hu' : IsOpen U := hc.isOpen_inter_preimage (isOpen_interior.prod L.e.open_source) hv
+  have heq (x : G) (hx : x ∈ V) : l (e x) = x := by
+    change s (π x) * k (Multiplicative.ofAdd (L.q (L.e.symm (a x)))) = x
+    rw [show L.q (L.e.symm (a x)) = a x from
+      (congrFun L.agree _).trans (L.e.right_inv hx.2),ha _ (interior_subset hx.1)]
+    exact mul_inv_cancel_left _ _
+  have hec : ContinuousOn e V := h.hc.continuousOn.prodMk
+    (L.e.continuousOn_symm.comp (hac.mono (inter_subset_left.trans interior_subset))
+      (fun _ hx => hx.2))
+  let B := V ∩ e ⁻¹' U
+  have hb : IsOpen B := hec.isOpen_inter_preimage hv hu'
+  have hr (z : Q × (ι → ℝ)) (hz : z ∈ U) : e (l z) = z := by
+    have hp : π (l z) = z.1 := by
+      unfold l j
+      rw [map_mul,hsp _ (interior_subset hz.1.1),h.hker,mul_one]
+    have he : a (l z) = L.q z.2 := by
+      apply Multiplicative.ofAdd.injective
+      apply h.hi
+      rw [ha _ (interior_subset hz.2.1)]
+      unfold r
+      rw [hp]
+      exact inv_mul_cancel_left _ _
+    apply Prod.ext hp
+    change L.e.symm (a (l z)) = z.2
+    rw [he,show L.q z.2 = L.e z.2 from congrFun L.agree _,L.e.left_inv hz.1.2]
+  have he0 : e 1 = (1,0) := by
+    unfold e
+    rw [map_one,ha1,← hq,L.e.left_inv L.source]
+  have hb1 : (1 : G) ∈ B := by
+    refine ⟨h1,?_,?_⟩
+    · rw [he0]
+      exact ⟨mem_interior_iff_mem_nhds.mpr hw,L.source⟩
+    · change l (e 1) ∈ V
+      rwa [heq _ h1]
+  let d : OpenPartialHomeomorph G (Q × (ι → ℝ)) :=
+    { toFun := e
+      invFun := l
+      source := B
+      target := U
+      map_source' := fun _ hx => hx.2
+      map_target' := fun z hz => ⟨hz.2,by change e (l z) ∈ U; rwa [hr z hz]⟩
+      left_inv' := fun x hx => heq x hx.1
+      right_inv' := hr
+      open_source := hb
+      open_target := hu'
+      continuousOn_toFun := hec.mono inter_subset_left
+      continuousOn_invFun := hc.mono inter_subset_left }
+  exact ⟨d,hb1,he0,fun _ => rfl,s,j,fun _ _ => rfl,by intro u v; simp [j],
+    fun _ _ => h.hcent _ _,by simp [j]⟩
+
+/-- The section and the central additive chart give charts in the
+product of the base model and the vector space of the kernel. -/
+theorem chart (E : Type) [TopologicalSpace E] [ChartedSpace E Q]
+    (h : LocalExtension L π k) : Nonempty (ChartedSpace (E × (ι → ℝ)) G) := by
+  obtain ⟨c⟩ := h.coordinates
+  let b := (chartAt E (1 : Q)).prod (OpenPartialHomeomorph.refl (ι → ℝ))
+  let d := c.e.trans b
+  have hd : (1 : G) ∈ d.source := by
+    refine ⟨c.src,?_⟩
+    change c.e 1 ∈ b.source
+    rw [c.zero]
+    exact ⟨mem_chart_source E _,Set.mem_univ _⟩
+  let e (x : G) := (Homeomorph.mulLeft x⁻¹).toOpenPartialHomeomorph.trans d
+  refine ⟨{
+    atlas := range e
+    chartAt := e
+    mem_chart_source := ?_
+    chart_mem_atlas := fun _ => mem_range_self _
+  }⟩
+  intro x
+  exact ⟨Set.mem_univ _,show x⁻¹*x ∈ d.source by rwa [inv_mul_cancel]⟩
+
+end NilBohr.HKM.LocalExtension
+end
+end
+
+/-! ## HKMSplitCocycle -/
+
+/-! # A bounded splitting of continuous cocycles on compact groups -/
+
+section
+noncomputable section
+namespace NilBohr.HKM
+
+open Function Set Topology Filter MeasureTheory TopologicalSpace
+
+theorem compact_split {B E : Type} [Group B] [TopologicalSpace B] [IsTopologicalGroup B]
+    [T2Space B] [CompactSpace B] [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
+    (c : B → B → E) (hc : Continuous (uncurry c))
+    (he : ∀ x y z, c x y + c (x*y) z = c x (y*z) + c y z)
+    (r : ℝ) (hr : ∀ x y, ‖c x y‖ ≤ r) :
+    ∃ b : B → E, Continuous b ∧ (∀ x, ‖b x‖ ≤ r) ∧
+      ∀ x y, c x y + b (x*y) = b x + b y := by
+  let := borel B
+  let : BorelSpace B := ⟨rfl⟩
+  let K : PositiveCompacts B := ⟨⟨univ,isCompact_univ⟩,by simp⟩
+  let μ := Measure.haarMeasure K
+  let : IsProbabilityMeasure μ := isProbabilityMeasure_iff.mpr (Measure.haarMeasure_self (K₀ := K))
+  let F : C(B × B,E) := ⟨fun p => c p.2 p.1,hc.comp continuous_swap⟩
+  have hi : Integrable F.curry μ :=
+    F.curry.continuous.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
+  have h (x : B) : Integrable (c x) μ :=
+    (show Continuous (c x) from hc.comp (continuous_const.prodMk continuous_id)).integrable_of_hasCompactSupport
+      (HasCompactSupport.of_compactSpace _)
+  let b := fun x => ∫ y, c x y ∂μ
+  refine ⟨b,?_,fun x => ?_,fun x y => ?_⟩
+  · exact (∫ y, F.curry y ∂μ).continuous.congr (fun x => ContinuousMap.integral_apply hi x)
+  · simpa only [probReal_univ,mul_one] using norm_integral_le_of_norm_le_const (μ := μ)
+      (f := c x) (C := r) (ae_of_all _ (hr x))
+  · have hxy : Integrable (fun z => c x (y*z)) μ :=
+      (show Continuous (fun z => c x (y*z)) from hc.comp
+        (continuous_const.prodMk (continuous_const.mul continuous_id))).integrable_of_hasCompactSupport
+          (HasCompactSupport.of_compactSpace _)
+    have hh := congrArg (fun f : B → E => ∫ z, f z ∂μ) (funext (he x y))
+    simpa only [integral_add (integrable_const _) (h _),integral_add hxy (h _),integral_const,
+      probReal_univ,one_smul,integral_mul_left_eq_self,b] using hh
+
+end NilBohr.HKM
+end
+end
+
+/-! ## ComponentsTrap -/
+
+/-!
+# Trapping neighborhoods for the local inverse of squaring
+
+Uniform contraction on the entire initial neighborhood gives a compact
+neighborhood K with s(K) contained in its interior. A smaller neighborhood
+then keeps every root close enough to multiply s(K) back into K.
+-/
+
+section
+noncomputable section
+
+namespace NilBohr.NilSystems.Components.LocalRoots
+
+open Filter Set Function
+open scoped Topology
+
+variable {G : Type} [Group G] [TopologicalSpace G] (R : LocalRoots G)
+
+theorem one : R.s 1 = 1 :=
+  R.inj (R.maps R.h1) R.h1 ((R.sq 1 R.h1).trans (mul_one _).symm)
+
+theorem all_small {A : Set G} (ha : A ∈ 𝓝 (1 : G)) :
+    ∀ᶠ x in 𝓝 (1 : G), ∀ n : ℕ, R.s^[n] x ∈ A := by
+  obtain ⟨N,hN⟩ := eventually_atTop.mp (R.shrink _ ha)
+  have he : ∀ᶠ x in 𝓝 (1 : G), ∀ n ∈ Finset.range N, R.s^[n] x ∈ A := by
+    apply (eventually_all_finset _).mpr
+    intro n _
+    have hc := (R.cont.iterate R.maps n).continuousAt (R.ho.mem_nhds R.h1)
+    have hf : IsFixedPt R.s 1 := R.one
+    exact hc.tendsto (show A ∈ 𝓝 (R.s^[n] 1) by rwa [(hf.iterate n).eq])
+  filter_upwards [he,R.ho.mem_nhds R.h1] with x hx hu
+  intro n
+  rcases lt_or_ge n N with hn|hn
+  · exact hx n (Finset.mem_range.mpr hn)
+  · exact hN n hn hu
+
+variable [LocallyCompactSpace G] [T2Space G]
+
+theorem trap_aux (B : Set G) (hb : B ∈ 𝓝 (1 : G)) (hc : IsCompact B)
+    (U : Set G) (ho : IsOpen U) (hsu : U ⊆ R.U) (hu : B ⊆ U) (n : ℕ) :
+    ∃ K ∈ 𝓝 (1 : G), IsCompact K ∧ K ⊆ U ∧
+      ∀ x ∈ K, R.s^[n+1] x ∈ interior B → R.s x ∈ interior K := by
+  induction n with
+  | zero =>
+    obtain ⟨L,hl,_,hi,hs⟩ := exists_compact_closed_between hc ho hu
+    exact ⟨L,mem_of_superset hb (hi.trans interior_subset),hl,hs,fun x _ hx => by
+      exact hi (show R.s x ∈ B from interior_subset hx)⟩
+  | succ n ih =>
+    obtain ⟨K,hk,hc',hu',ht⟩ := ih
+    obtain ⟨L,hl,_,hi,hs⟩ := exists_compact_closed_between hc' ho hu'
+    have hn : L ∈ 𝓝 (1 : G) := mem_of_superset hk (hi.trans interior_subset)
+    have hpre : R.s ⁻¹' K ∈ 𝓝 (1 : G) :=
+      (R.cont.continuousAt (R.ho.mem_nhds R.h1)).tendsto (by rwa [R.one])
+    refine ⟨L ∩ R.s ⁻¹' K, inter_mem hn hpre,?_,inter_subset_left.trans hs,?_⟩
+    · exact hl.of_isClosed_subset ((R.cont.mono (hs.trans hsu)).preimage_isClosed_of_isClosed
+        hl.isClosed hc'.isClosed) inter_subset_left
+    · intro x hx he
+      rw [iterate_succ_apply] at he
+      have hh := ht _ hx.2 he
+      rw [mem_interior_iff_mem_nhds]
+      exact inter_mem (mem_interior_iff_mem_nhds.mp (hi hx.2))
+        ((R.cont.continuousAt (R.ho.mem_nhds (hsu (hu' hx.2)))).tendsto
+          (mem_interior_iff_mem_nhds.mp hh))
+
+
+theorem trap (V : Set G) (hv : V ∈ 𝓝 (1 : G)) :
+    ∃ K ∈ 𝓝 (1 : G), IsCompact K ∧ K ⊆ R.U ∧ K ⊆ V ∧ MapsTo R.s K (interior K) := by
+  have ho := R.ho.inter (isOpen_interior (s := V))
+  obtain ⟨B,hb,hu,hc⟩ := local_compact_nhds
+    (inter_mem (R.ho.mem_nhds R.h1) (interior_mem_nhds.mpr hv))
+  obtain ⟨n,hn⟩ := eventually_atTop.mp (R.shrink _ (interior_mem_nhds.mpr hb))
+  obtain ⟨K,hk,hc',hu',ht⟩ := R.trap_aux B hb hc _ ho inter_subset_left hu n
+  exact ⟨K,hk,hc',hu'.trans inter_subset_left,hu'.trans (inter_subset_right.trans interior_subset),
+    fun x hx => ht x hx (hn (n+1) (by omega) (hu' hx).1)⟩
+
+omit [LocallyCompactSpace G] [T2Space G] in
+theorem pow_roots {x : G} (hx : x ∈ R.U) (n m : ℕ) :
+    (R.s^[n+m] x)^(2^n) = R.s^[m] x := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [Nat.succ_add,pow_succ',pow_mul,pow_two,iterate_succ_apply',R.sq _ (R.maps.iterate _ hx),ih]
+
+variable [IsTopologicalGroup G]
+
+/-- Uniform smallness of all dyadic powers with exponent in [0,1). -/
+theorem dyadic_small (V : Set G) (hv : V ∈ 𝓝 (1 : G)) :
+    ∀ᶠ x in 𝓝 (1 : G), ∀ n : ℕ, ∀ k : ℕ, k < 2^n → (R.s^[n] x)^k ∈ V := by
+  obtain ⟨K,hk,hc,hu,hv',hs⟩ := R.trap V hv
+  obtain ⟨A,B,_,hb,ha,h1,hab⟩ :=
+    generalized_tube_lemma (hc.image_of_continuousOn (R.cont.mono hu))
+      (isCompact_singleton (x := (1 : G))) (isOpen_interior.preimage continuous_mul)
+      (by
+        rintro ⟨u,b⟩ ⟨⟨a,ha,rfl⟩,(rfl : b = 1)⟩
+        exact show R.s a * 1 ∈ interior K by rw [mul_one]; exact hs ha)
+  have hmul : ∀ a ∈ K, ∀ b ∈ B, R.s a * b ∈ K :=
+    fun a h b h' => interior_subset (hab (show (R.s a, b) ∈ A ×ˢ B from ⟨ha ⟨a,h,rfl⟩,h'⟩))
+  filter_upwards [R.ho.mem_nhds R.h1, R.all_small (hb.mem_nhds (h1 rfl))] with x hx hm
+  suffices h : ∀ n t : ℕ, ∀ k : ℕ, k < 2^n → (R.s^[n+t] x)^k ∈ K from
+    fun n k hl => hv' (h n 0 k hl)
+  intro n
+  induction n with
+  | zero =>
+    intro t k hl
+    have : k = 0 := by simpa using hl
+    rw [this,pow_zero]
+    exact mem_of_mem_nhds hk
+  | succ n ih =>
+    intro t k hl
+    rw [Nat.succ_add]
+    by_cases h : k < 2^n
+    · exact (by rw [← Nat.add_succ]; exact ih (t+1) k h)
+    let j := k - 2^n
+    have hj : j < 2^n := by rw [pow_succ] at hl; unfold j; omega
+    have h1 := ih t j hj
+    have h2 := ih (t+1) j hj
+    rw [Nat.add_succ] at h2
+    have he : (R.s^[n+t+1] x)^j = R.s ((R.s^[n+t] x)^j) := by
+      apply R.inj (hu h2) (R.maps (hu h1))
+      dsimp only
+      rw [R.sq _ (hu h1),← pow_two,← pow_mul,Nat.mul_comm,pow_mul,pow_two,
+        iterate_succ_apply',R.sq _ (R.maps.iterate _ hx)]
+    rw [show k = j + 2^n by unfold j; omega,pow_add,he,← Nat.add_succ,R.pow_roots hx]
+    exact hmul _ h1 _ (hm _)
+
+end NilBohr.NilSystems.Components.LocalRoots
+end
+end
+
+/-! ## ComponentsTriangular -/
+
+/-!
+# Triangular contraction
+
+A uniformly contracting map on Q remains uniformly contracting after
+adding a vector coordinate v ↦ (v − d(q))/2 with continuous forcing
+vanishing at the identity. Compact trapping neighborhoods in Q give
+arbitrarily small open invariant rectangles.
+-/
+
+section
+noncomputable section
+
+namespace NilBohr.NilSystems.Components.LocalRoots
+
+open Set Filter Function
+open scoped Topology
+
+variable {Q E : Type} [Group Q] [TopologicalSpace Q]
+    [NormedAddCommGroup E] [NormedSpace ℝ E]
+
+def step (R : LocalRoots Q) (d : Q → E) (x : Q × E) :=
+  (R.s x.1, (2 : ℝ)⁻¹ • (x.2 - d x.1))
+
+theorem step_bound (R : LocalRoots Q) (d : Q → E) (x : Q × E) :
+    ‖(R.step d x).2‖ ≤ (‖x.2‖ + ‖d x.1‖) / 2 := by
+  change ‖(2 : ℝ)⁻¹ • (x.2 - d x.1)‖ ≤ _
+  rw [norm_smul,Real.norm_eq_abs,abs_of_pos (by norm_num : (0 : ℝ) < 2⁻¹)]
+  linarith [norm_sub_le x.2 (d x.1)]
+
+theorem step_fst (R : LocalRoots Q) (d : Q → E) (n : ℕ) (x : Q × E) :
+    ((R.step d)^[n] x).1 = R.s^[n] x.1 := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [iterate_succ_apply',iterate_succ_apply' R.s]
+    exact congrArg R.s ih
+
+theorem step_shrink (R : LocalRoots Q) (d : Q → E) (hd : Tendsto d (𝓝 1) (𝓝 0))
+    (U : Set (Q × E)) (hu : ∀ x ∈ U, x.1 ∈ R.U) (r : ℝ) (hr : ∀ x ∈ U, ‖x.2‖ < r)
+    (hm : MapsTo (R.step d) U U) :
+    ∀ V ∈ 𝓝 ((1 : Q),(0 : E)), ∀ᶠ n : ℕ in atTop, MapsTo ((R.step d)^[n]) U V := by
+  intro V hv
+  obtain ⟨A,ha,B,hb,hsub⟩ := mem_nhds_prod_iff.mp hv
+  obtain ⟨ε,he,hε⟩ := Metric.mem_nhds_iff.mp hb
+  have hs := R.shrink _ (hd (Metric.ball_mem_nhds 0 (half_pos he)))
+  obtain ⟨N,hN⟩ := eventually_atTop.mp hs
+  have heq (m : ℕ) (x : Q × E) (hx : x ∈ U) :
+      ‖((R.step d)^[N+m] x).2‖ ≤ (1/2 : ℝ)^m * r + ε/2 := by
+    induction m with
+    | zero =>
+      rw [pow_zero,one_mul]
+      exact (hr _ (hm.iterate _ hx)).le.trans (le_add_of_nonneg_right (by positivity))
+    | succ m ih =>
+      have hd' : ‖d ((R.step d)^[N+m] x).1‖ ≤ ε/2 := by
+        rw [step_fst]
+        simpa [Metric.mem_ball] using (Metric.mem_ball.mp
+          (show d (R.s^[N+m] x.1) ∈ Metric.ball 0 (ε/2) from hN _ (by omega) (hu x hx))).le
+      rw [Nat.add_succ,iterate_succ_apply',pow_succ]
+      exact (R.step_bound d _).trans (by linarith)
+  have ht : Tendsto (fun n : ℕ => (1/2 : ℝ)^n * r) atTop (𝓝 0) := by
+    simpa only [zero_mul] using
+      (tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num : 0 ≤ (1/2 : ℝ)) (by norm_num)).mul_const r
+  obtain ⟨M,hM⟩ := eventually_atTop.mp (ht.eventually (gt_mem_nhds (half_pos he)))
+  filter_upwards [R.shrink _ ha,eventually_ge_atTop (N+M)] with n hn hl
+  intro x hx
+  apply hsub
+  constructor
+  · rw [step_fst]
+    exact hn (hu x hx)
+  · obtain ⟨m,rfl⟩ := Nat.exists_eq_add_of_le (show N ≤ n by omega)
+    apply hε
+    rw [Metric.mem_ball,dist_zero_right]
+    have hi : (1/2 : ℝ)^m * r < ε/2 := hM m (by omega)
+    exact (heq m x hx).trans_lt (by linarith)
+
+theorem step_trap [T2Space Q] [LocallyCompactSpace Q] (R : LocalRoots Q)
+    (d : Q → E) (hd : Tendsto d (𝓝 1) (𝓝 0))
+    (V : Set (Q × E)) (hv : V ∈ 𝓝 ((1 : Q),(0 : E))) :
+    ∃ U : Set (Q × E), IsOpen U ∧ (1,0) ∈ U ∧ U ⊆ V ∧ MapsTo (R.step d) U U ∧
+      ∀ W ∈ 𝓝 ((1 : Q),(0 : E)), ∀ᶠ n : ℕ in atTop, MapsTo ((R.step d)^[n]) U W := by
+  obtain ⟨A,ha,B,hb,hsub⟩ := mem_nhds_prod_iff.mp hv
+  obtain ⟨r,hr,hr'⟩ := Metric.mem_nhds_iff.mp hb
+  obtain ⟨K,hk,_,hk',ha',hs⟩ := R.trap _ (inter_mem ha (hd (Metric.ball_mem_nhds _ hr)))
+  let U := interior K ×ˢ Metric.ball (0 : E) r
+  have hm : MapsTo (R.step d) U U := by
+    intro x hx
+    refine ⟨hs (interior_subset hx.1),?_⟩
+    have hl : ‖x.2‖ < r := by simpa [Metric.mem_ball] using hx.2
+    have ht : d x.1 ∈ Metric.ball 0 r := (ha' (interior_subset hx.1)).2
+    rw [Metric.mem_ball,dist_zero_right] at ht ⊢
+    exact (R.step_bound d x).trans_lt (by linarith)
+  exact ⟨U,isOpen_interior.prod Metric.isOpen_ball,⟨mem_interior_iff_mem_nhds.mpr hk,
+    Metric.mem_ball_self hr⟩,fun x hx => hsub ⟨(ha' (interior_subset hx.1)).1,hr' hx.2⟩,
+    hm,R.step_shrink d hd U (fun x hx => hk' (interior_subset hx.1)) r
+      (fun _ hx => by simpa [Metric.mem_ball] using hx.2) hm⟩
+
+end NilBohr.NilSystems.Components.LocalRoots
+end
+end
+
+/-! ## ComponentsLocalRoots -/
+
+/-!
+# Lifting local roots through a central extension
+
+In the product chart of a central extension the square of (q,v) has
+coordinates (q²,d(q)+2v). It is enough that d be continuous near the
+identity. No differentiability of the extension is assumed.
+-/
+
+section
+noncomputable section
+
+namespace NilBohr.HKM.LocalExtension
+
+open Function Filter Set NilSystems.Components
+open scoped Topology
+
+variable {G Q A ι : Type} [Group G] [TopologicalSpace G] [IsTopologicalGroup G]
+    [Group Q] [TopologicalSpace Q] [IsTopologicalGroup Q]
+    {π : G →* Q}
+
+namespace Coordinates
+
+variable (c : Coordinates π ι)
+
+omit [IsTopologicalGroup G] [IsTopologicalGroup Q] in
+theorem target : ((1 : Q),(0 : ι → ℝ)) ∈ c.e.target := by
+  rw [← c.zero]
+  exact c.e.map_source c.src
+
+omit [IsTopologicalGroup G] [IsTopologicalGroup Q] in
+theorem inv_zero : c.e.symm (1,0) = 1 := by rw [← c.zero,c.e.left_inv c.src]
+
+omit [IsTopologicalGroup G] [IsTopologicalGroup Q] in
+theorem s_eq (q : Q) : c.s q = c.e.symm (q,0) := by rw [c.eqn,c.jzero,mul_one]
+
+omit [IsTopologicalGroup G] [IsTopologicalGroup Q] in
+theorem s_zero : c.s 1 = 1 := (c.s_eq _).trans c.inv_zero
+
+def d (q : Q) := (c.e (c.s q * c.s q)).2
+
+omit [IsTopologicalGroup G] [IsTopologicalGroup Q] in
+theorem d_zero : c.d 1 = 0 := by rw [d,c.s_zero,mul_one,c.zero]
+
+omit [IsTopologicalGroup G] [IsTopologicalGroup Q] in
+theorem s_cont : ∀ᶠ q in 𝓝 (1 : Q), ContinuousAt c.s q := by
+  have ht : Continuous (fun q : Q => (q,(0 : ι → ℝ))) := continuous_id.prodMk continuous_const
+  filter_upwards [ht.continuousAt.preimage_mem_nhds (c.e.open_target.mem_nhds c.target)] with q hq
+  rw [show c.s = fun q => c.e.symm (q,0) from funext c.s_eq]
+  exact (c.e.continuousAt_symm (x := (q,0)) hq).comp (f := fun q : Q => (q,0)) ht.continuousAt
+
+omit [IsTopologicalGroup Q] [IsTopologicalGroup G] in
+theorem s_tendsto : Tendsto c.s (𝓝 1) (𝓝 1) := by
+  simpa only [c.s_zero] using (c.s_cont.self_of_nhds).tendsto
+
+omit [IsTopologicalGroup Q] in
+theorem s_sq_src : ∀ᶠ q in 𝓝 (1 : Q), c.s q * c.s q ∈ c.e.source := by
+  have hs := c.s_tendsto.mul c.s_tendsto
+  rw [one_mul] at hs
+  exact hs (c.e.open_source.mem_nhds c.src)
+
+omit [IsTopologicalGroup Q] in
+theorem d_cont : ∀ᶠ q in 𝓝 (1 : Q), ContinuousAt c.d q := by
+  filter_upwards [c.s_cont,c.s_sq_src] with q hq h
+  exact ((c.e.continuousAt h).comp (f := fun q => c.s q * c.s q) (hq.mul hq)).snd
+
+omit [IsTopologicalGroup Q] in
+theorem d_tendsto : Tendsto c.d (𝓝 1) (𝓝 0) := by
+  simpa only [c.d_zero] using (c.d_cont.self_of_nhds).tendsto
+
+omit [IsTopologicalGroup Q] in
+theorem s_sq : ∀ᶠ q in 𝓝 (1 : Q), c.s q * c.s q = c.s (q*q) * c.j (c.d q) := by
+  have ht : Continuous (fun q : Q => (q,(0 : ι → ℝ))) := continuous_id.prodMk continuous_const
+  filter_upwards [c.s_sq_src,ht.continuousAt.preimage_mem_nhds
+    (c.e.open_target.mem_nhds c.target)] with q hq ht'
+  have hp : π (c.s q) = q := by
+    rw [← c.proj,c.s_eq,c.e.right_inv ht']
+  have he : c.e (c.s q * c.s q) = (q*q,c.d q) :=
+    Prod.ext (by rw [c.proj,map_mul,hp]) rfl
+  exact (c.e.left_inv hq).symm.trans ((congrArg c.e.symm he).trans (c.eqn _ _))
+
+def sq (z : Q × (ι → ℝ)) := (z.1*z.1,c.d z.1 + (z.2 + z.2))
+
+theorem squaring :
+    ∀ᶠ z in 𝓝 ((1 : Q),(0 : ι → ℝ)), c.sq z ∈ c.e.target ∧
+      c.e.symm z * c.e.symm z = c.e.symm (c.sq z) := by
+  have hq : ContinuousAt (Prod.fst : Q × (ι → ℝ) → Q) (1,0) := continuousAt_fst
+  have hv : ContinuousAt (Prod.snd : Q × (ι → ℝ) → (ι → ℝ)) (1,0) := continuousAt_snd
+  have hd : ContinuousAt (c.d ∘ Prod.fst) ((1 : Q),(0 : ι → ℝ)) := by
+    apply ContinuousAt.comp _ hq
+    exact c.d_cont.self_of_nhds
+  have hc : ContinuousAt c.sq (1,0) := (hq.mul hq).prodMk_nhds (hd.add (hv.add hv))
+  have ht : Tendsto c.sq (𝓝 (1,0)) (𝓝 (1,0)) := by
+    simpa only [sq,c.d_zero,zero_add,mul_one] using hc.tendsto
+  filter_upwards [ht (c.e.open_target.mem_nhds c.target),
+    (continuous_fst.tendsto ((1 : Q),(0 : ι → ℝ))).eventually c.s_sq] with z hz he
+  refine ⟨hz,?_⟩
+  rcases z with ⟨q,v⟩
+  change c.s q * c.s q = c.s (q*q) * c.j (c.d q) at he
+  change c.e.symm (q,v) * c.e.symm (q,v) = c.e.symm (q*q,c.d q+(v+v))
+  rw [c.eqn,c.eqn,c.add,c.add,← mul_assoc (c.s (q*q)),← he]
+  rw [mul_assoc _ (c.j v),← mul_assoc (c.j v),c.cent]
+  simp only [mul_assoc]
+
+omit [IsTopologicalGroup G] [IsTopologicalGroup Q] in
+theorem sq_inj (R : LocalRoots Q) (x y : Q × (ι → ℝ)) (hx : x.1 ∈ R.U)
+    (hy : y.1 ∈ R.U) (he : c.sq x = c.sq y) : x = y := by
+  have h := R.inj hx hy (congrArg Prod.fst he)
+  apply Prod.ext h
+  have hv : c.d x.1 + (x.2+x.2) = c.d y.1 + (y.2+y.2) := congrArg Prod.snd he
+  rw [h,add_right_inj] at hv
+  funext i
+  have hi := congrFun hv i
+  simp only [Pi.add_apply] at hi
+  linarith
+
+variable [Fintype ι]
+
+omit [IsTopologicalGroup G] [IsTopologicalGroup Q] in
+theorem sq_step (R : LocalRoots Q) (z : Q × (ι → ℝ)) (hz : z.1 ∈ R.U) :
+    c.sq (R.step (c.d ∘ R.s) z) = z := by
+  apply Prod.ext (R.sq z.1 hz)
+  funext i
+  simp only [sq,LocalRoots.step,comp_apply,Pi.add_apply,Pi.smul_apply,Pi.sub_apply,smul_eq_mul]
+  ring
+
+omit [IsTopologicalGroup Q] in
+theorem step_cont (R : LocalRoots Q) :
+    ∀ᶠ z in 𝓝 ((1 : Q),(0 : ι → ℝ)), ContinuousAt (R.step (c.d ∘ R.s)) z := by
+  have hs : Tendsto R.s (𝓝 1) (𝓝 1) := by
+    simpa only [R.one] using (R.cont.continuousAt (R.ho.mem_nhds R.h1)).tendsto
+  have ht := continuous_fst.tendsto ((1 : Q),(0 : ι → ℝ))
+  filter_upwards [ht (R.ho.mem_nhds R.h1),ht.eventually (hs.eventually c.d_cont)] with z hz hd
+  have hq := (R.cont.continuousAt (R.ho.mem_nhds hz)).comp (f := @Prod.fst Q (ι → ℝ))
+    (continuousAt_fst (p := z))
+  have hu : ContinuousAt (fun w : Q × (ι → ℝ) => c.d (R.s w.1)) z := by
+    exact hd.comp (f := R.s ∘ Prod.fst) hq
+  have hv : ContinuousAt Prod.snd z := continuousAt_snd
+  exact hq.prodMk_nhds ((continuousAt_const (y := (2 : ℝ)⁻¹)).smul (hv.sub hu))
+
+include c in
+theorem roots [T2Space Q] [LocallyCompactSpace Q] (R : LocalRoots Q) : Nonempty (LocalRoots G) := by
+  let t := R.step (c.d ∘ R.s)
+  let V := {z : Q × (ι → ℝ) | z ∈ c.e.target ∧ z.1 ∈ R.U ∧ ContinuousAt t z ∧
+    c.sq z ∈ c.e.target ∧ c.e.symm z * c.e.symm z = c.e.symm (c.sq z)}
+  have hv : V ∈ 𝓝 (1,0) := inter_mem (c.e.open_target.mem_nhds c.target)
+    (inter_mem ((continuous_fst.tendsto _ ) (R.ho.mem_nhds R.h1))
+      (inter_mem (c.step_cont R) c.squaring))
+  have hs : Tendsto R.s (𝓝 1) (𝓝 1) := by
+    simpa only [R.one] using (R.cont.continuousAt (R.ho.mem_nhds R.h1)).tendsto
+  obtain ⟨W,ho,h1,hw,hm,ht⟩ := R.step_trap (c.d ∘ R.s) (c.d_tendsto.comp hs) V hv
+  let U := c.e.source ∩ c.e ⁻¹' W
+  let s (x : G) := c.e.symm (t (c.e x))
+  have htarget (x : G) (hx : x ∈ U) : t (c.e x) ∈ c.e.target := (hw (hm hx.2)).1
+  have hcoord (x : G) (hx : x ∈ U) : c.e (s x) = t (c.e x) := c.e.right_inv (htarget x hx)
+  have hmaps : MapsTo s U U := by
+    intro x hx
+    exact ⟨c.e.map_target (htarget x hx),show c.e (s x) ∈ W by rw [hcoord x hx]; exact hm hx.2⟩
+  have hsq (x : G) (hx : x ∈ U) : x*x = c.e.symm (c.sq (c.e x)) := by
+    have he := (hw hx.2).2.2.2.2
+    rwa [c.e.left_inv hx.1] at he
+  refine ⟨{
+    U := U
+    s := s
+    ho := c.e.isOpen_inter_preimage ho
+    h1 := ⟨c.src,show c.e 1 ∈ W by rwa [c.zero]⟩
+    cont := ?_
+    maps := hmaps
+    sq := ?_
+    inj := ?_
+    shrink := ?_
+  }⟩
+  · intro x hx
+    have he : ContinuousAt t (c.e x) := (hw hx.2).2.2.1
+    exact ((c.e.continuousAt_symm (htarget x hx)).comp
+      (f := t ∘ c.e) (he.comp (c.e.continuousAt hx.1))).continuousWithinAt
+  · intro x hx
+    rw [hsq _ (hmaps hx),hcoord x hx]
+    exact (congrArg c.e.symm (c.sq_step R _ (hw hx.2).2.1)).trans (c.e.left_inv hx.1)
+  · intro x hx y hy he
+    apply c.e.injOn hx.1 hy.1
+    apply c.sq_inj R _ _ (hw hx.2).2.1 (hw hy.2).2.1
+    apply c.e.symm.injOn (hw hx.2).2.2.2.1 (hw hy.2).2.2.2.1
+    exact (hsq x hx).symm.trans (he.trans (hsq y hy))
+  · intro B hb
+    have hb' : c.e.symm ⁻¹' B ∈ 𝓝 (1,0) := by
+      rw [← c.zero]
+      exact c.e.tendsto_symm c.src hb
+    have he (x : G) (hx : x ∈ U) (n : ℕ) : c.e (s^[n] x) = t^[n] (c.e x) := by
+      induction n with
+      | zero => rfl
+      | succ n ih => rw [iterate_succ_apply',iterate_succ_apply' t,hcoord _ (hmaps.iterate n hx),ih]
+    filter_upwards [ht _ hb'] with n hn
+    intro x hx
+    have hi : c.e.symm (t^[n] (c.e x)) ∈ B := hn hx.2
+    rwa [← he x hx,c.e.left_inv (hmaps.iterate n hx).1] at hi
+
+end Coordinates
+
+theorem local_roots [Fintype ι] [T2Space G] [T2Space Q] [LocallyCompactSpace Q]
+    [AddCommGroup A] [TopologicalSpace A] [CompactSpace A]
+    {L : LocalChart A ι} {k : Multiplicative A →* G}
+    (h : LocalExtension L π k) (R : LocalRoots Q) : Nonempty (LocalRoots G) := by
+  obtain ⟨c⟩ := h.coordinates
+  exact c.roots R
+
+end NilBohr.HKM.LocalExtension
+end
+end
+
+/-! ## HKMVertical -/
+
+/-!
+# Vertical modifications of dynamical cubes
+
+A vertical modification commutes with all the face operations. Thus it
+preserves cubes as soon as it takes constant cubes to cubes. In dimension
+d this works for an arbitrary modification. In dimension d+1 it works
+precisely when its signed sum is zero.
+-/
+
+section
+
+namespace NilBohr.HKM
+
+open Set Function Filter FiberRecurrence Face
+
+variable {X : Type} [TopologicalSpace X] {T : X ≃ₜ X} {d n : ℕ}
+
+def toggle (i : Fin n) (s : Vertex n) : Vertex n :=
+  if i ∈ s then s.erase i else insert i s
+
+theorem toggle_cube (i : Fin n) : CubeMap (toggle i) := by
+  intro w
+  refine ⟨w i,fun j => w j + if i = j then -2 * w i else 0,?_⟩
+  intro s
+  rw [Finset.sum_add_distrib,Finset.sum_ite_eq]
+  by_cases h : i ∈ s
+  · simp only [toggle,h,↓reduceIte]
+    have hh := Finset.add_sum_erase s w h
+    omega
+  · simp [toggle,h]
+
+theorem toggle_toggle (i : Fin n) : Involutive (toggle i) := by
+  intro s
+  by_cases h : i ∈ s <;> simp [toggle,h]
+
+def reindex (σ : Equiv.Perm (Fin n)) (s : Vertex n) : Vertex n := s.map σ.toEmbedding
+
+theorem reindex_cube (σ : Equiv.Perm (Fin n)) : CubeMap (reindex σ) := by
+  intro w
+  exact ⟨0,w ∘ σ,fun s => by simp [reindex,Finset.sum_map]⟩
+
+theorem reindex_symm (σ : Equiv.Perm (Fin n)) (s : Vertex n) :
+    reindex σ (reindex σ.symm s) = s := by
+  ext i
+  simp [reindex]
+
+/-- A coefficient configuration that repeats in the i-th direction. -/
+def Repeats {A : Type} (i : Fin n) (β : V n A) : Prop :=
+  ∀ s, β s = β (s.erase i)
+
+theorem repeats_duplicate {i : Fin (n+1)} {v : V (n+1) X} (h : Repeats i v)
+    (hq : ∀ u : V n X, (∀ s, ∃ t, u s = v t) → u ∈ Q T (Fin n)) :
+    v ∈ Q T (Fin (n+1)) := by
+  let σ := Equiv.swap (0 : Fin (n+1)) i
+  let w := v ∘ reindex σ
+  have he : hi w = lo w := by
+    funext s
+    let t := s.map (Fin.succEmb n)
+    have hnot : i ∉ reindex σ t := by
+      simp [reindex,σ,t]
+    change v (reindex σ (insert 0 t)) = v (reindex σ t)
+    rw [h]
+    simpa [reindex,σ] using congrArg v (Finset.erase_eq_of_notMem hnot)
+  have hv : lo w ∈ Q T (Fin n) := hq _ fun s => ⟨_,rfl⟩
+  have hw : w ∈ Q T (Fin (n+1)) := by
+    rw [← stack_layers w,he]
+    exact duplicate T hv
+  have hback : w ∘ reindex σ.symm = v := funext fun s => congrArg v (reindex_symm σ s)
+  exact hback ▸ map_cube T (reindex_cube σ.symm) hw
+
+variable [CompactSpace X] [T2Space X] [Nonempty X] {H : FiniteOrder T d}
+
+/-- Additive notation for the structure group. -/
+abbrev FiberGroup (H : FiniteOrder T d) := Additive (Vertical H)
+
+def act (a : FiberGroup H) (x : X) : X := a.toMul x
+
+omit [CompactSpace X] [T2Space X] [Nonempty X] in
+theorem act_zero (x : X) : act (0 : FiberGroup H) x = x := rfl
+
+omit [Nonempty X] in
+theorem act_add (a b : FiberGroup H) (x : X) : act (a+b) x = act a (act b x) := rfl
+
+omit [CompactSpace X] [Nonempty X] in
+theorem act_free {a b : FiberGroup H} {x : X} (h : act a x = act b x) : a = b :=
+  congrArg Additive.ofMul (Vertical.eq_at (f := a.toMul) (g := b.toMul) h)
+
+theorem act_cont : Continuous (fun p : FiberGroup H × X => act p.1 p.2) :=
+  Vertical.action_cont
+
+def modify (β : V n (FiberGroup H)) (v : V n X) : V n X := fun s => act (β s) (v s)
+
+omit [CompactSpace X] [T2Space X] [Nonempty X] in
+theorem modify_zero (v : V n X) : modify (0 : V n (FiberGroup H)) v = v := rfl
+
+omit [Nonempty X] in
+theorem modify_add (β γ : V n (FiberGroup H)) (v : V n X) :
+    modify (β+γ) v = modify β (modify γ v) := rfl
+
+theorem modify_cont : Continuous (fun p : V n (FiberGroup H) × V n X => modify p.1 p.2) :=
+  continuous_pi fun s => (act_cont (H := H)).comp
+    (show Continuous (fun p : V n (FiberGroup H) × V n X => (p.1 s,p.2 s)) from
+      ((continuous_apply s).comp continuous_fst).prodMk ((continuous_apply s).comp continuous_snd))
+
+/-- Testing vertical maps on constants suffices. -/
+theorem modify_cube (β : V n (FiberGroup H))
+    (hc : ∀ x : X, modify β (fun _ => x) ∈ Q T (Fin n)) :
+    MapsTo (modify β) (Q T (Fin n)) (Q T (Fin n)) := by
+  have hm : Continuous (modify β) := modify_cont.comp (continuous_const.prodMk continuous_id)
+  intro v hv
+  refine closure_minimal ?_ (isClosed_closure.preimage hm) hv
+  rintro _ ⟨w,x,rfl⟩
+  have he : modify β (face T w (fun _ => x)) = face T w (modify β (fun _ => x)) :=
+    funext fun s => semiconj_zpow (β s).toMul.equiv _ _
+  rw [mem_preimage,he]
+  exact face_Q T w (hc x)
+
+
+/-- A coefficient supported on one vertex. -/
+def delta {A : Type} [Zero A] (s : Vertex n) (a : A) : V n A :=
+  fun t => if t = s then a else 0
+
+theorem modify_single (s : Vertex d) (a : FiberGroup H) :
+    MapsTo (modify (delta s a)) (Q T (Fin d)) (Q T (Fin d)) := by
+  suffices h : ∀ F : Vertex d, ∀ t : Vertex d, tᶜ = F →
+      MapsTo (modify (delta t a)) (Q T (Fin d)) (Q T (Fin d)) from h sᶜ s rfl
+  intro F
+  induction F using Finset.induction_on with
+  | empty =>
+    intro t ht
+    have ht' : t = Finset.univ := by simpa using congrArg (fun S : Vertex d => Sᶜ) ht
+    subst t
+    apply modify_cube
+    intro x
+    have he : modify (delta (Finset.univ : Vertex d) a) (fun _ => x) = tip d x (act a x) := by
+      funext s
+      by_cases hs : s = Finset.univ <;> simp [tip,modify,delta,hs,act_zero]
+    rw [he]
+    exact (tip_iff _ _ _).mpr (a.toMul.same x)
+  | @insert i F hi ih =>
+    intro t ht
+    have hnot : i ∉ t := Finset.mem_compl.mp (by rw [ht]; simp)
+    have he : (insert i t)ᶜ = F := by
+      ext j
+      by_cases hj : j = i
+      · subst j
+        simp [hi]
+      · simp only [Finset.mem_compl,Finset.mem_insert, hj, false_or]
+        exact (Finset.mem_compl.symm.trans (ht ▸ (by simp [hj])))
+    intro v hv
+    have hq := map_cube T (toggle_cube i) (ih _ he (map_cube T (toggle_cube i) hv))
+    have hh : modify (delta (insert i t) a) (v ∘ toggle i) ∘ toggle i =
+        modify (delta t a) v := by
+      funext s
+      have heq : toggle i s = insert i t ↔ s = t := by
+        rw [show insert i t = toggle i t by simp [toggle,hnot]]
+        exact (toggle_toggle i).injective.eq_iff
+      simp only [comp_apply,modify,delta,heq,toggle_toggle i s]
+    exact (show _ ∈ Q T (Fin d) from hh ▸ hq)
+
+theorem modify_any (β : V d (FiberGroup H)) :
+    MapsTo (modify β) (Q T (Fin d)) (Q T (Fin d)) := by
+  have h (F : Finset (Vertex d)) :
+      MapsTo (modify (∑ s ∈ F, delta s (β s))) (Q T (Fin d)) (Q T (Fin d)) := by
+    induction F using Finset.induction_on with
+    | empty =>
+      simp only [Finset.sum_empty]
+      exact fun _ hv => hv
+    | @insert i F hi ih =>
+      rw [Finset.sum_insert hi]
+      exact fun v hv => modify_single i (β i) (ih hv)
+  have he : (∑ s : Vertex d, delta s (β s)) = β := by
+    funext t
+    simp [Finset.sum_apply,delta]
+  exact he ▸ h Finset.univ
+
+theorem modify_repeats (i : Fin (d+1)) {β : V (d+1) (FiberGroup H)} (hb : Repeats i β) :
+    MapsTo (modify β) (Q T (Fin (d+1))) (Q T (Fin (d+1))) := by
+  apply modify_cube
+  intro x
+  apply repeats_duplicate (i := i)
+  · intro s
+    exact congrArg (fun a => act a x) (hb s)
+  · intro u h
+    choose j hj using h
+    exact (show modify (β ∘ j) (fun _ => x) = u from (funext hj).symm) ▸
+      modify_any (β ∘ j) (constant_Q T x)
+
+end NilBohr.HKM
+end
+
+/-! ## HKMCriterion -/
+
+/-!
+# The top degree vertical cube criterion
+
+The kernel of the signed sum on coefficient configurations is generated
+by configurations repeating in one direction. This gives an exact test
+for preservation of cubes under vertical modifications.
+-/
+
+section
+
+namespace NilBohr.HKM
+
+open Set Function FiberRecurrence Face
+
+variable {X A : Type} {n d : ℕ}
+
+theorem lo_stack (u v : V n X) : lo (stack u v) = u :=
+  (Prod.mk.inj (layers_stack u v)).1
+
+theorem hi_stack (u v : V n X) : hi (stack u v) = v :=
+  (Prod.mk.inj (layers_stack u v)).2
+
+theorem Repeats.stack (a : V n A) : Repeats 0 (HKM.stack a a) := by
+  intro s
+  have he : tailSet (s.erase 0) = tailSet s := by
+    ext j
+    simp [tailSet]
+  simp [HKM.stack,he]
+
+theorem Repeats.succ {i : Fin n} {a b : V n A} (ha : Repeats i a) (hb : Repeats i b) :
+    Repeats i.succ (HKM.stack a b) := by
+  intro s
+  have he : tailSet (s.erase i.succ) = (tailSet s).erase i := by
+    ext j
+    simp [tailSet]
+  by_cases h : 0 ∈ s
+  · simp [HKM.stack,he,h,(Fin.succ_ne_zero i).symm,hb (tailSet s)]
+  · simp [HKM.stack,he,h,ha (tailSet s)]
+
+theorem Repeats.reindex {i : Fin n} {β : V n A} (h : Repeats i β)
+    (σ : Equiv.Perm (Fin n)) : Repeats (σ.symm i) (β ∘ HKM.reindex σ) := by
+  intro s
+  have he : HKM.reindex σ (s.erase (σ.symm i)) = (HKM.reindex σ s).erase i := by
+    ext j
+    simp [HKM.reindex]
+  exact (h _).trans (congrArg β he.symm)
+
+variable [AddCommGroup A]
+
+/-- A signed sum of coefficients. -/
+def signed (β : V n A) : A := alternating n id β
+
+theorem signed_layers (β : V (n+1) A) : signed β = signed (hi β) - signed (lo β) := rfl
+
+theorem signed_stack (a b : V n A) : signed (stack a b) = signed b - signed a := by
+  rw [signed_layers,hi_stack,lo_stack]
+
+theorem signed_comp (v : V n X) (f : X → A) : signed (f ∘ v) = alternating n f v := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [signed_layers,alternating]
+    exact congrArg₂ (· - ·) (ih (hi v)) (ih (lo v))
+
+theorem signed_add (a b : V n A) : signed (a+b) = signed a + signed b := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [signed_layers,signed_layers a,signed_layers b]
+    change signed (hi a + hi b) - signed (lo a + lo b) = _
+    rw [ih,ih]
+    abel
+
+theorem signed_zero : signed (0 : V n A) = 0 := by
+  have h := signed_add (0 : V n A) 0
+  simpa using h
+
+theorem signed_sub (a b : V n A) : signed (a-b) = signed a - signed b := by
+  rw [eq_sub_iff_add_eq,← signed_add,sub_add_cancel]
+
+theorem signed_neg (a : V n A) : signed (-a) = -signed a := by
+  simpa [signed_zero] using signed_sub 0 a
+
+theorem signed_repeat {i : Fin n} {β : V n A} (h : Repeats i β) : signed β = 0 := by
+  induction n with
+  | zero => exact Fin.elim0 i
+  | succ n ih =>
+    rw [signed_layers]
+    cases i using Fin.cases with
+    | zero =>
+      have he : hi β = lo β := by
+        funext s
+        simpa [lo,hi] using h (insert 0 (s.map (Fin.succEmb n)))
+      rw [he,sub_self]
+    | succ i =>
+      have hlo : Repeats i (lo β) := by
+        intro s
+        have he : (s.map (Fin.succEmb n)).erase i.succ = (s.erase i).map (Fin.succEmb n) := by
+          ext j
+          cases j using Fin.cases <;> simp
+        exact (h _).trans (congrArg β he)
+      have hhi : Repeats i (hi β) := by
+        intro s
+        have he : (insert 0 (s.map (Fin.succEmb n))).erase i.succ =
+            insert 0 ((s.erase i).map (Fin.succEmb n)) := by
+          ext j
+          cases j using Fin.cases
+          · simp [(Fin.succ_ne_zero i).symm]
+          · simp
+        exact (h _).trans (congrArg β he)
+      rw [ih hlo,ih hhi,sub_self]
+
+theorem lift_delta (a : A) :
+    stack (0 : V n A) (delta Finset.univ a) = delta Finset.univ a := by
+  funext s
+  by_cases h : 0 ∈ s <;> simp [stack,delta,eq_top s,h]
+
+/-- Eliminate one lower face, then recurse on the upper face. -/
+theorem decompose (P : V n A → Prop) (hzero : P 0)
+    (hadd : ∀ β γ, P β → P γ → P (β+γ))
+    (hrep : ∀ i β, Repeats i β → P β) (β : V n A) :
+    P (β - delta Finset.univ (signed β)) := by
+  induction n with
+  | zero =>
+    have he : β = delta Finset.univ (signed β) := by
+      funext s
+      have h : s = (Finset.univ : Vertex 0) := Subsingleton.elim _ _
+      simp [delta,h,signed,alternating]
+    exact (sub_eq_zero.mpr he).symm ▸ hzero
+  | succ n ih =>
+    let L := fun u : V n A => stack 0 u
+    have hL : L 0 = 0 := by funext s; simp [L,stack]
+    have hLadd (a b) : L (a+b) = L a + L b := by
+      funext s
+      by_cases h : 0 ∈ s <;> simp [L,stack,h]
+    have hg : P (L (hi β - lo β - delta Finset.univ (signed (hi β - lo β)))) := by
+      refine ih (fun u => P (L u)) (hL.symm ▸ hzero)
+        (fun a b ha hb => (hLadd a b).symm ▸ hadd _ _ ha hb) ?_ _
+      exact fun i a ha => hrep i.succ _ (Repeats.succ (fun _ => rfl) ha)
+    have he : β - delta Finset.univ (signed β) = stack (lo β) (lo β) +
+        L (hi β - lo β - delta Finset.univ (signed (hi β - lo β))) := by
+      rw [signed_sub,← signed_layers,← lift_delta (n := n)]
+      apply layers_injective
+      apply Prod.ext
+      · change lo β - lo (stack _ _) = lo (stack _ _) + lo (L _)
+        simp [L,lo_stack]
+      · change hi β - hi (stack _ _) = hi (stack _ _) + hi (L _)
+        simp only [L,hi_stack]
+        abel
+    rw [he]
+    exact hadd _ _ (hrep 0 _ (Repeats.stack _)) hg
+
+
+theorem signed_delta (a : A) : signed (delta (Finset.univ : Vertex n) a) = a := by
+  induction n with
+  | zero =>
+    change delta (Finset.univ : Vertex 0) a ∅ = a
+    simp [delta]
+  | succ n ih =>
+    rw [← lift_delta, signed_stack,signed_zero,ih,sub_zero]
+
+theorem signed_reindex (σ : Equiv.Perm (Fin n)) (β : V n A) :
+    signed (β ∘ reindex σ) = signed β := by
+  have he : signed ((β - delta Finset.univ (signed β)) ∘ reindex σ) = 0 := by
+    apply decompose (fun u => signed (u ∘ reindex σ) = 0)
+    · exact signed_zero
+    · intro a b ha hb
+      change signed (a ∘ reindex σ + b ∘ reindex σ) = 0
+      rw [signed_add,ha,hb,zero_add]
+    · exact fun _ _ h => signed_repeat (h.reindex σ)
+  have hdelta : delta Finset.univ (signed β) ∘ reindex σ =
+      delta Finset.univ (signed β) := by
+    funext s
+    have hiff : reindex σ s = Finset.univ ↔ s = Finset.univ := by
+      constructor
+      · intro hh
+        apply Finset.eq_univ_of_forall
+        intro i
+        have h : σ i ∈ reindex σ s := hh.symm ▸ Finset.mem_univ _
+        simpa [reindex] using h
+      · rintro rfl
+        ext i
+        simp [reindex]
+    simp [delta,hiff]
+  change signed (β ∘ reindex σ - delta Finset.univ (signed β) ∘ reindex σ) = 0 at he
+  rwa [signed_sub,hdelta,signed_delta,sub_eq_zero] at he
+
+variable [TopologicalSpace X] [CompactSpace X] [T2Space X] [Nonempty X]
+    {T : X ≃ₜ X} {H : FiniteOrder T d}
+
+theorem modify_signed (β : V (d+1) (FiberGroup H)) (hb : signed β = 0) :
+    MapsTo (modify β) (Q T (Fin (d+1))) (Q T (Fin (d+1))) := by
+  have hδ : delta (Finset.univ : Vertex (d+1)) (signed β) = 0 := by
+    funext s
+    simp [delta,hb]
+  have h : MapsTo (modify (β - delta Finset.univ (signed β)))
+      (Q T (Fin (d+1))) (Q T (Fin (d+1))) :=
+    decompose (fun u => MapsTo (modify u) (Q T (Fin (d+1))) (Q T (Fin (d+1))))
+      (fun _ hv => hv) (fun _ _ ha hb _ hv => ha (hb hv))
+      (fun i _ hi => modify_repeats i hi) β
+  rwa [hδ,sub_zero] at h
+
+/-- The abelian structure-group criterion for vertical perturbations
+of a cube one dimension above the order. -/
+theorem modify_iff (β : V (d+1) (FiberGroup H)) (v : V (d+1) X)
+    (hv : v ∈ Q T (Fin (d+1))) :
+    modify β v ∈ Q T (Fin (d+1)) ↔ signed β = 0 := by
+  refine ⟨fun h => ?_,fun hb => modify_signed _ hb hv⟩
+  let γ := delta (Finset.univ : Vertex (d+1)) (signed β)
+  have he : signed (γ - β) = 0 := by rw [signed_sub,signed_delta,sub_self]
+  have hq : modify γ v ∈ Q T (Fin (d+1)) := by
+    have hq := modify_signed (γ-β) he h
+    rwa [← modify_add,sub_add_cancel] at hq
+  have hu : modify γ v = v := by
+    apply unique H.minimal H.order _ _ hq hv
+    intro s hs
+    simp [modify,γ,delta,hs,act_zero]
+  have hx := congrFun hu Finset.univ
+  change act (γ Finset.univ) (v Finset.univ) = act (0 : FiberGroup H) (v Finset.univ) at hx
+  simpa [γ,delta] using act_free hx
+
+end NilBohr.HKM
+end
+
+/-! ## HKMDiscrepancy -/
+
+/-!
+# The discrepancy of a configuration
+
+We use the sign convention that discrepancy is the correction required
+at the top vertex. Its graph is closed, and it is additive for gluing
+in every direction.
+-/
+
+section
+
+namespace NilBohr.HKM
+
+open Set Function FiberRecurrence Face
+
+variable {X : Type} [TopologicalSpace X] {n d : ℕ} {T : X ≃ₜ X}
+
+theorem stack_cont : Continuous (fun p : V n X × V n X => stack p.1 p.2) := by
+  apply continuous_pi
+  intro s
+  by_cases hs : 0 ∈ s
+  · simp only [stack,hs,↓reduceIte]
+    exact (continuous_apply _).comp continuous_snd
+  · simp only [stack,hs,↓reduceIte]
+    exact (continuous_apply _).comp continuous_fst
+
+theorem adjacent_right {a b : V n X} (h : Adjacent T a b) : b ∈ Q T (Fin n) := by
+  have hh := lower_Q T ((adjacent_iff T b a).mp h.swap)
+  rwa [lo_stack] at hh
+
+variable [CompactSpace X] [T2Space X] [Nonempty X] {H : FiniteOrder T d}
+
+omit [CompactSpace X] [T2Space X] [Nonempty X] in
+theorem modify_stack (β γ : V n (FiberGroup H)) (u v : V n X) :
+    modify (stack β γ) (stack u v) = stack (modify β u) (modify γ v) := by
+  funext s
+  by_cases h : 0 ∈ s <;> simp [modify,stack,h]
+
+/-- A correction at a single vertex. -/
+def Repairs (H : FiniteOrder T d) (v : V (d+1) X) (a : FiberGroup H) : Prop :=
+  modify (delta Finset.univ a) v ∈ Q T (Fin (d+1))
+
+theorem repairs_closed (H : FiniteOrder T d) :
+    IsClosed {p : V (d+1) X × FiberGroup H | Repairs H p.1 p.2} := by
+  have h : Continuous (fun a : FiberGroup H => delta (Finset.univ : Vertex (d+1)) a) := by
+    apply continuous_pi
+    intro s
+    by_cases hs : s = Finset.univ
+    · simp only [delta,hs,↓reduceIte]
+      exact continuous_id
+    · simp only [delta,hs,↓reduceIte]
+      exact continuous_const
+  exact isClosed_closure.preimage ((modify_cont (n := d+1) (H := H)).comp
+    ((h.comp continuous_snd).prodMk continuous_fst))
+
+theorem repairs_iff {v : V (d+1) X} (a : FiberGroup H) :
+    Repairs H v a ↔ ∃ β : V (d+1) (FiberGroup H), signed β = a ∧
+      modify β v ∈ Q T (Fin (d+1)) := by
+  constructor
+  · exact fun h => ⟨delta Finset.univ a,signed_delta a,h⟩
+  · rintro ⟨β,rfl,hb⟩
+    have he : signed (delta Finset.univ (signed β) - β) = 0 := by
+      rw [signed_sub,signed_delta,sub_self]
+    have h := modify_signed _ he hb
+    rw [← modify_add,sub_add_cancel] at h
+    exact h
+
+namespace Repairs
+
+variable {v : V (d+1) X} {a b : FiberGroup H}
+
+theorem unique (ha : Repairs H v a) (hb : Repairs H v b) : a = b := by
+  have hg : signed (delta (Finset.univ : Vertex (d+1)) a - delta Finset.univ b) = 0 := by
+    apply (modify_iff _ _ hb).mp
+    rw [← modify_add,sub_add_cancel]
+    exact ha
+  rwa [signed_sub,signed_delta,signed_delta,sub_eq_zero] at hg
+
+theorem zero (hv : v ∈ Q T (Fin (d+1))) : Repairs H v 0 :=
+  (repairs_iff _).mpr ⟨0,signed_zero,hv⟩
+
+theorem eq_zero (ha : Repairs H v a) : a = 0 ↔ v ∈ Q T (Fin (d+1)) := by
+  refine ⟨?_,fun h => ha.unique (zero h)⟩
+  intro he
+  subst a
+  have he : delta (Finset.univ : Vertex (d+1)) (0 : FiberGroup H) = 0 := by
+    funext s
+    simp [delta]
+  unfold Repairs at ha
+  rwa [he,modify_zero] at ha
+
+theorem adjust (ha : Repairs H v a) (β : V (d+1) (FiberGroup H)) :
+    Repairs H (modify β v) (a - signed β) := by
+  refine (repairs_iff _).mpr ⟨delta Finset.univ a - β,by rw [signed_sub,signed_delta],?_⟩
+  rw [← modify_add,sub_add_cancel]
+  exact ha
+
+theorem permute (ha : Repairs H v a) (σ : Equiv.Perm (Fin (d+1))) :
+    Repairs H (v ∘ reindex σ) a :=
+  (repairs_iff _).mpr ⟨delta Finset.univ a ∘ reindex σ,
+    (signed_reindex _ _).trans (signed_delta a),map_cube T (reindex_cube σ) ha⟩
+
+theorem stack_iff (u w : V d X) :
+    Repairs H (stack u w) a ↔ Adjacent T u (modify (delta Finset.univ a) w) := by
+  rw [adjacent_iff,Repairs,← lift_delta,modify_stack,modify_zero]
+
+theorem glue {u w z : V d X} (ha : Repairs H (stack u w) a) (hb : Repairs H (stack w z) b) :
+    Repairs H (stack u z) (a+b) := by
+  have hdup := modify_repeats 0 (Repeats.stack (delta (Finset.univ : Vertex d) a))
+    ((adjacent_iff _ _ _).mp ((stack_iff _ _).mp hb))
+  have he : delta (Finset.univ : Vertex d) a + delta Finset.univ b =
+      delta Finset.univ (a+b) := by
+    funext s
+    by_cases hs : s = Finset.univ <;> simp [delta,hs]
+  rw [modify_stack,← modify_add,he] at hdup
+  exact (stack_iff _ _).mpr (Adjacent.glue H.minimal (distal_of_order H.order)
+    ((stack_iff _ _).mp ha) ((adjacent_iff _ _ _).mpr hdup))
+
+/-- Glue configurations with respect to arbitrary axis i. -/
+theorem concatenate {u w z : V (d+1) X} (i : Fin (d+1))
+    (ha : Repairs H u a) (hb : Repairs H w b)
+    (hl : ∀ s, i ∉ s → z s = u s)
+    (hr : ∀ s, i ∈ s → z s = w s)
+    (hm : ∀ s, i ∉ s → u (insert i s) = w s) :
+    Repairs H z (a+b) := by
+  let σ := Equiv.swap (0 : Fin (d+1)) i
+  have hnot (s : Vertex d) : i ∉ reindex σ (s.map (Fin.succEmb d)) := by
+    simp [reindex,σ]
+  have hhi (s : Vertex d) : reindex σ (insert 0 (s.map (Fin.succEmb d))) =
+      insert i (reindex σ (s.map (Fin.succEmb d))) := by simp [reindex,σ]
+  have he : hi (u ∘ reindex σ) = lo (w ∘ reindex σ) := by
+    funext s
+    rw [hi,lo,comp_apply,comp_apply,hhi,hm _ (hnot s)]
+  have hleft : lo (z ∘ reindex σ) = lo (u ∘ reindex σ) :=
+    funext fun s => hl _ (hnot s)
+  have hright : hi (z ∘ reindex σ) = hi (w ∘ reindex σ) := by
+    funext s
+    rw [hi,hi,comp_apply,comp_apply,hhi,hr _ (Finset.mem_insert_self _ _)]
+  have h : Repairs H (z ∘ reindex σ) (a+b) := by
+    have h₁ := ha.permute σ
+    have h₂ := hb.permute σ
+    rw [← stack_layers (u ∘ reindex σ),he] at h₁
+    rw [← stack_layers (w ∘ reindex σ)] at h₂
+    rw [← stack_layers (z ∘ reindex σ),hleft,hright]
+    exact h₁.glue h₂
+  have hback : (z ∘ reindex σ) ∘ reindex σ.symm = z :=
+    funext fun s => congrArg z (reindex_symm σ s)
+  exact hback ▸ h.permute σ.symm
+
+end Repairs
+
+
+/-- Repairability is equivalent to being a cube in the quotient. Here
+the quotient relation is used directly, without choosing a carrier. -/
+theorem repairable_iff (H : FiniteOrder T d) (v : V (d+1) X) :
+    (∃ a, Repairs H v a) ↔ ∃ u ∈ Q T (Fin (d+1)), ∀ s, Face.Rel T d (u s) (v s) := by
+  constructor
+  · rintro ⟨a,ha⟩
+    exact ⟨_,ha,fun s => (delta Finset.univ a s).toMul.same _⟩
+  · rintro ⟨u,hu,h⟩
+    let β := fun s => Additive.ofMul (Vertical.move H (h s))
+    have he : modify β v = u := funext fun s => Vertical.move_self H (h s)
+    exact ⟨_,(repairs_iff _).mpr ⟨β,rfl,he.symm ▸ hu⟩⟩
+
+/-- A total extension of the discrepancy, used only on its natural domain. -/
+noncomputable def discrepancy (H : FiniteOrder T d) (v : V (d+1) X) : FiberGroup H :=
+  Classical.epsilon (Repairs H v)
+
+theorem discrepancy_spec {v : V (d+1) X} (h : ∃ a, Repairs H v a) :
+    Repairs H v (discrepancy H v) := Classical.epsilon_spec h
+
+theorem discrepancy_cont (H : FiniteOrder T d) :
+    ContinuousOn (discrepancy H) {v | ∃ a, Repairs H v a} := by
+  rw [continuousOn_iff_continuous_domRestrict]
+  apply continuous_of_isClosed_graph
+  let D := {v | ∃ a, Repairs H v a}
+  let g := fun p : D × FiberGroup H => (p.1.val,p.2)
+  have hc : Continuous g := (continuous_subtype_val.comp continuous_fst).prodMk continuous_snd
+  have he : (D.domRestrict (discrepancy H)).graph =
+      g ⁻¹' {p | Repairs H p.1 p.2} := by
+    ext p
+    change discrepancy H p.1.val = p.2 ↔ Repairs H p.1.val p.2
+    exact ⟨fun hh => hh ▸ discrepancy_spec p.1.2,fun h => (discrepancy_spec p.1.2).unique h⟩
+  rw [he]
+  exact (repairs_closed H).preimage hc
+
+end NilBohr.HKM
+end
+
+/-! ## HKMCorrection -/
+
+/-!
+# Correction of nearly trivial lifts
+
+For a lift φ of a translation on the factor of one lower order, its
+discrepancy on (v,φ∘v) is a cocycle. Hence a sufficiently small lift
+may be corrected by a small vertical map. When φ commutes with the
+structure group the correction is constant along its orbits.
+-/
+
+section
+
+namespace NilBohr.HKM
+
+open Set Function FiberRecurrence Face Topology
+
+variable {X : Type} [TopologicalSpace X] {d : ℕ} {T : X ≃ₜ X}
+
+def graphCube (φ : X → X) (v : V d X) : V (d+1) X := stack v (φ ∘ v)
+
+theorem graphCube_cont {φ : X → X} (hc : Continuous φ) :
+    Continuous (graphCube (d := d) φ) :=
+  stack_cont.comp (continuous_id.prodMk (continuous_pi fun _ => hc.comp (continuous_apply _)))
+
+/-- The short test for a translation of height one. -/
+def ShortTest (T : X ≃ₜ X) (d : ℕ) (φ : X → X) : Prop :=
+  ∀ v ∈ Q T (Fin d), Adjacent T v (φ ∘ v)
+
+omit [TopologicalSpace X] in
+theorem graphCube_glue (φ : X → X) (i : Fin d) {u w z : V d X}
+    (hl : ∀ s, i ∉ s → z s = u s)
+    (hr : ∀ s, i ∈ s → z s = w s)
+    (hm : ∀ s, i ∉ s → u (insert i s) = w s) :
+    (∀ s, i.succ ∉ s → graphCube φ z s = graphCube φ u s) ∧
+    (∀ s, i.succ ∈ s → graphCube φ z s = graphCube φ w s) ∧
+    (∀ s, i.succ ∉ s → graphCube φ u (insert i.succ s) = graphCube φ w s) := by
+  refine ⟨?_,?_,?_⟩
+  · intro s hs
+    have h : i ∉ tailSet s := by simp [tailSet,hs]
+    simp [graphCube,stack,hl _ h]
+  · intro s hs
+    have h : i ∈ tailSet s := by simp [tailSet,hs]
+    simp [graphCube,stack,hr _ h]
+  · intro s hs
+    have h : i ∉ tailSet s := by simp [tailSet,hs]
+    have he : tailSet (insert i.succ s) = insert i (tailSet s) := by
+      ext j
+      simp [tailSet]
+    simp [graphCube,stack,he,hm _ h,(Fin.succ_ne_zero i).symm]
+
+theorem orbit_glue (w : Fin d → ℤ) (i : Fin d) (m n : ℤ) (x : X) :
+    let u := face T (update w i m) (fun _ => x)
+    let v := face T (update w i n) (fun _ => (T ^ m) x)
+    let z := face T (update w i (m+n)) (fun _ => x)
+    (∀ s, i ∉ s → z s = u s) ∧ (∀ s, i ∈ s → z s = v s) ∧
+      (∀ s, i ∉ s → u (insert i s) = v s) := by
+  have he (s : Vertex d) (hs : i ∉ s) (r : ℤ) :
+      (∑ j ∈ s, update w i r j) = ∑ j ∈ s, w j := by
+    exact Finset.sum_congr rfl fun j hj => update_of_ne (by rintro rfl; contradiction) _ _
+  refine ⟨?_,?_,?_⟩
+  · intro s hs
+    change (T ^ (∑ j ∈ s, update w i (m+n) j)) x = (T ^ (∑ j ∈ s, update w i m j)) x
+    rw [he s hs,he s hs]
+  · intro s hs
+    change (T ^ (∑ j ∈ s, update w i (m+n) j)) x = (T ^ (∑ j ∈ s, update w i n j)) ((T ^ m) x)
+    rw [zpow_zpow_apply,← Finset.add_sum_erase s _ hs,← Finset.add_sum_erase s (update w i n) hs,
+      update_self,update_self,he _ (Finset.notMem_erase _ _),he _ (Finset.notMem_erase _ _)]
+    congr 2
+    omega
+  · intro s hs
+    change (T ^ (∑ j ∈ insert i s, update w i m j)) x = (T ^ (∑ j ∈ s, update w i n j)) ((T ^ m) x)
+    rw [zpow_zpow_apply,Finset.sum_insert hs,update_self,he s hs,he s hs,add_comm]
+
+variable [CompactSpace X] [T2Space X] [Nonempty X] {H : FiniteOrder T d} {φ : X → X}
+
+/-- A lift satisfies the short test modulo the vertical group. -/
+def IsLift (H : FiniteOrder T d) (φ : X → X) : Prop :=
+  ∀ v ∈ Q T (Fin d), ∃ a, Repairs H (graphCube φ v) a
+
+noncomputable def defect (H : FiniteOrder T d) (φ : X → X) : V d X → FiberGroup H :=
+  discrepancy H ∘ graphCube φ
+
+theorem IsLift.cont (hl : IsLift H φ) (hc : Continuous φ) :
+    ContinuousOn (defect H φ) (Q T (Fin d)) :=
+  (discrepancy_cont H).comp (graphCube_cont hc).continuousOn (fun v hv => hl v hv)
+
+theorem IsLift.cocycle (hl : IsLift H φ) : Cocycle T (defect H φ) := by
+  intro w i m n x
+  have hQ (w : Fin d → ℤ) (x : X) : face T w (fun _ => x) ∈ Q T (Fin d) :=
+    subset_closure ⟨w,x,rfl⟩
+  obtain ⟨h₁,h₂,h₃⟩ := orbit_glue (T := T) w i m n x
+  obtain ⟨l,r,h⟩ := graphCube_glue φ i h₁ h₂ h₃
+  exact (discrepancy_spec (hl _ (hQ _ _))).unique
+    (Repairs.concatenate i.succ (discrepancy_spec (hl _ (hQ _ _)))
+      (discrepancy_spec (hl _ (hQ _ _))) l r h)
+
+def correct (φ : X → X) (f : X → FiberGroup H) : X → X :=
+  fun x => act (f x) (φ x)
+
+theorem corrected_test (hl : IsLift H φ) {f : X → FiberGroup H}
+    (he : ∀ v ∈ Q T (Fin d), defect H φ v = alternating d f v) :
+    ShortTest T d (correct φ f) := by
+  intro v hv
+  have h := (discrepancy_spec (hl v hv)).adjust (stack 0 (f ∘ v))
+  change Repairs H (modify _ (stack v (φ ∘ v))) (defect H φ v - _) at h
+  rw [modify_stack,modify_zero,signed_stack,signed_zero,sub_zero,signed_comp,he v hv,sub_self] at h
+  exact (adjacent_iff _ _ _).mpr (h.eq_zero.mp rfl)
+
+theorem correction_exists {ι : Type} [Fintype ι] (L : LocalChart (FiberGroup H) ι)
+    (U : Set (FiberGroup H)) (hU : U ∈ 𝓝 0) :
+    ∃ W ∈ 𝓝 (0 : FiberGroup H), ∀ φ : X → X, Continuous φ → IsLift H φ →
+      MapsTo (defect H φ) (Q T (Fin d)) W →
+      ∃ f : X → FiberGroup H, Continuous f ∧ (∀ x, f x ∈ U) ∧ ShortTest T d (correct φ f) := by
+  obtain ⟨W,hW,h⟩ := small_cocycle L U hU d
+  refine ⟨W,hW,?_⟩
+  intro φ hc hl hs
+  obtain ⟨f,hf,hb,he⟩ := h H.minimal _ (hl.cont hc) hl.cocycle hs
+  exact ⟨f,hf,hb,corrected_test hl he⟩
+
+
+omit [Nonempty X] in
+/-- A short translation commutes with the top structure group. -/
+theorem ShortTest.vertical (ht : ShortTest T d φ) (a : FiberGroup H) (x : X) :
+    φ (act a x) = act a (φ x) := by
+  have h := ht (tip d x (act a x)) ((tip_iff _ _ _).mpr (a.toMul.same x))
+  have he : φ ∘ tip d x (act a x) = tip d (φ x) (φ (act a x)) := by
+    funext s
+    by_cases hs : s = Finset.univ <;> simp [tip,hs]
+  rw [he] at h
+  exact ((Vertical.graph_iff x (φ x) _ a.toMul).mpr h).symm
+
+theorem constant_on_fibers {f : X → FiberGroup H} (ht : ShortTest T d (correct φ f))
+    (hφ : ∀ a : FiberGroup H, ∀ x, φ (act a x) = act a (φ x))
+    {x y : X} (hr : Face.Rel T d y x) : f y = f x := by
+  let a := Additive.ofMul (Vertical.move H hr)
+  have he : act a x = y := Vertical.move_self H hr
+  have h := ht.vertical a x
+  rw [he] at h
+  have hy : φ y = act a (φ x) := he ▸ hφ a x
+  unfold correct at h
+  rw [hy,← act_add,← act_add,add_comm a] at h
+  exact add_right_cancel (act_free h)
+
+theorem small_defect (H : FiniteOrder T d) (W : Set (FiberGroup H)) (hW : W ∈ 𝓝 0) :
+    ∃ V ∈ 𝓝 (ContinuousMap.id X), ∀ φ ∈ V, IsLift H φ → MapsTo (defect H φ) (Q T (Fin d)) W := by
+  obtain ⟨W',hsub,ho,h0⟩ := mem_nhds_iff.mp hW
+  let D := V d X × FiberGroup H
+  let E := C(X,X) × D
+  let g := fun p : E => (graphCube p.1 p.2.1,p.2.2)
+  have hval : Continuous (fun p : E => p.2.1) := continuous_fst.comp continuous_snd
+  have hcoeff : Continuous (fun p : E => p.2.2) := continuous_snd.comp continuous_snd
+  have hgraph : Continuous (fun p : E => p.1 ∘ p.2.1) := by
+    apply continuous_pi
+    intro s
+    exact continuous_eval.comp (show Continuous (fun p : E => (p.1,p.2.1 s)) from
+      continuous_fst.prodMk ((continuous_apply s).comp hval))
+  have hg : Continuous g := (stack_cont.comp (hval.prodMk hgraph)).prodMk hcoeff
+  let bad := {p : E | p.2.1 ∈ Q T (Fin d) ∧ Repairs H (graphCube p.1 p.2.1) p.2.2 ∧ p.2.2 ∉ W'}
+  have hbad : IsClosed bad :=
+    (isClosed_closure.preimage hval).inter (((repairs_closed H).preimage hg).inter
+      (ho.isClosed_compl.preimage hcoeff))
+  have hgood : ContinuousMap.id X ∉ Prod.fst '' bad := by
+    rintro ⟨⟨ψ,v,a⟩,⟨hv,ha,hnot⟩,he⟩
+    change ψ = _ at he
+    subst ψ
+    have he : a = 0 := ha.eq_zero.mpr (duplicate T hv)
+    exact hnot (he.symm ▸ h0)
+  refine ⟨_,(isClosedMap_fst_of_compactSpace _ hbad).isOpen_compl.mem_nhds hgood,?_⟩
+  intro ψ hψ hl v hv
+  apply hsub
+  by_contra h
+  exact hψ ⟨(ψ,v,defect H ψ v),⟨hv,discrepancy_spec (hl v hv),h⟩,rfl⟩
+
+/-- Every sufficiently small continuous lift can be repaired by a small
+fiberwise translation. The result is a translation in the short test. -/
+theorem correct_lift {ι : Type} [Fintype ι] (L : LocalChart (FiberGroup H) ι)
+    (U : Set (FiberGroup H)) (hU : U ∈ 𝓝 0) :
+    ∃ V ∈ 𝓝 (ContinuousMap.id X), ∀ φ ∈ V, IsLift H φ →
+      ∃ f : X → FiberGroup H, Continuous f ∧ (∀ x, f x ∈ U) ∧
+        Continuous (correct φ f) ∧ ShortTest T d (correct φ f) := by
+  obtain ⟨W,hW,h⟩ := correction_exists L U hU
+  obtain ⟨D,hD,hs⟩ := small_defect H W hW
+  refine ⟨D,hD,?_⟩
+  intro ψ hψ hl
+  obtain ⟨f,hf,hb,ht⟩ := h ψ ψ.continuous hl (hs ψ hψ hl)
+  exact ⟨f,hf,hb,act_cont.comp (hf.prodMk ψ.continuous),ht⟩
+
+end NilBohr.HKM
+end
+
+/-! ## HKMShortTest -/
+
+/-!
+# The short test for translations
+
+Testing a translation on the graph of each d-cube suffices. We can
+restrict to smaller cubes, then pass to higher dimensions by completing
+corners and using uniqueness on the upper faces.
+-/
+
+section
+
+namespace NilBohr.HKM
+
+open Set Function FiberRecurrence Face
+
+variable {X : Type} {m n d : ℕ}
+
+theorem tail_sum (s : Vertex (n+1)) (w : Fin (n+1) → ℤ) :
+    (∑ i ∈ s, w i) = (if 0 ∈ s then w 0 else 0) + ∑ j ∈ tailSet s, w j.succ := by
+  have he : (tailSet s).map (Fin.succEmb n) = s.erase 0 := by
+    ext i
+    cases i using Fin.cases <;> simp [tailSet]
+  have hh : (∑ j ∈ tailSet s, w j.succ) = ∑ i ∈ s.erase 0, w i := by
+    rw [← he,Finset.sum_map]
+    rfl
+  rw [hh]
+  by_cases h : 0 ∈ s
+  · rw [ite_eq_left h,Finset.add_sum_erase _ _ h]
+  · rw [ite_eq_right h,zero_add,Finset.erase_eq_of_notMem h]
+
+theorem tail_cube : CubeMap (tailSet (d := n)) := by
+  intro w
+  refine ⟨0,Fin.cons 0 w,?_⟩
+  intro s
+  simp [tail_sum s]
+
+def extendAxis (f : Vertex m → Vertex n) (s : Vertex (m+1)) : Vertex (n+1) :=
+  if 0 ∈ s then insert 0 ((f (tailSet s)).map (Fin.succEmb n))
+  else (f (tailSet s)).map (Fin.succEmb n)
+
+theorem extendAxis_zero (f : Vertex m → Vertex n) (s : Vertex (m+1)) :
+    0 ∈ extendAxis f s ↔ 0 ∈ s := by
+  by_cases h : 0 ∈ s <;> simp [extendAxis,h]
+
+theorem extendAxis_tail (f : Vertex m → Vertex n) (s : Vertex (m+1)) :
+    tailSet (extendAxis f s) = f (tailSet s) := by
+  by_cases h : 0 ∈ s <;> simp [extendAxis,h,tailSet_lo,tailSet_hi]
+
+theorem CubeMap.extend {f : Vertex m → Vertex n} (hf : CubeMap f) :
+    CubeMap (extendAxis f) := by
+  intro w
+  obtain ⟨a,v,hv⟩ := hf (fun i => w i.succ)
+  refine ⟨a,Fin.cons (w 0) v,?_⟩
+  intro s
+  rw [tail_sum,extendAxis_tail,hv,tail_sum s]
+  simp only [extendAxis_zero,Fin.cons_zero,Fin.cons_succ]
+  omega
+
+theorem graphCube_comp (φ : X → X) (v : V n X) (f : Vertex m → Vertex n) :
+    graphCube φ (v ∘ f) = graphCube φ v ∘ extendAxis f := by
+  funext s
+  simp [graphCube,stack,extendAxis_zero,extendAxis_tail]
+
+theorem CubeMap.comp {ℓ : ℕ} {f : Vertex m → Vertex n} {g : Vertex ℓ → Vertex m}
+    (hf : CubeMap f) (hg : CubeMap g) : CubeMap (f ∘ g) := by
+  intro w
+  obtain ⟨a,v,h⟩ := hf w
+  obtain ⟨b,u,k⟩ := hg v
+  exact ⟨a+b,u,fun s => by rw [comp_apply,h,k,add_assoc]⟩
+
+def upperVertex (s : Vertex n) : Vertex (n+1) := insert 0 (s.map (Fin.succEmb n))
+
+theorem upper_cube : CubeMap (upperVertex (n := n)) := by
+  intro w
+  refine ⟨w 0,fun i => w i.succ,?_⟩
+  intro s
+  rw [upperVertex,Finset.sum_insert (by simp),Finset.sum_map]
+  rfl
+
+theorem upper_top (s : Vertex n) : upperVertex s = Finset.univ ↔ s = Finset.univ := by
+  rw [eq_top,upperVertex,tailSet_hi]
+  simp
+
+theorem extend_upper_top (s : Vertex (n+1)) :
+    extendAxis upperVertex s = Finset.univ ↔ s = Finset.univ := by
+  rw [eq_top,extendAxis_zero,extendAxis_tail,upper_top,← eq_top]
+
+variable [TopologicalSpace X] {T : X ≃ₜ X} {φ : X → X}
+
+theorem lower_factor (v : V (n+1) X) (hv : v ∈ Q T (Fin (n+1))) (i : Fin (n+1)) :
+    ∃ u ∈ Q T (Fin n), ∃ f : Vertex (n+1) → Vertex n,
+      CubeMap f ∧ eraseFace i v = u ∘ f := by
+  let σ := Equiv.swap (0 : Fin (n+1)) i
+  refine ⟨_,lower_Q T (map_cube T (reindex_cube σ) hv),tailSet ∘ reindex σ.symm,
+    tail_cube.comp (reindex_cube _),?_⟩
+  funext s
+  have he (t : Vertex (n+1)) : (tailSet t).map (Fin.succEmb n) = t.erase 0 := by
+    ext j
+    cases j using Fin.cases <;> simp [tailSet]
+  change v (s.erase i) = v (reindex σ ((tailSet (reindex σ.symm s)).map (Fin.succEmb n)))
+  rw [he]
+  congr 1
+  ext j
+  simp [reindex,σ]
+
+theorem ShortTest.down (ht : ShortTest T (n+1) φ) : ShortTest T n φ := by
+  intro v hv
+  let f := fun s : Vertex n => s.map (Fin.succEmb n)
+  have hf : CubeMap f := fun w => ⟨0,fun i => w i.succ,
+    fun s => by rw [zero_add,show f s = _ from rfl,Finset.sum_map]; rfl⟩
+  have hh := map_cube T hf.extend ((adjacent_iff _ _ _).mp (ht _ (duplicate T hv)))
+  change graphCube φ (stack v v) ∘ extendAxis f ∈ Q T (Fin (n+1)) at hh
+  rw [← graphCube_comp,show stack v v ∘ f = v from lo_stack v v] at hh
+  exact (adjacent_iff _ _ _).mpr hh
+
+theorem ShortTest.le (ht : ShortTest T n φ) (h : m ≤ n) : ShortTest T m φ := by
+  induction h with
+  | refl => exact ht
+  | step _ ih => exact ih ht.down
+
+variable [CompactSpace X] [T2Space X]
+
+theorem ShortTest.up (H : FiniteOrder T d) (ht : ShortTest T n φ) (hn : d ≤ n) :
+    ShortTest T (n+1) φ := by
+  intro v hv
+  let z := graphCube φ v
+  have hc : Corner T z := by
+    intro i
+    cases i using Fin.cases with
+    | zero =>
+      have he : eraseFace 0 z = stack v v := by
+        funext s
+        have he : tailSet (s.erase 0) = tailSet s := by ext j; simp [tailSet]
+        simp [eraseFace,z,graphCube,stack,he]
+      rw [he]
+      exact duplicate T hv
+    | succ i =>
+      have he : eraseFace i.succ z = graphCube φ (eraseFace i v) := by
+        funext s
+        have he : tailSet (s.erase i.succ) = (tailSet s).erase i := by
+          ext j
+          simp [tailSet]
+        simp [eraseFace,z,graphCube,stack,he,(Fin.succ_ne_zero i).symm]
+      rw [he]
+      obtain ⟨u,hu,f,hf,he⟩ := lower_factor v hv i
+      rw [he,graphCube_comp]
+      exact map_cube T hf.extend ((adjacent_iff _ _ _).mp (ht _ hu))
+  obtain ⟨w,hw,he⟩ := complete H.minimal (distal_of_order H.order) z hc
+  have hzu : z ∘ extendAxis upperVertex ∈ Q T (Fin (n+1)) := by
+    unfold z
+    rw [← graphCube_comp]
+    exact (adjacent_iff _ _ _).mp (ht _ (map_cube T upper_cube hv))
+  have hmatch := unique H.minimal (fun x y h => H.order x y (h.down (Nat.succ_le_succ hn)))
+    _ _ hzu (map_cube T upper_cube.extend hw)
+    (fun s hs => he _ (fun h => hs ((extend_upper_top s).mp h)))
+  have hfull : z = w := by
+    funext s
+    by_cases hs : s = Finset.univ
+    · subst s
+      have hh := congrFun hmatch Finset.univ
+      simpa only [comp_apply,(extend_upper_top _).mpr rfl] using hh
+    · exact he s hs
+  exact (adjacent_iff _ _ _).mpr (show z ∈ Q T _ from hfull.symm ▸ hw)
+
+theorem ShortTest.all (H : FiniteOrder T d) (ht : ShortTest T d φ) (n : ℕ) :
+    ShortTest T n φ := by
+  rcases le_total n d with h|h
+  · exact ht.le h
+  · induction h with
+    | refl => exact ht
+    | step h ih => exact ih.up H h
+
+
+theorem ShortTest.layer (H : FiniteOrder T d) (ht : ShortTest T d φ)
+    (i : Fin n) (b : Bool) (v : V n X) (hv : v ∈ Q T (Fin n)) :
+    onFace φ i b v ∈ Q T (Fin n) := by
+  let f := fun s : Vertex n =>
+    if i ∈ s then insert 0 (s.map (Fin.succEmb n)) else s.map (Fin.succEmb n)
+  have hf : CubeMap f := by
+    intro w
+    refine ⟨0,fun j => w j.succ + if i = j then w 0 else 0,?_⟩
+    intro s
+    rw [zero_add,Finset.sum_add_distrib,Finset.sum_ite_eq]
+    by_cases hs : i ∈ s
+    · simp [f,hs,Finset.sum_map,add_comm]
+    · simp [f,hs,Finset.sum_map]
+  have h := ht.all H n _ hv
+  cases b with
+  | false =>
+    have he : onFace φ i false v = stack (φ ∘ v) v ∘ f := by
+      funext s
+      by_cases hs : i ∈ s <;> simp [f,hs,onFace,stack,tailSet_hi,tailSet_lo]
+    rw [he]
+    exact map_cube T hf ((adjacent_iff _ _ _).mp h.swap)
+  | true =>
+    have he : onFace φ i true v = stack v (φ ∘ v) ∘ f := by
+      funext s
+      by_cases hs : i ∈ s <;> simp [f,hs,onFace,stack,tailSet_hi,tailSet_lo]
+    rw [he]
+    exact map_cube T hf ((adjacent_iff _ _ _).mp h)
+
+theorem ShortTest.comp {ψ : X → X} (H : FiniteOrder T d) (hφ : ShortTest T d φ)
+    (hψ : ShortTest T d ψ) : ShortTest T d (φ ∘ ψ) := by
+  intro v hv
+  have h := hψ v hv
+  exact Adjacent.glue H.minimal (distal_of_order H.order) h
+    (hφ _ (adjacent_right h))
+
+/-- An invertible lift whose inverse also satisfies the short test is
+a nilspace translation in the full sense. -/
+theorem translation_of_tests (H : FiniteOrder T d) (g : X ≃ₜ X)
+    (hf : ShortTest T d g) (hg : ShortTest T d g.symm) :
+    Translation (dynamical T H.minimal d H.order) g := by
+  intro k
+  have h : ShortTest T d (g ^ k : X ≃ₜ X) := by
+    refine Int.induction_on k ?_ ?_ ?_
+    · rw [zpow_zero]
+      exact fun v hv => adjacent_self hv
+    · intro m ih
+      rw [zpow_add,zpow_one]
+      change ShortTest T d ((g ^ (m : ℤ) : X ≃ₜ X) ∘ g)
+      exact ih.comp H hf
+    · intro m ih
+      rw [sub_eq_add_neg,zpow_add,zpow_neg g (1 : ℤ),zpow_one]
+      change ShortTest T d ((g ^ (-(m : ℤ)) : X ≃ₜ X) ∘ g.symm)
+      exact ih.comp H hg
+  exact fun _ i b => h.layer H i b
+
+theorem short_of_translation {g : X ≃ₜ X} (H : FiniteOrder T d)
+    (h : Translation (dynamical T H.minimal d H.order) g) (n : ℕ) : ShortTest T n g := by
+  intro v hv
+  have he : stack v (g ∘ v) = onFace (g ^ (1 : ℤ)) 0 true (stack v v) := by
+    funext s
+    by_cases hs : 0 ∈ s <;> simp [hs,onFace,stack]
+  rw [adjacent_iff,he]
+  exact h 1 (n+1) 0 true _ (duplicate T hv)
+
+end NilBohr.HKM
+end
+
+/-! ## HKMLift -/
+
+/-!
+# Lifting a translation through the top structure group
+
+The projection has kernel RP of order d−1. Any sufficiently small
+continuous lift of a translation on this quotient admits a small
+vertical correction to an actual nilspace translation. No invertibility
+or equivariance of the original lift is needed.
+-/
+
+section
+
+namespace NilBohr.HKM
+
+open Set Function FiberRecurrence Face Topology
+
+variable {X Y : Type} [TopologicalSpace X] [TopologicalSpace Y] {n d : ℕ}
+    {T : X ≃ₜ X} {R : Y ≃ₜ Y} {π : X → Y} {φ : X → X} {g : Y ≃ₜ Y}
+
+theorem project_cube (hf : FactorMap T R π) (v : V n X) (hv : v ∈ Q T (Fin n)) :
+    π ∘ v ∈ Q R (Fin n) := by
+  have hc : Continuous (fun u : V n X => π ∘ u) :=
+    continuous_pi fun _ => hf.cont.comp (continuous_apply _)
+  refine MapsTo.closure ?_ hc hv
+  rintro _ ⟨w,x,rfl⟩
+  exact ⟨w,π x,funext fun _ => semiconj_zpow hf.intertwine _ _⟩
+
+variable [CompactSpace X] [T2Space X] [Nonempty X] [T2Space Y]
+
+/-- A quotient identifying exactly the top structure group orbits. -/
+structure TopFactor (H : FiniteOrder T d) (R : Y ≃ₜ Y) (π : X → Y) : Prop
+    extends FactorMap T R π where
+  kernel : ∀ x y, π x = π y ↔ Face.Rel T d x y
+
+namespace TopFactor
+
+variable {H : FiniteOrder T d} (P : TopFactor H R π)
+
+include P
+
+omit [CompactSpace X] [T2Space X] [Nonempty X] [T2Space Y] in
+theorem act_proj (a : FiberGroup H) (x : X) : π (act a x) = π x :=
+  (P.kernel _ _).mpr (a.toMul.same x)
+
+omit [Nonempty X] [T2Space Y] in
+theorem fiber {x y : X} (h : π y = π x) : ∃ a : FiberGroup H, act a x = y :=
+  ⟨Additive.ofMul (Vertical.move H ((P.kernel _ _).mp h)),Vertical.move_self H _⟩
+
+theorem isLift (ht : ShortTest R d g) (he : Semiconj π φ g) : IsLift H φ := by
+  intro v hv
+  have h : π ∘ graphCube φ v ∈ Q R (Fin (d+1)) := by
+    have heq : π ∘ graphCube φ v = stack (π ∘ v) (g ∘ (π ∘ v)) := by
+      funext s
+      by_cases hs : 0 ∈ s <;> simp [graphCube,stack,hs,he.eq]
+    rw [heq]
+    exact (adjacent_iff _ _ _).mp (ht _ (project_cube P.toFactorMap v hv))
+  obtain ⟨u,hu,hπ⟩ := lift_cube P.toFactorMap _ h
+  exact (repairable_iff H _).mpr ⟨u,hu,fun s => (P.kernel _ _).mp (hπ s)⟩
+
+omit [Nonempty X] [T2Space Y] in
+theorem bijective (ht : ShortTest T d φ) (he : Semiconj π φ g) : Bijective φ := by
+  constructor
+  · intro x y h
+    have hh := g.injective ((he x).symm.trans ((congrArg π h).trans (he y)))
+    obtain ⟨a,rfl⟩ := P.fiber hh
+    have ha : a = 0 := act_free ((ht.vertical a y).symm.trans h)
+    rw [ha,act_zero]
+  · intro y
+    obtain ⟨x,hx⟩ := P.onto (g.symm (π y))
+    obtain ⟨a,ha⟩ := P.fiber (show π y = π (φ x) by rw [he,hx,g.apply_symm_apply])
+    exact ⟨act a x,(ht.vertical a x).trans ha⟩
+
+theorem cube_in_fiber (v : V d X) (hv : π ∘ v ∈ Q R (Fin d)) : v ∈ Q T (Fin d) := by
+  obtain ⟨u,hu,hπ⟩ := lift_cube P.toFactorMap _ hv
+  have h (s) : ∃ a : FiberGroup H, act a (u s) = v s := P.fiber (hπ s).symm
+  choose β hβ using h
+  exact (show modify β u = v from funext hβ) ▸ modify_any β hu
+
+theorem translation_lift {ψ : X ≃ₜ X} (ht : ShortTest T d ψ)
+    (hg : ShortTest R d g.symm) (he : Semiconj π ψ g) :
+    Translation (dynamical T H.minimal d H.order) ψ := by
+  apply translation_of_tests H _ ht
+  intro v hv
+  have hπ : π ∘ (ψ.symm ∘ v) = g.symm ∘ (π ∘ v) := by
+    funext s
+    apply g.injective
+    rw [comp_apply,comp_apply,← he,ψ.apply_symm_apply,comp_apply,g.apply_symm_apply]
+    rfl
+  have h := hg _ (project_cube P.toFactorMap v hv)
+  have hq : ψ.symm ∘ v ∈ Q T (Fin d) :=
+    P.cube_in_fiber _ (hπ.symm ▸ adjacent_right h)
+  have hp := (ht _ hq).swap
+  rwa [show (ψ : X → X) ∘ (ψ.symm ∘ v) = v from funext fun _ => ψ.apply_symm_apply _] at hp
+
+
+/-- Small continuous lifts have small vertical corrections to true
+translations. The same neighborhood works for every quotient translation. -/
+theorem lift {ι : Type} [Fintype ι] (L : LocalChart (FiberGroup H) ι)
+    (U : Set (FiberGroup H)) (hU : U ∈ 𝓝 0) :
+    ∃ V ∈ 𝓝 (ContinuousMap.id X), ∀ φ ∈ V, ∀ g : Y ≃ₜ Y, ShortTest R d g →
+      ShortTest R d g.symm → Semiconj π φ g →
+      ∃ ψ : X ≃ₜ X, Translation (dynamical T H.minimal d H.order) ψ ∧ Semiconj π ψ g ∧
+        ∃ f : X → FiberGroup H, Continuous f ∧ (∀ x, f x ∈ U) ∧
+          ∀ x, ψ x = act (f x) (φ x) := by
+  obtain ⟨V,hV,h⟩ := correct_lift L U hU
+  refine ⟨V,hV,?_⟩
+  intro χ hχ g hg hg' he
+  obtain ⟨f,hf,hb,hc,ht⟩ := h χ hχ (P.isLift hg he)
+  have hp : Semiconj π (correct χ f) g :=
+    fun x => (P.act_proj (f x) (χ x)).trans (he x)
+  let ψ : X ≃ₜ X := Continuous.homeoOfEquivCompactToT2
+    (f := Equiv.ofBijective _ (P.bijective ht hp)) hc
+  exact ⟨ψ,P.translation_lift (ψ := ψ) ht hg' hp,hp,f,hf,hb,fun _ => rfl⟩
+
+end TopFactor
+
+end NilBohr.HKM
+end
+
+/-! ## HKMMaxima -/
+
+/-!
+# A local continuous gauge for a free compact abelian Lie action
+
+A Tietze extension supplies coordinates h(x,y) agreeing with the logarithm
+if y is a small shift of x. For nearby x,y we maximize in each coordinate
+the function h(x,(-k)·y) + k − ‖h(x,(-k)·y)‖, with k in a fixed closed
+ball. At y=x the maximum is attained only at zero. Thus all maximizers
+are interior for y near x, and a small vertical change of y translates
+the maxima exactly. This construction avoids choosing local sections.
+-/
+
+section
+
+namespace NilBohr.HKM
+
+open Set Function FiberRecurrence Face Topology Metric Filter
+
+variable {X Z K ι : Type} [TopologicalSpace Z] [TopologicalSpace K]
+
+/-- A continuous compactly parametrized family has a continuous maximum. -/
+theorem continuous_maximum [CompactSpace K] [Nonempty K] (f : Z → K → ℝ)
+    (hc : Continuous (uncurry f)) :
+    ∃ g : Z → ℝ, Continuous g ∧ ∀ z, (∀ k, f z k ≤ g z) ∧ ∃ k, g z = f z k := by
+  have h (z : Z) : ∃ k : K, ∀ i, f z i ≤ f z k := by
+    have hfc : Continuous (f z) := hc.comp (continuous_const.prodMk continuous_id)
+    obtain ⟨k,_,hk⟩ := isCompact_univ.exists_isMaxOn univ_nonempty hfc.continuousOn
+    exact ⟨k,fun i => hk (mem_univ i)⟩
+  choose k hk using h
+  let g := fun z => f z (k z)
+  refine ⟨g,?_,fun z => ⟨hk z,k z,rfl⟩⟩
+  apply continuous_iff_isClosed.mpr
+  intro S hS
+  let D := {p : Z × K | f p.1 p.2 ∈ S ∧ ∀ i, f p.1 i ≤ f p.1 p.2}
+  have hd : IsClosed D :=
+    (hS.preimage hc).inter (forall_closed fun i => isClosed_le
+      (hc.comp (continuous_fst.prodMk (continuous_const (y := i)))) hc)
+  have he : g ⁻¹' S = Prod.fst '' D := by
+    ext z
+    constructor
+    · exact fun hz => ⟨(z,k z),⟨hz,hk z⟩,rfl⟩
+    · rintro ⟨⟨z,i⟩,⟨hi,hm⟩,rfl⟩
+      have hzi : g z = f z i := le_antisymm (hm (k z)) (hk z i)
+      change g z ∈ S
+      rw [hzi]
+      exact hi
+  rw [he]
+  exact isClosedMap_fst_of_compactSpace _ hd
+
+variable [TopologicalSpace X] [CompactSpace X] [T2Space X] [Nonempty X] {d : ℕ}
+    {T : X ≃ₜ X} {H : FiniteOrder T d}
+
+noncomputable def shiftBy (L : LocalChart (FiberGroup H) ι) (k : ι → ℝ) (x : X) :=
+  act (L.q k) x
+
+theorem shiftBy_cont (L : LocalChart (FiberGroup H) ι) :
+    Continuous (uncurry (shiftBy L)) :=
+  act_cont.comp ((L.continuous.comp continuous_fst).prodMk continuous_snd)
+
+theorem shiftBy_zero (L : LocalChart (FiberGroup H) ι) (x : X) : shiftBy L 0 x = x := by
+  rw [shiftBy,map_zero,act_zero]
+
+theorem shiftBy_add (L : LocalChart (FiberGroup H) ι) (a b : ι → ℝ) (x : X) :
+    shiftBy L (a+b) x = shiftBy L a (shiftBy L b x) := by
+  rw [shiftBy,map_add,act_add]
+  rfl
+
+variable [Fintype ι]
+
+/-- Tietze extension of the logarithm along a neighborhood inside the
+relation of belonging to a common fiber. -/
+theorem extend_log (L : LocalChart (FiberGroup H) ι) :
+    ∃ r : ℝ, 0 < r ∧ ∃ h : C(X × X,ι → ℝ),
+      ∀ x : X, ∀ k : ι → ℝ, ‖k‖ ≤ r → h (x,shiftBy L k x) = k := by
+  obtain ⟨r,hr,hs⟩ := nhds_basis_closedBall.mem_iff.mp (L.e.open_source.mem_nhds L.source)
+  let B := closedBall (0 : ι → ℝ) r
+  let : CompactSpace B := isCompact_iff_compactSpace.mp (isCompact_closedBall 0 r)
+  let j := fun p : X × B => (p.1,shiftBy L p.2.val p.1)
+  have hj : Continuous j := continuous_fst.prodMk ((shiftBy_cont L).comp
+    ((continuous_subtype_val.comp continuous_snd).prodMk continuous_fst))
+  have hinj : Injective j := by
+    rintro ⟨x,a⟩ ⟨y,b⟩ h
+    obtain ⟨rfl,he⟩ := Prod.mk.inj h
+    have ha : L.q a = L.q b := act_free he
+    rw [L.agree] at ha
+    exact Prod.ext rfl (Subtype.ext (L.e.injOn (hs a.2) (hs b.2) ha))
+  let f : C(X × B,ι → ℝ) := ⟨fun p => p.2.val,continuous_subtype_val.comp continuous_snd⟩
+  obtain ⟨h,he⟩ := f.exists_extension' (hj.isClosedEmbedding hinj)
+  refine ⟨r,hr,h,?_⟩
+  intro x k hk
+  have hb : k ∈ B := by simpa [B,mem_closedBall] using hk
+  exact congrFun he (x,⟨k,hb⟩)
+
+noncomputable def score (L : LocalChart (FiberGroup H) ι) (h : C(X × X,ι → ℝ))
+    (p : X × X) (k : ι → ℝ) (i : ι) : ℝ :=
+  let v := h (p.1,shiftBy L (-k) p.2)
+  v i + k i - ‖v‖
+
+theorem score_cont (L : LocalChart (FiberGroup H) ι) (h : C(X × X,ι → ℝ)) (i : ι) :
+    Continuous (fun p : (X × X) × (ι → ℝ) => score L h p.1 p.2 i) := by
+  have hc : Continuous (fun p : (X × X) × (ι → ℝ) =>
+      h (p.1.1,shiftBy L (-p.2) p.1.2)) :=
+    h.continuous.comp ((continuous_fst.comp continuous_fst).prodMk
+      ((shiftBy_cont L).comp (continuous_snd.neg.prodMk (continuous_snd.comp continuous_fst))))
+  exact (((continuous_apply i).comp hc).add
+    ((continuous_apply i).comp continuous_snd)).sub hc.norm
+
+theorem score_move (L : LocalChart (FiberGroup H) ι) (h : C(X × X,ι → ℝ))
+    (x y : X) (k b : ι → ℝ) (i : ι) :
+    score L h (x,shiftBy L b y) (k+b) i = score L h (x,y) k i + b i := by
+  simp only [score,← shiftBy_add,show -(k + b) + b = -k by abel,Pi.add_apply]
+  ring
+
+
+/-- A coordinate function that transforms by addition on nearby fibers. -/
+theorem local_coordinates (L : LocalChart (FiberGroup H) ι) :
+    ∃ f : C(X × X,ι → ℝ), (∀ x, f (x,x) = 0) ∧
+    ∃ U : Set (X × X), IsOpen U ∧ (∀ x, (x,x) ∈ U) ∧
+    ∃ W ∈ 𝓝 (0 : FiberGroup H), ∀ x y z, (x,y) ∈ U → (x,z) ∈ U →
+      ∀ b ∈ W, z = act b y → L.q (f (x,z)) = L.q (f (x,y)) + b := by
+  obtain ⟨r,hr,h,he⟩ := extend_log L
+  let B := closedBall (0 : ι → ℝ) r
+  let : CompactSpace B := isCompact_iff_compactSpace.mp (isCompact_closedBall 0 r)
+  have h0 : (0 : ι → ℝ) ∈ B := by simpa [B,mem_closedBall] using hr.le
+  let : Nonempty B := ⟨⟨0,h0⟩⟩
+  have hnorm (k : B) : ‖k.val‖ ≤ r := by simpa only [dist_zero_right] using mem_closedBall.mp k.2
+  have hdiag (x : X) (k : B) (i : ι) : score L h (x,x) k.val i = -‖k.val‖ := by
+    have hh := he x (-k.val) (by rw [norm_neg]; exact hnorm k)
+    simp [score,hh]
+  have hm (i : ι) : ∃ g : X × X → ℝ, Continuous g ∧ ∀ p,
+      (∀ k : B, score L h p k.val i ≤ g p) ∧ ∃ k : B, g p = score L h p k.val i :=
+    continuous_maximum (fun p (k : B) => score L h p k.val i)
+      ((score_cont L h i).comp (continuous_fst.prodMk (continuous_subtype_val.comp continuous_snd)))
+  choose g hgc hg using hm
+  let f : C(X × X,ι → ℝ) := ⟨fun p i => g i p,continuous_pi hgc⟩
+  have hf (x) (i) : g i (x,x) = 0 := by
+    obtain ⟨k,hk⟩ := (hg i (x,x)).2
+    have hzero := (hg i (x,x)).1 ⟨0,h0⟩
+    rw [hdiag] at hzero
+    rw [hdiag] at hk
+    exact le_antisymm (hk.trans_le (neg_nonpos.mpr (norm_nonneg _))) (by simpa using hzero)
+  let bad := fun i => {p : (X × X) × B |
+    g i p.1 = score L h p.1 p.2.val i ∧ r / 2 ≤ ‖p.2.val‖}
+  have hb (i) : IsClosed (bad i) :=
+    (isClosed_eq ((hgc i).comp continuous_fst) ((score_cont L h i).comp
+      (continuous_fst.prodMk (continuous_subtype_val.comp continuous_snd)))).inter
+      (isClosed_le continuous_const (continuous_subtype_val.comp continuous_snd).norm)
+  let U := ⋂ i, (Prod.fst '' bad i)ᶜ
+  have ho : IsOpen U := isOpen_iInter_of_finite fun i =>
+    (isClosedMap_fst_of_compactSpace _ (hb i)).isOpen_compl
+  have hu (x) : (x,x) ∈ U := by
+    apply mem_iInter.mpr
+    intro i
+    rintro ⟨⟨p,k⟩,⟨h₁,h₂⟩,hp⟩
+    change p = (x,x) at hp
+    subst p
+    change g i (x,x) = score L h (x,x) k.val i at h₁
+    change r / 2 ≤ ‖k.val‖ at h₂
+    rw [hf,hdiag] at h₁
+    linarith
+  have hsmall (p) (hp : p ∈ U) (i : ι) :
+      ∃ k, ‖k‖ < r/2 ∧ g i p = score L h p k i := by
+    obtain ⟨k,hk⟩ := (hg i p).2
+    exact ⟨k.val,lt_of_not_ge (fun hn => (mem_iInter.mp hp i) ⟨(p,k),⟨hk,hn⟩,rfl⟩),hk⟩
+  have hbound (p) (i) (k : ι → ℝ) (hkr : ‖k‖ ≤ r) :
+      score L h p k i ≤ g i p :=
+    (hg i p).1 ⟨k,by simpa [B,mem_closedBall] using hkr⟩
+  have hzero : L.e 0 = 0 := (congrFun L.agree 0).symm.trans L.q.map_zero
+  have ht : 0 ∈ L.e.target := hzero ▸ L.e.map_source L.source
+  have hw : L.e.symm ⁻¹' ball 0 (r/2) ∈ 𝓝 0 := by
+    apply (L.e.continuousAt_symm ht).preimage_mem_nhds
+    rw [show L.e.symm 0 = 0 by rw [← hzero]; exact L.e.left_inv L.source]
+    exact ball_mem_nhds _ (by positivity)
+  refine ⟨f,fun x => funext (hf x),U,ho,hu,_,
+    inter_mem (L.e.open_target.mem_nhds ht) hw,?_⟩
+  intro x y z hy hz b hb hzy
+  let a := L.e.symm b
+  have ha : L.q a = b := (congrFun L.agree _).trans (L.e.right_inv hb.1)
+  have hna : ‖a‖ < r/2 := by simpa [dist_zero_right] using mem_ball.mp hb.2
+  have hez : z = shiftBy L a y := by rw [shiftBy,ha,hzy]
+  have hfe : f (x,z) = f (x,y) + a := by
+    funext i
+    change g i (x,z) = g i (x,y) + a i
+    obtain ⟨k,hk,hky⟩ := hsmall _ hy i
+    obtain ⟨l,hl,hlz⟩ := hsmall _ hz i
+    have h₁ := hbound (x,z) i (k+a) ((norm_add_le _ _).trans (by linarith))
+    have h₂ := hbound (x,y) i (l-a) ((norm_sub_le _ _).trans (by linarith))
+    have h₃ := score_move L h x y (l-a) a i
+    rw [← hez,sub_add_cancel,← hlz] at h₃
+    rw [hez,score_move,← hez,← hky] at h₁
+    linarith
+  rw [hfe,map_add,ha]
+
+end NilBohr.HKM
+end
+
+/-! ## HKMSection -/
+
+/-!
+# A continuous lift of nearby points
+
+The quotient by the top group is open. Near the graph of this quotient,
+the local coordinates give a continuous choice of a point in each fiber,
+equal to the original point on the graph. Thus small continuous maps of
+the base have small continuous lifts.
+-/
+
+section
+
+namespace NilBohr.HKM
+
+open Set Function FiberRecurrence Face Topology Filter
+
+variable {X Y : Type} [TopologicalSpace X] [CompactSpace X] [T2Space X] [Nonempty X]
+    [TopologicalSpace Y] [T2Space Y] {d : ℕ} {T : X ≃ₜ X} {H : FiniteOrder T d}
+    {R : Y ≃ₜ Y} {π : X → Y} {ι : Type}
+
+theorem near_diagonal (H : FiniteOrder T d) (W : Set (FiberGroup H)) (hw : W ∈ 𝓝 0) :
+    ∃ U : Set (X × X), IsOpen U ∧ (∀ x, (x,x) ∈ U) ∧
+      ∀ x y b, (x,y) ∈ U → (x,act b y) ∈ U → b ∈ W := by
+  obtain ⟨W',hs,ho,h0⟩ := mem_nhds_iff.mp hw
+  let j := fun p : (X × X) × FiberGroup H => (p.1,p.1.1,act p.2 p.1.2)
+  have hj : Continuous j := continuous_fst.prodMk ((continuous_fst.comp continuous_fst).prodMk
+    (act_cont.comp (continuous_snd.prodMk (continuous_snd.comp continuous_fst))))
+  let bad := j '' (univ ×ˢ W'ᶜ)
+  have hb : IsClosed bad := ((isCompact_univ.prod ho.isClosed_compl.isCompact).image hj).isClosed
+  have h : diagonal X ×ˢ diagonal X ⊆ badᶜ := by
+    rintro _ ⟨h₁,h₂⟩ ⟨⟨⟨x,y⟩,b⟩,⟨_,hn⟩,rfl⟩
+    have he : act b y = y := (Eq.symm (show x = act b y from h₂)).trans h₁
+    have hz : b = 0 := act_free (b := (0 : FiberGroup H)) he
+    exact hn (hz.symm ▸ h0)
+  obtain ⟨U,V,hU,hV,hu,hv,hgood⟩ :=
+    generalized_tube_lemma isClosed_diagonal.isCompact isClosed_diagonal.isCompact hb.isOpen_compl h
+  refine ⟨U ∩ V,hU.inter hV,fun _ => ⟨hu rfl,hv rfl⟩,?_⟩
+  intro x y b hy hb
+  apply hs
+  by_contra hnot
+  exact hgood (show ((x,y),(x,act b y)) ∈ U ×ˢ V from ⟨hy.1,hb.2⟩)
+    ⟨((x,y),b),⟨mem_univ _,hnot⟩,rfl⟩
+
+namespace TopFactor
+
+variable (P : TopFactor H R π)
+include P
+
+omit [Nonempty X] in
+theorem isOpenMap : IsOpenMap π := by
+  intro U hu
+  have hp := P.cont.isClosedMap.isQuotientMap P.cont P.onto
+  rw [← hp.isOpen_preimage]
+  have he : π ⁻¹' (π '' U) = ⋃ b : FiberGroup H, (act b) ⁻¹' U := by
+    ext x
+    constructor
+    · rintro ⟨y,hy,he⟩
+      obtain ⟨b,hb⟩ := P.fiber he
+      exact mem_iUnion.mpr ⟨b,show act b x ∈ U from hb.symm ▸ hy⟩
+    · intro hx
+      obtain ⟨b,hb⟩ := mem_iUnion.mp hx
+      exact ⟨_,hb,P.act_proj b x⟩
+  rw [he]
+  exact isOpen_iUnion fun b => hu.preimage b.toMul.cont
+
+variable [Fintype ι]
+
+/-- Local section near the entire graph of the quotient. -/
+theorem section_exists (L : LocalChart (FiberGroup H) ι) :
+    ∃ S : Set (X × Y), IsOpen S ∧ (∀ x, (x,π x) ∈ S) ∧
+      ∃ f : X × Y → X, ContinuousOn f S ∧
+        (∀ x, f (x,π x) = x) ∧ ∀ p ∈ S, π (f p) = p.2 := by
+  obtain ⟨u,hu,V,hV,hv,W,hw,hcoord⟩ := local_coordinates L
+  obtain ⟨D,hD,hd,hnear⟩ := near_diagonal H W hw
+  have ho := hD.inter hV
+  have hsub : diagonal X ⊆ D ∩ V := by rintro ⟨x,y⟩ (h : x = y); subst y; exact ⟨hd x,hv x⟩
+  obtain ⟨U,hU,hdiag,hcl⟩ := normal_exists_closure_subset isClosed_diagonal ho hsub
+  let j := Prod.map (id : X → X) π
+  have hj : Continuous j := continuous_id.prodMap P.cont
+  let g := fun p : X × X => act (-(L.q (u p))) p.2
+  have hg : Continuous g := act_cont.comp ((L.continuous.comp u.continuous).neg.prodMk continuous_snd)
+  have hunique {p q : X × X} (hp : p ∈ closure U) (hq : q ∈ closure U) (he : j p = j q) :
+      g p = g q := by
+    obtain ⟨x,y⟩ := p
+    obtain ⟨w,z⟩ := q
+    have hx : x = w := congrArg Prod.fst he
+    subst w
+    obtain ⟨b,hb⟩ := P.fiber (show π z = π y from (congrArg Prod.snd he).symm)
+    have hW : b ∈ W := hnear x y b (hcl hp).1 (hb.symm ▸ (hcl hq).1)
+    have h := hcoord x y z (hcl hp).2 (hcl hq).2 b hW hb.symm
+    change act (-(L.q (u (x,y)))) y = act (-(L.q (u (x,z)))) z
+    rw [h,← hb,← act_add,show -(L.q (u (x,y)) + b) + b = -(L.q (u (x,y))) by abel]
+  let S := j '' U
+  have hS : IsOpen S := (IsOpenMap.id.prodMap P.isOpenMap) U hU
+  let f := fun p : X × Y => g (Classical.epsilon (fun a => a ∈ U ∧ j a = p))
+  have heq (p : X × X) (hp : p ∈ closure U) (hs : j p ∈ S) : f (j p) = g p := by
+    have h := Classical.epsilon_spec (show ∃ a, a ∈ U ∧ j a = j p from hs)
+    exact hunique (subset_closure h.1) hp h.2
+  have hdiag' (x : X) : (x,π x) ∈ S := ⟨(x,x),hdiag rfl,rfl⟩
+  refine ⟨S,hS,hdiag',f,?_,?_,?_⟩
+  · rw [continuousOn_iff_continuous_domRestrict,continuous_iff_isClosed]
+    intro A hA
+    have h : (S.domRestrict f) ⁻¹' A = Subtype.val ⁻¹' (j '' (closure U ∩ g ⁻¹' A)) := by
+      ext p
+      obtain ⟨p,hp⟩ := p
+      obtain ⟨a,ha,rfl⟩ := hp
+      constructor
+      · intro hm
+        exact ⟨a,⟨subset_closure ha,show g a ∈ A from (heq _ (subset_closure ha) ⟨a,ha,rfl⟩) ▸
+          (show f (j a) ∈ A from hm)⟩,rfl⟩
+      · rintro ⟨b,⟨hb,hba⟩,he⟩
+        change f (j a) ∈ A
+        rw [heq a (subset_closure ha) ⟨a,ha,rfl⟩,hunique (subset_closure ha) hb he.symm]
+        exact hba
+    rw [h]
+    exact (hj.isClosedMap _ (isClosed_closure.inter (hA.preimage hg))).preimage continuous_subtype_val
+  · intro x
+    change f (j (x,x)) = x
+    rw [heq (x,x) (subset_closure (hdiag (show (x,x) ∈ diagonal X from rfl))) (hdiag' x)]
+    simp [g,hu,act_zero]
+  · rintro _ ⟨p,hp,rfl⟩
+    rw [heq p (subset_closure hp) ⟨p,hp,rfl⟩]
+    exact P.act_proj _ _
+
+
+/-- An arbitrary sufficiently small continuous self-map of the base
+has a continuous lift in a prescribed compact-open neighborhood. -/
+theorem small_continuous_lift [CompactSpace Y] (L : LocalChart (FiberGroup H) ι)
+    (U : Set C(X,X)) (hU : U ∈ 𝓝 (ContinuousMap.id X)) :
+    ∃ V ∈ 𝓝 (ContinuousMap.id Y), ∀ g ∈ V, ∃ φ ∈ U, Semiconj π φ g := by
+  obtain ⟨S,hS,hπ,f,hf,hid,hproj⟩ := P.section_exists L
+  let j := fun p : C(Y,Y) × X => (p.2,p.1 (π p.2))
+  have hj : Continuous j := continuous_snd.prodMk (continuous_eval.comp
+    (continuous_fst.prodMk (P.cont.comp continuous_snd)))
+  have hsub : {ContinuousMap.id Y} ×ˢ (univ : Set X) ⊆ j ⁻¹' S := by
+    rintro ⟨g,x⟩ ⟨(he : g = _),_⟩
+    subst g
+    exact hπ x
+  obtain ⟨V,W,hV,_,hv,hw,hgood⟩ :=
+    generalized_tube_lemma isCompact_singleton isCompact_univ (hS.preimage hj) hsub
+  let F := fun (g : C(Y,Y)) (x : X) => f (x,g (π x))
+  let G := fun (g : C(Y,Y)) => ContinuousMap.mkD (F g) (ContinuousMap.id X)
+  have hFc : ContinuousOn (uncurry F) (V ×ˢ univ) :=
+    hf.comp hj.continuousOn (fun _ hp => hgood ⟨hp.1,hw hp.2⟩)
+  have hGc : ContinuousOn G V := ContinuousMap.continuousOn_mkD_of_uncurry F _ hFc
+  have hF (g : C(Y,Y)) (hg : g ∈ V) : Continuous (F g) :=
+    hFc.comp_continuous (Continuous.prodMk_right g) (fun _ => ⟨hg,trivial⟩)
+  have h0 : ContinuousMap.id Y ∈ V := hv rfl
+  have hG : G (ContinuousMap.id Y) = ContinuousMap.id X := by
+    unfold G
+    rw [ContinuousMap.mkD_of_continuous (hF _ h0)]
+    exact ContinuousMap.ext hid
+  have hpre : G ⁻¹' U ∈ 𝓝 (ContinuousMap.id Y) :=
+    (hGc.continuousAt (hV.mem_nhds h0)).preimage_mem_nhds (by rw [hG]; exact hU)
+  refine ⟨_,inter_mem (hV.mem_nhds h0) hpre,?_⟩
+  intro g hg
+  refine ⟨G g,hg.2,?_⟩
+  unfold G
+  rw [ContinuousMap.mkD_of_continuous (hF _ hg.1)]
+  intro x
+  exact hproj (j (g,x)) (hgood ⟨hg.1,hw (mem_univ x)⟩)
+
+
+omit P [TopologicalSpace Y] [T2Space Y] [Fintype ι] in
+private theorem correction_neighborhood (H : FiniteOrder T d)
+    (D : Set C(X,X)) (hD : D ∈ 𝓝 (ContinuousMap.id X)) :
+    ∃ U ∈ 𝓝 (0 : FiberGroup H), ∃ V ∈ 𝓝 (ContinuousMap.id X),
+      ∀ f : C(X,FiberGroup H), (∀ x, f x ∈ U) → ∀ φ ∈ V,
+        ∀ ψ : C(X,X), (∀ x, ψ x = act (f x) (φ x)) → ψ ∈ D := by
+  let j := fun p : C(X,FiberGroup H) × C(X,X) =>
+    (⟨correct p.2 p.1,act_cont.comp (p.1.continuous.prodMk p.2.continuous)⟩ : C(X,X))
+  have hj : Continuous j := by
+    apply ContinuousMap.continuous_of_continuous_uncurry
+    exact act_cont.comp ((continuous_eval.comp
+      ((continuous_fst.comp continuous_fst).prodMk continuous_snd)).prodMk
+      (continuous_eval.comp ((continuous_snd.comp continuous_fst).prodMk continuous_snd)))
+  let c := ContinuousMap.const X (0 : FiberGroup H)
+  have h : j ⁻¹' D ∈ 𝓝 (c,ContinuousMap.id X) :=
+    hj.continuousAt.preimage_mem_nhds hD
+  obtain ⟨A,hA,V,hV,hsub⟩ := mem_nhds_prod_iff.mp h
+  obtain ⟨⟨K,U⟩,⟨_,hU⟩,hK⟩ := (basis_sets (𝓝 (0 : FiberGroup H))).nhds_continuousMapConst.mem_iff.mp hA
+  refine ⟨U,hU,V,hV,?_⟩
+  intro f hf φ hφ ψ hψ
+  have he : ψ = j (f,φ) := ContinuousMap.ext hψ
+  rw [he]
+  exact hsub (show (f,φ) ∈ A ×ˢ V from ⟨hK (show MapsTo f K U from fun x _ => hf x),hφ⟩)
+
+/-- The projection of nilspace translations onto the lower-order
+translation group is open at the identity, in the compact-open topology. -/
+theorem open_projection [CompactSpace Y] (L : LocalChart (FiberGroup H) ι)
+    (D : Set C(X,X)) (hD : D ∈ 𝓝 (ContinuousMap.id X)) :
+    ∃ V ∈ 𝓝 (ContinuousMap.id Y), ∀ g : Y ≃ₜ Y, (⟨g,g.continuous⟩ : C(Y,Y)) ∈ V →
+      ShortTest R d g → ShortTest R d g.symm →
+      ∃ ψ : X ≃ₜ X, (⟨ψ,ψ.continuous⟩ : C(X,X)) ∈ D ∧
+        Translation (dynamical T H.minimal d H.order) ψ ∧ Semiconj π ψ g := by
+  obtain ⟨U,hU,B,hB,hgood⟩ := correction_neighborhood H D hD
+  obtain ⟨A,hA,hlift⟩ := P.lift L U hU
+  obtain ⟨V,hV,h⟩ := P.small_continuous_lift L _ (inter_mem hA hB)
+  refine ⟨V,hV,?_⟩
+  intro g hg ht ht'
+  obtain ⟨φ,hφ,he⟩ := h _ hg
+  obtain ⟨ψ,hψ,hp,f,hf,hb,hcorr⟩ := hlift φ hφ.1 g ht ht' he
+  exact ⟨ψ,hgood ⟨f,hf⟩ hb φ hφ.2 _ hcorr,hψ,hp⟩
+
+end TopFactor
+
+end NilBohr.HKM
+end
+
+/-! ## HKMMotions -/
+
+/-!
+# The group of nilspace translations of a system of finite order
+
+We topologize translations by compact-open convergence of their actions
+on X. The inverse is continuous by closed projection with compact fiber.
+-/
+
+section
+
+namespace NilBohr.HKM
+
+open Set Function FiberRecurrence Face Topology Filter TopologicalSpace
+
+variable {X : Type} [TopologicalSpace X] [CompactSpace X] [T2Space X]
+    {d : ℕ} {T : X ≃ₜ X}
+
+def translationSubgroup (H : FiniteOrder T d) : Subgroup (X ≃ₜ X) where
+  carrier := {g | ShortTest T d g ∧ ShortTest T d g.symm}
+  one_mem' := ⟨fun _ hv => adjacent_self hv,fun _ hv => adjacent_self hv⟩
+  mul_mem' := by
+    rintro g h ⟨hg,hg'⟩ ⟨hh,hh'⟩
+    exact ⟨ShortTest.comp (φ := g) (ψ := h) H hg hh,
+      ShortTest.comp (φ := h.symm) (ψ := g.symm) H hh' hg'⟩
+  inv_mem' := by rintro g ⟨h,h'⟩; exact ⟨h',h⟩
+
+/-- The full translation group of this finite-order dynamical nilspace. -/
+def Motions (H : FiniteOrder T d) := ↥(translationSubgroup H)
+
+namespace Motions
+
+variable {H : FiniteOrder T d}
+
+instance : Group (Motions H) := inferInstanceAs (Group ↥(translationSubgroup H))
+
+def homeo (g : Motions H) : X ≃ₜ X := g.val
+
+instance : CoeFun (Motions H) (fun _ => X → X) := ⟨fun g => g.homeo⟩
+
+def ofHomeo (H : FiniteOrder T d) (g : X ≃ₜ X) (h : ShortTest T d g)
+    (h' : ShortTest T d g.symm) : Motions H := ⟨g,h,h'⟩
+
+theorem test (g : Motions H) : ShortTest T d g := g.property.1
+
+theorem translation (g : Motions H) : Translation (dynamical T H.minimal d H.order) g.homeo :=
+  translation_of_tests H g.val g.property.1 g.property.2
+
+@[ext] theorem ext {g h : Motions H} (e : ∀ x, g x = h x) : g = h :=
+  Subtype.ext (Homeomorph.ext e)
+
+@[simp] theorem one_apply (x : X) : (1 : Motions H) x = x := rfl
+
+@[simp] theorem mul_apply (g h : Motions H) (x : X) : (g*h) x = g (h x) := rfl
+
+@[simp] theorem inv_apply_apply (g : Motions H) (x : X) : g⁻¹ (g x) = x :=
+  g.homeo.symm_apply_apply x
+
+@[simp] theorem apply_inv_apply (g : Motions H) (x : X) : g (g⁻¹ x) = x :=
+  g.homeo.apply_symm_apply x
+
+def toMap (g : Motions H) : C(X,X) := ⟨g,g.homeo.continuous⟩
+
+theorem cont (g : Motions H) : Continuous g := g.homeo.continuous
+
+instance : TopologicalSpace (Motions H) := .induced toMap inferInstance
+
+theorem embedding : IsEmbedding (toMap : Motions H → C(X,X)) :=
+  ⟨⟨rfl⟩,fun _ _ he => ext fun x => DFunLike.congr_fun he x⟩
+
+instance : T2Space (Motions H) := embedding.t2Space
+
+instance [SecondCountableTopology X] : SecondCountableTopology (Motions H) :=
+  embedding.secondCountableTopology
+
+theorem eval_cont : Continuous (fun p : Motions H × X => p.1 p.2) :=
+  continuous_eval.comp (embedding.continuous.prodMap continuous_id)
+
+theorem continuous_of_action {Z : Type} [TopologicalSpace Z] {f : Z → Motions H}
+    (hc : Continuous (fun p : Z × X => f p.1 p.2)) : Continuous f :=
+  embedding.continuous_iff.mpr (ContinuousMap.continuous_of_continuous_uncurry _ hc)
+
+instance : IsTopologicalGroup (Motions H) where
+  continuous_mul := by
+    apply continuous_of_action
+    exact eval_cont.comp ((continuous_fst.comp continuous_fst).prodMk
+      (eval_cont.comp ((continuous_snd.comp continuous_fst).prodMk continuous_snd)))
+  continuous_inv := by
+    apply continuous_of_action
+    apply continuous_of_isClosed_graph
+    have he : (fun p : Motions H × X => p.1⁻¹ p.2).graph =
+        {p : (Motions H × X) × X | p.1.1 p.2 = p.1.2} := by
+      ext p
+      change p.1.1⁻¹ p.1.2 = p.2 ↔ p.1.1 p.2 = p.1.2
+      exact p.1.1.homeo.symm_apply_eq.trans eq_comm
+    rw [he]
+    exact isClosed_eq (eval_cont.comp ((continuous_fst.comp continuous_fst).prodMk continuous_snd))
+      (continuous_snd.comp continuous_fst)
+
+
+/-- A diagonal integer power belongs to the translation group. -/
+def step (H : FiniteOrder T d) (n : ℤ) : Motions H :=
+  ofHomeo H (T ^ n)
+    (map_layer H.minimal _ (T ^ n).continuous (fun x => by
+      have h : (T ^ n) ((T ^ (1 : ℤ)) x) = (T ^ (1 : ℤ)) ((T ^ n) x) := by
+        rw [zpow_zpow_apply,zpow_zpow_apply,add_comm]
+      simpa using h))
+    (map_layer H.minimal _ (T ^ n).symm.continuous (fun x => by
+      have h : (T ^ (-n)) ((T ^ (1 : ℤ)) x) = (T ^ (1 : ℤ)) ((T ^ (-n)) x) := by
+        rw [zpow_zpow_apply,zpow_zpow_apply,add_comm]
+      simpa [zpow_neg] using h))
+
+variable [Nonempty X]
+
+/-- Vertical motions are a central subgroup. -/
+noncomputable def central (H : FiniteOrder T d) : Multiplicative (FiberGroup H) →* Motions H where
+  toFun a :=
+    let b := a.toAdd
+    let g : X ≃ₜ X := {
+      toFun := act b
+      invFun := act (-b)
+      left_inv := fun x => by rw [← act_add,neg_add_cancel,act_zero]
+      right_inv := fun x => by rw [← act_add,add_neg_cancel,act_zero]
+      continuous_toFun := b.toMul.cont
+      continuous_invFun := (-b).toMul.cont
+    }
+    ofHomeo H g (map_layer H.minimal _ g.continuous b.toMul.equiv)
+      (map_layer H.minimal _ g.symm.continuous (-b).toMul.equiv)
+  map_one' := ext fun _ => rfl
+  map_mul' := fun _ _ => ext fun _ => rfl
+
+theorem central_apply (a : Multiplicative (FiberGroup H)) (x : X) :
+    central H a x = act a.toAdd x := rfl
+
+theorem central_cont (H : FiniteOrder T d) : Continuous (central H) :=
+  continuous_of_action (act_cont (H := H))
+
+theorem central_inj (H : FiniteOrder T d) : Injective (central H) := by
+  intro a b he
+  exact congrArg Multiplicative.ofAdd
+    (act_free (a := a.toAdd) (b := b.toAdd) (x := Classical.arbitrary X)
+      (congrArg (fun g : Motions H => g (Classical.arbitrary X)) he))
+
+theorem central_comm (a : Multiplicative (FiberGroup H)) (g : Motions H) :
+    central H a * g = g * central H a :=
+  ext fun x => (g.test.vertical a.toAdd x).symm
+
+end Motions
+
+end NilBohr.HKM
+end
+
+/-! ## HKMNilpotence -/
+
+/-!
+# Nilpotence of the translation group
+
+Restrict attention to cubes in dimension d+1. Taking the commutator of
+two actions on faces gives an action on their intersection. Successive
+commutators therefore act on a single vertex, and uniqueness makes that
+action trivial.
+-/
+
+section
+
+namespace NilBohr.HKM
+
+open Set Function FiberRecurrence Face Topology Filter TopologicalSpace Subgroup
+open scoped commutatorElement
+
+variable {X : Type} [TopologicalSpace X] [CompactSpace X] [T2Space X]
+    {d : ℕ} {T : X ≃ₜ X}
+
+namespace Motions
+
+variable {H : FiniteOrder T d}
+
+def restrictFace (s : Vertex (d+1)) (g : Motions H) (v : V (d+1) X) : V (d+1) X :=
+  fun t => if s ⊆ t then g (v t) else v t
+
+def level (H : FiniteOrder T d) (s : Vertex (d+1)) : Subgroup (Motions H) where
+  carrier := {g |
+    MapsTo (restrictFace s g) (Q T (Fin (d+1))) (Q T (Fin (d+1))) ∧
+    MapsTo (restrictFace s g⁻¹) (Q T (Fin (d+1))) (Q T (Fin (d+1)))}
+  one_mem' := by
+    have h : restrictFace s (1 : Motions H) = id := by funext v t; simp [restrictFace]
+    simp only [Set.mem_ofPred_eq,inv_one,h]
+    exact ⟨mapsTo_id _,mapsTo_id _⟩
+  inv_mem' := by rintro g ⟨hg,hg'⟩; exact ⟨hg',inv_inv g ▸ hg⟩
+  mul_mem' := by
+    have h (a b : Motions H) : restrictFace s (a*b) = restrictFace s a ∘ restrictFace s b := by
+      funext v t
+      by_cases hs : s ⊆ t <;> simp [restrictFace,hs]
+    rintro g k ⟨hg,hg'⟩ ⟨hk,hk'⟩
+    simp only [Set.mem_ofPred_eq,mul_inv_rev,h]
+    exact ⟨hg.comp hk,hk'.comp hg'⟩
+
+theorem level_singleton (i : Fin (d+1)) (g : Motions H) : g ∈ level H {i} := by
+  have h (a : Motions H) (v : V (d+1) X) :
+      restrictFace {i} a v = onFace a i true v := by
+    funext s
+    simp [restrictFace,onFace]
+  exact ⟨fun v hv => (h g v).symm ▸ g.test.layer H i true _ hv,
+    fun v hv => (h g⁻¹ v).symm ▸ (g⁻¹).test.layer H i true _ hv⟩
+
+theorem level_commutator {s t : Vertex (d+1)} {g h : Motions H}
+    (hg : g ∈ level H s) (hh : h ∈ level H t) :
+    ⁅g,h⁆ ∈ level H (s ∪ t) := by
+  have hmap {s t : Vertex (d+1)} {g h : Motions H}
+      (hg : g ∈ level H s) (hh : h ∈ level H t) :
+      MapsTo (restrictFace (s ∪ t) ⁅g,h⁆) (Q T (Fin (d+1))) (Q T (Fin (d+1))) := by
+    intro v hv
+    have he : restrictFace (s ∪ t) ⁅g,h⁆ v =
+        restrictFace s g (restrictFace t h (restrictFace s g⁻¹ (restrictFace t h⁻¹ v))) := by
+      funext r
+      by_cases hs : s ⊆ r <;> by_cases ht : t ⊆ r <;>
+        simp [restrictFace,Finset.union_subset_iff,hs,ht,commutatorElement_def]
+    rw [he]
+    exact hg.1 (hh.1 (hg.2 (hh.2 hv)))
+  exact ⟨hmap hg hh,by rw [commutatorElement_inv,Finset.union_comm]; exact hmap hh hg⟩
+
+theorem lower_bound (n : ℕ) (s : Vertex (d+1)) (hs : s.card = n+1) :
+    (⊤ : Subgroup (Motions H)).lowerCentralSeries n ≤ level H s := by
+  induction n generalizing s with
+  | zero =>
+    obtain ⟨i,rfl⟩ := Finset.card_eq_one.mp hs
+    exact fun g _ => level_singleton i g
+  | succ n ih =>
+    obtain ⟨i,hi⟩ := Finset.card_pos.mp (show 0 < s.card by omega)
+    have ht : (s.erase i).card = n+1 := by rw [Finset.card_erase_of_mem hi]; omega
+    have he : s.erase i ∪ {i} = s := by rw [Finset.union_comm,Finset.singleton_union,Finset.insert_erase hi]
+    apply commutator_le.mpr
+    intro a ha b _
+    exact he ▸ level_commutator (ih _ ht ha) (level_singleton i b)
+
+theorem lower_final (H : FiniteOrder T d) :
+    (⊤ : Subgroup (Motions H)).lowerCentralSeries d = ⊥ := by
+  apply eq_bot_iff.mpr
+  intro g hg
+  have hl := lower_bound d Finset.univ (by simp) hg
+  apply mem_bot.mpr
+  apply ext
+  intro x
+  have hq := hl.1 (constant_Q T x)
+  have h := unique H.minimal H.order _ _ hq (constant_Q T x) (by
+    intro s hs
+    have hn : ¬ (Finset.univ : Vertex (d+1)) ⊆ s :=
+      fun h => hs (Finset.Subset.antisymm (Finset.subset_univ _) h)
+    simp [restrictFace,hn])
+  simpa [restrictFace] using congrFun h Finset.univ
+
+instance : Group.IsNilpotent (Motions H) :=
+  Subgroup.nilpotent_iff_lowerCentralSeries.mpr ⟨d,lower_final H⟩
+
+end Motions
+
+end NilBohr.HKM
+end
+
+/-! ## HKMProjection -/
+
+/-!
+# Projection of translations to the next lower order
+
+This is an open homomorphism for Lie fibers. The kernel may be larger
+than the vertical group globally.
+-/
+
+section
+
+namespace NilBohr.HKM
+
+open Set Function FiberRecurrence Face Topology Filter TopologicalSpace Motions
+
+variable {X Y : Type} [TopologicalSpace X] [CompactSpace X] [T2Space X] [Nonempty X]
+    [TopologicalSpace Y] [CompactSpace Y] [T2Space Y] {d m : ℕ}
+    {T : X ≃ₜ X} {H : FiniteOrder T d} {R : Y ≃ₜ Y} {π : X → Y}
+
+namespace TopFactor
+
+variable (P : TopFactor H R π)
+
+/-- The descended action of g on Y. -/
+noncomputable def downFun (P : TopFactor H R π) (g : Motions H) (y : Y) : Y :=
+  π (g (surjInv P.onto y))
+
+omit [CompactSpace Y] [T2Space Y] [Nonempty X] in
+theorem downFun_eq (g : Motions H) (x : X) : P.downFun g (π x) = π (g x) := by
+  obtain ⟨a,ha⟩ := P.fiber (surjInv_eq P.onto (π x))
+  rw [downFun,← ha,g.test.vertical,P.act_proj]
+
+omit [Nonempty X] [CompactSpace Y] in
+theorem downFun_cont (g : Motions H) : Continuous (P.downFun g) := by
+  rw [(P.isOpenMap.isQuotientMap P.cont P.onto).continuous_iff]
+  rw [show P.downFun g ∘ π = π ∘ g from funext (P.downFun_eq g)]
+  exact P.cont.comp g.cont
+
+omit [Nonempty X] [CompactSpace Y] [T2Space Y] in
+theorem downFun_inv (g : Motions H) : LeftInverse (P.downFun g⁻¹) (P.downFun g) := by
+  intro y
+  obtain ⟨x,rfl⟩ := P.onto y
+  rw [P.downFun_eq,P.downFun_eq,inv_apply_apply]
+
+omit [Nonempty X] [CompactSpace Y] in
+theorem downFun_test (g : Motions H) (n : ℕ) : ShortTest R n (P.downFun g) := by
+  intro v hv
+  obtain ⟨u,hu,hπ⟩ := lift_cube P.toFactorMap _ hv
+  have hh := project_cube P.toFactorMap _ ((adjacent_iff _ _ _).mp (g.test.all H n _ hu))
+  have he : π ∘ stack u (g ∘ u) = stack v (P.downFun g ∘ v) := by
+    funext s
+    by_cases hs : 0 ∈ s <;> simp [stack,hs,← hπ,P.downFun_eq]
+  rwa [he,← adjacent_iff] at hh
+
+noncomputable def project (P : TopFactor H R π) (J : FiniteOrder R m) :
+    Motions H →* Motions J where
+  toFun g :=
+    let h : Y ≃ₜ Y := {
+      toFun := P.downFun g
+      invFun := P.downFun g⁻¹
+      left_inv := P.downFun_inv g
+      right_inv := by simpa [RightInverse] using P.downFun_inv g⁻¹
+      continuous_toFun := P.downFun_cont g
+      continuous_invFun := P.downFun_cont g⁻¹
+    }
+    ofHomeo J h (P.downFun_test g m) (P.downFun_test g⁻¹ m)
+  map_one' := Motions.ext fun y => by
+    obtain ⟨x,rfl⟩ := P.onto y
+    exact P.downFun_eq 1 x
+  map_mul' := fun g h => Motions.ext fun y => by
+    obtain ⟨x,rfl⟩ := P.onto y
+    change P.downFun (g*h) (π x) = P.downFun g (P.downFun h (π x))
+    rw [P.downFun_eq,P.downFun_eq,P.downFun_eq,Motions.mul_apply]
+
+variable (J : FiniteOrder R m)
+
+omit [Nonempty X] in
+theorem project_apply (g : Motions H) (x : X) : P.project J g (π x) = π (g x) :=
+  P.downFun_eq g x
+
+omit [Nonempty X] in
+theorem project_cont : Continuous (P.project J) := by
+  apply continuous_of_action
+  have hq : IsOpenQuotientMap π := ⟨P.onto,P.cont,P.isOpenMap⟩
+  have hid : IsOpenQuotientMap (id : Motions H → Motions H) :=
+    ⟨surjective_id,continuous_id,IsOpenMap.id⟩
+  apply (hid.prodMap hq).continuous_comp_iff.mp
+  have he : (fun p : Motions H × Y => P.project J p.1 p.2) ∘ Prod.map id π =
+      fun p : Motions H × X => π (p.1 p.2) := funext fun _ => P.project_apply J _ _
+  rw [he]
+  exact P.cont.comp eval_cont
+
+theorem project_central (a : Multiplicative (FiberGroup H)) :
+    P.project J (central H a) = 1 := by
+  apply Motions.ext
+  intro y
+  obtain ⟨x,rfl⟩ := P.onto y
+  rw [P.project_apply,central_apply,P.act_proj,Motions.one_apply]
+
+theorem project_open {ι : Type} [Fintype ι] (L : LocalChart (FiberGroup H) ι) :
+    IsOpenMap (P.project J) := by
+  apply IsTopologicalGroup.isOpenMap_iff_nhds_one.mpr
+  intro U hU
+  change (P.project J) ⁻¹' U ∈ 𝓝 (1 : Motions H) at hU
+  rw [embedding.nhds_eq_comap,mem_comap] at hU
+  obtain ⟨D,hD,hs⟩ := hU
+  obtain ⟨V,hV,h⟩ := P.open_projection L D hD
+  refine mem_of_superset ((embedding (H := J)).continuous.continuousAt.preimage_mem_nhds hV) ?_
+  intro g hg
+  obtain ⟨ψ,hψ,ht,he⟩ := h g.homeo hg (g.test.all J d) ((g⁻¹).test.all J d)
+  have hi : ShortTest T d ψ.symm := by
+    have h' : Translation (dynamical T H.minimal d H.order) ψ.symm := by
+      intro k
+      have he : (ψ.symm ^ k : X ≃ₜ X) = ψ ^ (-k) := by
+        rw [zpow_neg,← inv_zpow]
+        rfl
+      rw [he]
+      exact ht (-k)
+    exact short_of_translation H h' d
+  let f := ofHomeo H ψ (short_of_translation H ht d) hi
+  have heq : P.project J f = g := by
+    apply Motions.ext
+    intro y
+    obtain ⟨x,rfl⟩ := P.onto y
+    rw [P.project_apply]
+    exact he x
+  exact heq ▸ (show P.project J f ∈ U from hs (show f ∈ toMap ⁻¹' D from hψ))
+
+end TopFactor
+
+end NilBohr.HKM
+end
+
+/-! ## HKMKernel -/
+
+/-!
+# Local rigidity in the kernel of the translation projection
+
+The kernel consists locally of central vertical motions. Induct down
+the lower central series, taking a commutator with the given minimal
+translation. If the commutator is constant, its successive powers
+are uniformly small because the motion itself is uniformly small.
+A local chart then forces the commutator to be trivial.
+-/
+
+section
+
+namespace NilBohr.HKM
+
+open Set Function FiberRecurrence Face Topology Filter TopologicalSpace Motions
+open scoped commutatorElement
+
+variable {ι A : Type} [Fintype ι] [TopologicalSpace A] [AddCommGroup A]
+
+theorem LocalChart.nss (L : LocalChart A ι) :
+    ∃ W ∈ 𝓝 (0 : A), ∀ b : A, (∀ n : ℕ, n • b ∈ W) → b = 0 := by
+  obtain ⟨r,hr,hs⟩ := Metric.mem_nhds_iff.mp (L.e.open_source.mem_nhds L.source)
+  have h0 : L.e 0 = 0 := (congrFun L.agree _).symm.trans L.q.map_zero
+  have h0' : L.e.symm 0 = 0 := by rw [← h0]; exact L.e.left_inv L.source
+  have ht : 0 ∈ L.e.target := h0 ▸ L.e.map_source L.source
+  have hl : L.e.symm ⁻¹' Metric.ball 0 (r/2) ∈ 𝓝 0 := by
+    apply (L.e.continuousAt_symm ht).preimage_mem_nhds
+    rw [h0']
+    exact Metric.ball_mem_nhds _ (by positivity)
+  refine ⟨_,inter_mem (L.e.open_target.mem_nhds ht) hl,?_⟩
+  intro b hb
+  let v := L.e.symm b
+  have hv : L.q v = b := (congrFun L.agree _).trans (L.e.right_inv (by simpa using (hb 1).1))
+  have hnorm (n : ℕ) : ‖L.e.symm (n • b)‖ < r / 2 := by
+    simpa only [dist_zero_right] using Metric.mem_ball.mp (hb n).2
+  have hvnorm : ‖v‖ < r/2 := by simpa [v] using hnorm 1
+  have h (n : ℕ) : L.e.symm (n • b) = n • v := by
+    induction n with
+    | zero => simp [h0']
+    | succ n ih =>
+      rw [succ_nsmul v n,← ih]
+      apply L.e.injOn (L.e.map_target (hb (n+1)).1)
+      · apply hs
+        rw [Metric.mem_ball,dist_zero_right]
+        exact (norm_add_le _ _).trans_lt (by linarith [hnorm n])
+      · rw [← L.agree,map_add,hv]
+        have hq (i : ℕ) : L.q (L.e.symm (i • b)) = i • b :=
+          (congrFun L.agree _).trans (L.e.right_inv (hb i).1)
+        rw [hq,hq,succ_nsmul]
+  by_cases he : v = 0
+  · rw [← hv,he,map_zero]
+  obtain ⟨n,hn⟩ := exists_nat_gt ((r / 2) / ‖v‖)
+  have hn' := (div_lt_iff₀ (norm_pos_iff.mpr he)).mp hn
+  have h' := hnorm n
+  rw [h,← Nat.cast_smul_eq_nsmul ℝ,norm_smul,Real.norm_of_nonneg (Nat.cast_nonneg _)] at h'
+  linarith
+
+variable {X Y : Type} [TopologicalSpace X] [CompactSpace X] [T2Space X] [Nonempty X]
+    [TopologicalSpace Y] [CompactSpace Y] [T2Space Y] {d m : ℕ}
+    {T : X ≃ₜ X} {H : FiniteOrder T d} {R : Y ≃ₜ Y} {π : X → Y}
+
+namespace Motions
+
+def time (H : FiniteOrder T d) : Motions H :=
+  ofHomeo H T (map_layer H.minimal T T.continuous (fun _ => rfl))
+    (map_layer H.minimal _ T.symm.continuous (fun x =>
+      (T.symm_apply_apply x).trans (T.apply_symm_apply x).symm))
+
+/-- Compact-open control implies uniform control of vertical displacements. -/
+theorem displacement (H : FiniteOrder T d) (W : Set (FiberGroup H)) (hw : W ∈ 𝓝 0) :
+    ∀ᶠ g : Motions H in 𝓝 1, ∀ x a, g x = act a x → a ∈ W := by
+  obtain ⟨D,hD,hd,hnear⟩ := near_diagonal H W hw
+  let j := fun p : Motions H × X => (p.2,p.1 p.2)
+  have hj : Continuous j := continuous_snd.prodMk eval_cont
+  have hsub : {(1 : Motions H)} ×ˢ univ ⊆ j ⁻¹' D := by
+    rintro ⟨g,x⟩ ⟨(he : g = 1),_⟩
+    subst g
+    exact hd x
+  obtain ⟨U,V,hU,_,hu,hv,h⟩ := generalized_tube_lemma isCompact_singleton
+    isCompact_univ (hD.preimage hj) hsub
+  filter_upwards [hU.mem_nhds (hu rfl)] with g hg
+  intro x a he
+  apply hnear x x a (hd x)
+  rw [← he]
+  exact h (show (g,x) ∈ U ×ˢ V from ⟨hg,hv trivial⟩)
+
+end Motions
+
+
+namespace TopFactor
+
+variable (P : TopFactor H R π) (J : FiniteOrder R m)
+
+theorem project_local (L : LocalChart (FiberGroup H) ι) :
+    ∀ᶠ g in 𝓝 (1 : Motions H), P.project J g = 1 → ∃ a, central H a = g := by
+  obtain ⟨W,hW,hsmall⟩ := L.nss
+  have hsub : (fun p : FiberGroup H × FiberGroup H => p.1 - p.2) ⁻¹' W ∈ 𝓝 (0,0) :=
+    (continuous_fst.sub continuous_snd).continuousAt.preimage_mem_nhds (by simpa)
+  obtain ⟨U,hU,V,hV,hsub⟩ := mem_nhds_prod_iff.mp hsub
+  let t := time H
+  let D := (⊤ : Subgroup (Motions H)).lowerCentralSeries
+  have h (n : ℕ) : ∀ᶠ g in 𝓝 (1 : Motions H), g ∈ D (d-n) →
+      P.project J g = 1 → ∃ a, central H a = g := by
+    induction n with
+    | zero =>
+      filter_upwards with g hg _
+      rw [Nat.sub_zero,show D d = ⊥ from lower_final H,Subgroup.mem_bot] at hg
+      exact ⟨1,(map_one _).trans hg.symm⟩
+    | succ n ih =>
+      have hc : Continuous (fun g : Motions H => ⁅g,t⁆) := by
+        simp only [commutatorElement_def]
+        exact (((continuous_id.mul continuous_const).mul continuous_inv).mul continuous_const)
+      have hc' : Tendsto (fun g : Motions H => ⁅g,t⁆) (𝓝 1) (𝓝 1) :=
+        by simpa only [commutatorElement_def,one_mul,inv_one,mul_one,mul_inv_cancel] using
+          (hc.tendsto (1 : Motions H))
+      filter_upwards [hc'.eventually ih,displacement H _ (inter_mem hU hV)] with g hg hs
+      intro hD hπ
+      have hmem : ⁅g,t⁆ ∈ D (d-n) := by
+        by_cases hn : n < d
+        · rw [show d-n = d-(n+1)+1 by omega]
+          exact Subgroup.commutator_mem_commutator hD (Subgroup.mem_top t)
+        · rw [show d-n = 0 by omega]
+          exact Subgroup.mem_top _
+      obtain ⟨a,ha⟩ := hg hmem (by simp [commutatorElement_def,hπ])
+      have hcomm : g * t = central H a * (t * g) := by
+        rw [ha,commutatorElement_def]
+        group
+      let x := Classical.arbitrary X
+      have hf (z : X) : ∃ b : FiberGroup H, g z = act b z := by
+        obtain ⟨b,hb⟩ := P.fiber (show π (g z) = π z by rw [← P.project_apply J,hπ]; rfl)
+        exact ⟨b,hb.symm⟩
+      obtain ⟨b,hb⟩ := hf x
+      have hpow (j : ℕ) : g (T^[j] x) = act (j • a.toAdd + b) (T^[j] x) := by
+        induction j with
+        | zero => simpa using hb
+        | succ j hj =>
+          have he : g (T (T^[j] x)) = act a.toAdd (T (g (T^[j] x))) :=
+            congrArg (fun k : Motions H => k (T^[j] x)) hcomm
+          have heq (c : FiberGroup H) (x : X) : act c (T x) = T (act c x) := c.toMul.equiv x
+          rw [iterate_succ_apply',he,hj,← heq]
+          rw [← act_add,succ_nsmul,← add_assoc,add_comm a.toAdd (j • a.toAdd)]
+      have hzero : a.toAdd = 0 := by
+        apply hsmall
+        intro j
+        have hmem : (j • a.toAdd + b,b) ∈ U ×ˢ V :=
+          ⟨(hs _ _ (hpow j)).1,(hs _ _ hb).2⟩
+        simpa using (show j • a.toAdd + b - b ∈ W from hsub hmem)
+      have htriv : a = 1 := congrArg Multiplicative.ofAdd hzero
+      rw [htriv,map_one,one_mul] at hcomm
+      have he : Semiconj g T T := fun z => congrArg (fun k : Motions H => k z) hcomm
+      have hsame (z : X) : Face.Rel T d (g z) z := by
+        obtain ⟨b,hb⟩ := hf z
+        rw [hb]
+        exact b.toMul.same _
+      exact ⟨Multiplicative.ofAdd (Additive.ofMul (⟨g,g.cont,he,hsame⟩ : Vertical H)),
+        Motions.ext fun _ => rfl⟩
+  filter_upwards [h d] with g hg
+  exact hg (by rw [Nat.sub_self]; exact Subgroup.mem_top _)
+
+end TopFactor
+
+end NilBohr.HKM
+end
+
+/-! ## HKMSmallLift -/
+
+/-! # Compact subgroups near the identity lift through local central extensions -/
+
+section
+noncomputable section
+namespace NilBohr.HKM.LocalExtension
+
+open Filter Set Function Topology
+variable {G Q ι : Type} [Group G] [TopologicalSpace G] [IsTopologicalGroup G]
+  [Group Q] [TopologicalSpace Q] [IsTopologicalGroup Q] {π : G →* Q} [Fintype ι]
+
+namespace Coordinates
+
+variable (c : Coordinates π ι)
+
+def fault (x y : Q) := (c.e (c.s x * c.s y)).2
+
+omit [IsTopologicalGroup Q] in
+theorem near_mul (r : ℝ) (hr : 0 < r) :
+    ∃ V ∈ 𝓝 (1 : Q), ∀ x ∈ V, ∀ y ∈ V,
+      ContinuousAt (uncurry c.fault) (x,y) ∧ ‖c.fault x y‖ ≤ r ∧
+        c.s x * c.s y = c.s (x*y) * c.j (c.fault x y) := by
+  have ht : Continuous (fun x : Q => (x,(0 : ι → ℝ))) := continuous_id.prodMk continuous_const
+  have hp : ∀ᶠ x in 𝓝 (1 : Q), π (c.s x) = x := by
+    filter_upwards [ht.continuousAt.preimage_mem_nhds (c.e.open_target.mem_nhds c.target)]
+      with x hx
+    rw [← c.proj,c.s_eq,c.e.right_inv hx]
+  let t := ((1 : Q),(1 : Q))
+  let f := fun p : Q × Q => c.s p.1 * c.s p.2
+  have hcf : ∀ᶠ p in 𝓝 t, ContinuousAt f p := by
+    filter_upwards [(continuous_fst.tendsto t).eventually c.s_cont,
+      (continuous_snd.tendsto t).eventually c.s_cont] with p ha hb
+    exact (ha.comp continuousAt_fst).mul (hb.comp continuousAt_snd)
+  have hft : f t = 1 := by simp [f,t,c.s_zero]
+  have hfe := (show Tendsto f (𝓝 t) (𝓝 1) by rw [← hft]; exact hcf.self_of_nhds).eventually
+    (c.e.open_source.eventually_mem c.src)
+  have hcont : ∀ᶠ p in 𝓝 t, ContinuousAt (uncurry c.fault) p := by
+    filter_upwards [hcf,hfe] with p hc he
+    exact ((c.e.continuousAt he).comp hc).snd
+  have he0 : uncurry c.fault t = 0 := by simp [uncurry,fault,t,c.s_zero,c.zero]
+  have hm := (show Tendsto (uncurry c.fault) (𝓝 t) (𝓝 0) by rw [← he0]; exact hcont.self_of_nhds) (Metric.ball_mem_nhds _ hr)
+  obtain ⟨A,hA,B,hB,h⟩ := mem_nhds_prod_iff.mp (inter_mem hcont (inter_mem hfe hm))
+  refine ⟨_,inter_mem hp (inter_mem hA hB),?_⟩
+  rintro x ⟨hx,hx',_⟩ y ⟨hy,_,hy'⟩
+  obtain ⟨hc,hs,hb⟩ := h (show (x,y) ∈ A ×ˢ B from ⟨hx',hy'⟩)
+  have he : c.e (c.s x * c.s y) = (x*y,c.fault x y) :=
+    Prod.ext (by rw [c.proj,map_mul,hx,hy]) rfl
+  exact ⟨hc,by simpa only [dist_zero_right,uncurry] using (Metric.mem_ball.mp hb).le,
+    (c.e.left_inv hs).symm.trans ((congrArg c.e.symm he).trans (c.eqn _ _))⟩
+
+omit [IsTopologicalGroup Q] [IsTopologicalGroup G] in
+theorem ident (W : Set G) (hw : W ∈ 𝓝 (1 : G)) :
+    ∃ U ∈ 𝓝 (1 : Q), ∃ r : ℝ, 0 < r ∧ ∀ x ∈ U, ∀ a : ι → ℝ, ‖a‖ ≤ 2*r →
+      (x,a) ∈ c.e.target ∧ c.s x * c.j a ∈ W := by
+  have hn : c.e.symm ⁻¹' W ∈ 𝓝 ((1 : Q),(0 : ι → ℝ)) :=
+    (c.e.continuousAt_symm c.target).preimage_mem_nhds (by rwa [c.inv_zero])
+  obtain ⟨U,hu,V,hv,h⟩ := mem_nhds_prod_iff.mp
+    (inter_mem (c.e.open_target.mem_nhds c.target) hn)
+  obtain ⟨r,hr,hr'⟩ := Metric.mem_nhds_iff.mp hv
+  refine ⟨U,hu,r/3,by positivity,fun x hx a ha => ?_⟩
+  rw [← c.eqn]
+  exact h (show (x,a) ∈ U ×ˢ V from ⟨hx,hr' (by rw [Metric.mem_ball,dist_zero_right]; linarith)⟩)
+
+variable [T2Space Q]
+
+include c in
+theorem small_lift (W : Set G) (hw : W ∈ 𝓝 (1 : G)) :
+    ∃ U ∈ 𝓝 (1 : Q), ∀ B : Subgroup Q, IsCompact (B : Set Q) → (B : Set Q) ⊆ U →
+      ∃ l : B →* G, Continuous l ∧ (∀ b, π (l b) = b.val) ∧ ∀ b, l b ∈ W := by
+  obtain ⟨U,hu,r,hr,hu'⟩ := c.ident W hw
+  obtain ⟨V,hv,hv'⟩ := c.near_mul r hr
+  refine ⟨U ∩ V,inter_mem hu hv,?_⟩
+  intro B hb h
+  let : CompactSpace B := isCompact_iff_compactSpace.mp hb
+  let f := fun x y : B => c.fault x.val y.val
+  have hh (x y : B) := hv' _ (h x.property).2 _ (h y.property).2
+  have hf : Continuous (uncurry f) := by
+    apply continuous_iff_continuousAt.mpr
+    intro p
+    exact (hh p.1 p.2).1.comp (f := fun z : B × B => (z.1.val,z.2.val))
+      (continuous_subtype_val.prodMap continuous_subtype_val).continuousAt
+  have hs (x y : B) : c.s x.val * c.s y.val = c.s (x*y).val * c.j (f x y) := (hh x y).2.2
+  have hb' (x y : B) : ‖f x y‖ ≤ r := (hh x y).2.1
+  have hsum (x y z : B) : f x y + f (x*y) z = f x (y*z) + f y z := by
+    have ht (a b l m n : B) := (hu' n.val (h n.property).1 (f a b + f l m)
+      ((norm_add_le _ _).trans (by linarith [hb' a b,hb' l m]))).1
+    apply_fun fun u => ((x*y*z).val,u) using (fun a b he => congrArg Prod.snd he)
+    apply c.e.symm.injOn (ht _ _ _ _ _) (ht _ _ _ _ _)
+    rw [c.eqn,c.eqn,add_comm (f x y),c.add,c.add,← mul_assoc,← hs,
+      mul_assoc x y z,← mul_assoc (c.s (x*(y*z)).val),← hs,
+      mul_assoc (c.s (x*y).val),← c.cent,← mul_assoc,← hs,mul_assoc,hs y z,mul_assoc]
+  obtain ⟨b,hc,hb'',he⟩ := compact_split f hf hsum r hb'
+  let l (x : B) := c.s x.val * c.j (-b x)
+  have hmul (x y : B) : l (x*y) = l x * l y := by
+    have eq : -b (x*y) = f x y + (-b x + -b y) := by rw [← neg_add,← he]; abel
+    unfold l
+    rw [eq,c.add,c.add,← mul_assoc,← hs]
+    rw [mul_assoc _ (c.j (-b x)),← mul_assoc (c.j (-b x)),c.cent _ (c.s y.val)]
+    simp only [mul_assoc]
+  let j : B →* G := { toFun := l, map_one' := by
+                        have e := hmul 1 1
+                        rw [one_mul] at e
+                        exact (mul_left_cancel ((mul_one _).trans e)).symm
+                      map_mul' := hmul }
+  have hl (x : B) := hu' x.val (h x.property).1 (-b x)
+    (by rw [norm_neg]; linarith [hb'' x])
+  have hh' (x : B) : j x = c.e.symm (x.val,-b x) := (c.eqn _ _).symm
+  refine ⟨j,?_,fun x => ?_,fun x => (hl x).2⟩
+  · exact (c.e.continuousOn_symm.comp_continuous
+      (continuous_subtype_val.prodMk hc.neg) (fun x => (hl x).1)).congr fun x => (hh' x).symm
+  · rw [← c.proj,hh',c.e.right_inv (hl x).1]
+
+end Coordinates
+end NilBohr.HKM.LocalExtension
+end
+end
+
+/-! ## HKMTower -/
+
+/-!
+# Towers of finite order with Lie structure groups
+
+The order drops by exactly one along each arrow. Each arrow identifies
+exactly the top group orbits, and the structure groups have an additive
+local uniformization by a finite-dimensional real space.
+-/
+
+section
+
+namespace NilBohr.HKM
+
+open TopologicalSpace
+
+def LieFiber {X : Type} [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X]
+    [Nonempty X] {T : X ≃ₜ X} {d : ℕ} (H : FiniteOrder T d) : Prop :=
+  ∃ (ι : Type) (_ : Fintype ι), Nonempty (LocalChart (FiberGroup H) ι)
+
+inductive LieTower : ∀ {X : Type} [TopologicalSpace X] [CompactSpace X]
+    [MetrizableSpace X] [Nonempty X] {T : X ≃ₜ X} {d : ℕ}, FiniteOrder T d → Prop
+  | base {X : Type} [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X] [Nonempty X]
+      {T : X ≃ₜ X} {d : ℕ} {H : FiniteOrder T d}
+      (h : LieFiber H) (he : d = 1) : LieTower H
+  | step {X Y : Type} [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X] [Nonempty X]
+      [TopologicalSpace Y] [CompactSpace Y] [MetrizableSpace Y] [Nonempty Y]
+      {T : X ≃ₜ X} {R : Y ≃ₜ Y} {π : X → Y} {d m : ℕ}
+      {H : FiniteOrder T d} {J : FiniteOrder R m}
+      (P : TopFactor H R π) (h : LieFiber H) (he : m+1 = d) (t : LieTower J) : LieTower H
+
+end NilBohr.HKM
+end
+
+/-! ## HKMLinearPart -/
+
+/-!
+# A closed subgroup of a real vector space is locally linear
+
+Take the maximal vector subspace it contains and choose a complementary
+subspace. If the intersection with the complement were nondiscrete,
+a limiting direction on its unit sphere would generate another line
+in the subgroup. Projection along the maximal subspace gives local
+equality with that subspace.
+-/
+
+section
+noncomputable section
+
+namespace NilBohr.HKM.ClosedSubgroup
+
+open Set Filter Function
+open scoped Topology
+
+variable {E : Type} [NormedAddCommGroup E] [NormedSpace ℝ E]
+
+def linearPart (P : AddSubgroup E) : Submodule ℝ E where
+  carrier := {x | ∀ t : ℝ, t • x ∈ P}
+  zero_mem' := fun _ => by rw [smul_zero]; exact P.zero_mem
+  add_mem' := fun {x y} hx hy t => by rw [smul_add]; exact P.add_mem (hx t) (hy t)
+  smul_mem' := fun r x hx t => by rw [smul_smul]; exact hx _
+
+theorem linear_mem {P : AddSubgroup E} {x : E} (hx : x ∈ linearPart P) : x ∈ P := by
+  simpa only [one_smul] using (hx (1 : ℝ))
+
+theorem normalize {x : E} (hx : x ≠ 0) : ‖‖x‖⁻¹ • x‖ = 1 := by
+  rw [norm_smul,Real.norm_eq_abs,abs_of_nonneg (by positivity),inv_mul_cancel₀ (norm_ne_zero_iff.mpr hx)]
+
+theorem direction {P : AddSubgroup E} (hp : IsClosed (P : Set E)) {u : ℕ → E} (hu : ∀ n, u n ∈ P)
+    (hz : Tendsto u atTop (𝓝 0)) {x : E}
+    (hx : Tendsto (fun n => ‖u n‖⁻¹ • u n) atTop (𝓝 x)) : x ∈ linearPart P := by
+  intro t
+  let a (n : ℕ) := t * ‖u n‖⁻¹
+  let z (n : ℕ) := ⌊a n⌋
+  have hs : Tendsto (fun n => (a n - (z n : ℝ)) • u n) atTop (𝓝 0) := by
+    apply tendsto_zero_iff_norm_tendsto_zero.mpr
+    apply tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds
+      (show Tendsto (fun n => ‖u n‖) atTop (𝓝 0) by simpa using hz.norm) (fun n => norm_nonneg _)
+    intro n
+    have hle : 0 ≤ a n - z n := sub_nonneg.mpr (Int.floor_le _)
+    have hlt : a n - z n ≤ 1 := by unfold z; linarith [Int.lt_floor_add_one (a n)]
+    dsimp only
+    rw [norm_smul,Real.norm_eq_abs,abs_of_nonneg hle]
+    exact mul_le_of_le_one_left (norm_nonneg _) hlt
+  have ht : Tendsto (fun n => z n • u n) atTop (𝓝 (t • x)) := by
+    have hl := (hx.const_smul t).sub hs
+    rw [sub_zero] at hl
+    apply hl.congr
+    intro n
+    rw [← mul_smul,sub_smul,sub_sub_cancel]
+    exact Int.cast_smul_eq_zsmul ℝ _ _
+  exact hp.mem_of_tendsto ht (Eventually.of_forall fun n => P.zsmul_mem (hu n) _)
+
+variable [FiniteDimensional ℝ E]
+
+theorem discrete_slice {P : AddSubgroup E} (hp : IsClosed (P : Set E))
+    {V : Submodule ℝ E} (hV : IsCompl (linearPart P) V) :
+    ∀ᶠ x in 𝓝 (0 : E), x ∈ P → x ∈ V → x = 0 := by
+  let : ProperSpace E := FiniteDimensional.proper ℝ E
+  by_contra h
+  have hn : (0 : E) ∈ closure {x | x ∈ P ∧ x ∈ V ∧ x ≠ 0} := by
+    rw [mem_closure_iff_frequently]
+    exact fun hh => h (hh.mono fun x hx hp' hv => by
+      by_contra hne
+      exact hx ⟨hp',hv,hne⟩)
+  obtain ⟨u,hu,hz⟩ := mem_closure_iff_seq_limit.mp hn
+  let y (n : ℕ) := ‖u n‖⁻¹ • u n
+  have hy (n : ℕ) : y n ∈ Metric.sphere (0 : E) 1 := by
+    rw [Metric.mem_sphere,dist_zero_right]
+    exact normalize (hu n).2.2
+  obtain ⟨x,hx,φ,hφ,ht⟩ := (isCompact_sphere (0 : E) 1).tendsto_subseq hy
+  have hl : x ∈ linearPart P := direction hp (fun n => (hu (φ n)).1)
+    (hz.comp hφ.tendsto_atTop) ht
+  have hv : x ∈ V := V.closed_of_finiteDimensional.mem_of_tendsto ht
+    (Eventually.of_forall fun n => V.smul_mem _ (hu (φ n)).2.1)
+  have he := (Submodule.disjoint_def.mp hV.disjoint) x hl hv
+  subst x
+  simp at hx
+
+theorem local_linear {P : AddSubgroup E} (hp : IsClosed (P : Set E)) :
+    ∀ᶠ x in 𝓝 (0 : E), x ∈ P → x ∈ linearPart P := by
+  obtain ⟨V,hV⟩ := (linearPart P).exists_isCompl
+  let f := (linearPart P).projection V hV
+  have hc : Continuous (fun x => x - f x) :=
+    continuous_id.sub f.continuous_of_finiteDimensional
+  have ht : Tendsto (fun x => x - f x) (𝓝 0) (𝓝 0) := by simpa using hc.tendsto 0
+  filter_upwards [ht.eventually (discrete_slice hp hV)] with x hx
+  intro h
+  have hf : f x ∈ linearPart P := (linearPart P).projection_apply_mem hV x
+  have hv : x - f x ∈ V := by
+    rw [← Submodule.projection_apply_eq_zero_iff hV,map_sub]
+    exact sub_eq_zero.mpr (Submodule.projection_apply_of_mem_left hV hf).symm
+  have he := sub_eq_zero.mp (hx (P.sub_mem h (linear_mem hf)) hv)
+  rwa [he]
+
+end NilBohr.HKM.ClosedSubgroup
+end
+end
+
+/-! ## HKMLieSubgroup -/
+
+/-!
+# Finite characters and additive charts
+
+Pull the image of a finite family of characters back through the
+universal covering of a torus. Near zero the preimage is a vector
+subspace. Its restriction gives a local additive uniformization.
+For a compact group with no small subgroups, a separating family of
+characters can be reduced to a finite separating family by compactness.
+-/
+
+section
+noncomputable section
+
+namespace NilBohr.HKM
+
+open Set Filter Function Topology NilBohr.HKM.ClosedSubgroup
+open scoped Topology
+
+variable {A B ι : Type} [AddCommGroup A] [TopologicalSpace A] [IsTopologicalAddGroup A]
+    [AddCommGroup B] [TopologicalSpace B] [Fintype ι]
+
+omit [IsTopologicalAddGroup A] in
+private theorem open_hom {V : Type} [AddCommGroup V] [TopologicalSpace V] [IsTopologicalAddGroup V]
+    (f : V →+ A) {U : Set V} (hu : IsOpen U) (h0 : 0 ∈ U) (hi : U.InjOn f)
+    (hc : Continuous f) (ho : IsOpenMap f) : IsLocalHomeomorph f := by
+  apply isLocalHomeomorph_iff_isOpenEmbedding_restrict.mpr
+  intro x
+  let W := (fun y => y-x) ⁻¹' U
+  have hw : IsOpen W := hu.preimage (continuous_id.sub continuous_const)
+  refine ⟨W,hw.mem_nhds (show x ∈ W by simpa [W]),?_⟩
+  apply IsOpenEmbedding.of_continuous_injective_isOpenMap (hc.comp continuous_subtype_val) _
+    (ho.comp hw.isOpenEmbedding_subtypeVal.isOpenMap)
+  intro y z he
+  change f y.val = f z.val at he
+  exact Subtype.ext (sub_left_inj.mp (hi y.property z.property
+    (show f (y.val-x) = f (z.val-x) by rw [map_sub,map_sub,he])))
+
+private theorem chart_of_image (L : LocalChart B ι)
+    (χ : A →+ B) (hc : Continuous χ) (he : IsEmbedding χ)
+    (hp : IsClosed (χ.range : Set B)) :
+    ∃ (κ : Type) (_ : Fintype κ), Nonempty (LocalChart A κ) := by
+  let P := χ.range.comap L.q
+  let V := linearPart P
+  let q := L.q.comp V.subtype.toAddMonoidHom
+  have hq (v : V) : q v ∈ χ.range := linear_mem v.property
+  let b := AddMonoidHom.ofInjective he.injective
+  let f := b.symm.toAddMonoidHom.comp (q.codRestrict χ.range hq)
+  have hval (v : V) : χ (f v) = L.q v.val :=
+    AddMonoidHom.apply_ofInjective_symm he.injective _
+  have hfc : Continuous f := by
+    rw [he.continuous_iff]
+    exact (L.continuous.comp continuous_subtype_val).congr (fun v => (hval v).symm)
+  have hfo : IsOpenMap f := by
+    apply IsTopologicalAddGroup.isOpenMap_iff_nhds_zero.mpr
+    intro S hS
+    rw [mem_map] at hS
+    obtain ⟨W,hw,hW⟩ := (mem_nhds_subtype _ _ _).mp hS
+    have hc' : Tendsto χ (𝓝 0) (𝓝 0) := hc.tendsto' _ _ (map_zero χ)
+    have h0 : L.e 0 = 0 := (congrFun L.agree 0).symm.trans (map_zero _)
+    have ht : 0 ∈ L.e.target := h0 ▸ L.e.map_source L.source
+    have hlog : Tendsto L.e.symm (𝓝 0) (𝓝 0) := by
+      simpa only [h0] using L.e.tendsto_symm L.source
+    have hlog' := hlog.comp hc'
+    have hclosed : IsClosed (P : Set (ι → ℝ)) := hp.preimage L.continuous
+    filter_upwards [hc' (L.e.open_target.mem_nhds ht),hlog' hw,
+      hlog'.eventually (local_linear hclosed)] with a ha hl hv
+    have hq' : L.q (L.e.symm (χ a)) = χ a := (congrFun L.agree _).trans (L.e.right_inv ha)
+    let v : V := ⟨L.e.symm (χ a),hv ⟨a,hq'.symm⟩⟩
+    have he' : f v = a := he.injective ((hval v).trans hq')
+    exact he' ▸ (show f v ∈ S from hW (show v.val ∈ W from hl))
+  let U := (Subtype.val : V → ι → ℝ) ⁻¹' L.e.source
+  have hu : IsOpen U := L.e.open_source.preimage continuous_subtype_val
+  have hi : U.InjOn f := by
+    intro x hx y hy hxy
+    apply Subtype.ext
+    apply L.e.injOn hx hy
+    rw [← congrFun L.agree _,← congrFun L.agree _,← hval,← hval,hxy]
+  have hl := open_hom f hu L.source hi hfc hfo
+  let κ := Fin (Module.finrank ℝ V)
+  let e : (κ → ℝ) ≃L[ℝ] V := (Module.finBasis ℝ V).equivFunL.symm
+  let a := f.comp e.toLinearEquiv.toLinearMap.toAddMonoidHom
+  have ha : IsLocalHomeomorph a := hl.comp e.toHomeomorph.isLocalHomeomorph
+  exact ⟨κ,inferInstance,⟨a,ha.continuous,(ha.localInverseAt 0).symm,
+    ha.self_mem_localInverseAt_target,(ha.localInverseAt_symm _).symm⟩⟩
+
+variable [CompactSpace A]
+
+theorem localChart_of_characters (χ : A →+ (ι → UnitAddCircle))
+    (hc : Continuous χ) (hi : Function.Injective χ) :
+    ∃ (κ : Type) (_ : Fintype κ), Nonempty (LocalChart A κ) := by
+  have he := hc.isClosedEmbedding hi
+  exact chart_of_image (LocalChart.torus ι) χ hc he.isEmbedding he.isClosed_range
+
+omit [IsTopologicalAddGroup A] in
+/-- Finitely many characters suffice to put the common kernel into any
+prescribed neighborhood of zero. -/
+theorem small_characters (U : Set A) (hU : U ∈ 𝓝 (0 : A))
+    (sep : ∀ x : A, x ≠ 0 → ∃ χ : A →+ UnitAddCircle, Continuous χ ∧ χ x ≠ 0) :
+    ∃ (ι : Type) (_ : Fintype ι) (χ : A →+ (ι → UnitAddCircle)),
+      Continuous χ ∧ ∀ a, χ a = 0 → a ∈ U := by
+  classical
+  let D := (interior U)ᶜ
+  have hd : IsCompact D := isOpen_interior.isClosed_compl.isCompact
+  have hn (x : D) : x.val ≠ 0 :=
+    fun hx => x.property (hx.symm ▸ mem_interior_iff_mem_nhds.mpr hU)
+  choose c hc hh using fun x : D => sep x.val (hn x)
+  let V (x : D) := {a : A | c x a ≠ 0}
+  have ho (x : D) : IsOpen (V x) := (isClosed_eq (hc x) continuous_const).isOpen_compl
+  have hs : D ⊆ ⋃ x : D, V x := fun x hx => mem_iUnion.mpr ⟨⟨x,hx⟩,hh _⟩
+  obtain ⟨F,hF⟩ := hd.elim_finite_subcover V ho hs
+  let χ : A →+ (F → UnitAddCircle) :=
+    { toFun := fun a i => c i.val a
+      map_zero' := funext fun i => map_zero (c i.val)
+      map_add' := fun x y => funext fun i => map_add (c i.val) x y }
+  refine ⟨F,inferInstance,χ,continuous_pi (fun i => hc i.val),?_⟩
+  intro a ha
+  by_contra hn
+  obtain ⟨x,hx,he⟩ := mem_iUnion₂.mp (hF (show a ∈ D from fun h => hn (interior_subset h)))
+  exact he (congrFun ha ⟨x,hx⟩)
+
+theorem localChart_of_nss
+    (hn : ∃ U ∈ 𝓝 (0 : A), ∀ a : A, (∀ n : ℕ, n • a ∈ U) → a = 0)
+    (sep : ∀ x : A, x ≠ 0 → ∃ χ : A →+ UnitAddCircle, Continuous χ ∧ χ x ≠ 0) :
+    ∃ (κ : Type) (_ : Fintype κ), Nonempty (LocalChart A κ) := by
+  obtain ⟨U,hu,hs⟩ := hn
+  obtain ⟨κ,_,χ,hc,hχ⟩ := small_characters U hu sep
+  apply localChart_of_characters χ hc
+  intro a b hab
+  apply sub_eq_zero.mp
+  apply hs
+  intro n
+  apply hχ
+  rw [map_nsmul,map_sub,hab,sub_self,smul_zero]
+
+theorem localChart_iff_nss
+    (sep : ∀ x : A, x ≠ 0 → ∃ χ : A →+ UnitAddCircle, Continuous χ ∧ χ x ≠ 0) :
+    (∃ (κ : Type) (_ : Fintype κ), Nonempty (LocalChart A κ)) ↔
+      ∃ U ∈ 𝓝 (0 : A), ∀ a : A, (∀ n : ℕ, n • a ∈ U) → a = 0 := by
+  constructor
+  · rintro ⟨κ,_,⟨L⟩⟩
+    exact L.nss
+  · exact fun hn => localChart_of_nss hn sep
+
+end NilBohr.HKM
+end
+end
+
+/-! ## HKMVerticalQuotient -/
+
+/-!
+# Functoriality of the top structure group
+
+A map of minimal systems induces a continuous homomorphism of the
+structure groups at a common order. We prove surjectivity and identify
+the kernel in the vertical and horizontal quotient constructions.
+-/
+
+section
+
+namespace NilBohr.HKM
+
+open Set Function FiberRecurrence Face Topology Filter TopologicalSpace
+
+variable {X Y X' Y' : Type}
+    [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X] [Nonempty X]
+    [TopologicalSpace Y] [CompactSpace Y] [MetrizableSpace Y] [Nonempty Y]
+    [TopologicalSpace X'] [CompactSpace X'] [MetrizableSpace X'] [Nonempty X']
+    [TopologicalSpace Y'] [CompactSpace Y'] [MetrizableSpace Y'] [Nonempty Y']
+    {T : X ≃ₜ X} {R : Y ≃ₜ Y} {F : X → Y} {d m : ℕ}
+
+local instance fiberGroup_t2 {H : FiniteOrder T d} : T2Space (FiberGroup H) :=
+  inferInstanceAs (T2Space (Vertical H))
+
+omit [CompactSpace X] [MetrizableSpace X] [Nonempty X]
+    [CompactSpace Y] [MetrizableSpace Y] [Nonempty Y] in
+theorem rel_factor (hf : FactorMap T R F) {x y : X} (h : Face.Rel T d x y) :
+    Face.Rel R d (F x) (F y) := by
+  have he : F ∘ cut d x y = cut d (F x) (F y) := by
+    funext s
+    by_cases hs : s = ∅ <;> simp [cut,hs]
+  unfold Face.Rel
+  exact he ▸ project_cube hf _ h
+
+omit [Nonempty X] [CompactSpace Y] [Nonempty Y] in
+theorem factor_order (H : FiniteOrder T d) (hf : FactorMap T R F) : FiniteOrder R d :=
+  ⟨hf.minimal H.minimal,quotient_order hf H.minimal
+    (fun x y h => congrArg F (H.order x y h)),H.pos⟩
+
+omit [CompactSpace X] [MetrizableSpace X] [Nonempty X]
+    [CompactSpace Y] [Nonempty Y] in
+theorem descend_motion {H : FiniteOrder T d} {J : FiniteOrder R d} (hf : FactorMap T R F)
+    (a : FiberGroup H) (b : FiberGroup J) {x : X}
+    (he : act b (F x) = F (act a x)) (z : X) : act b (F z) = F (act a z) := by
+  refine minimal_image_subset H.minimal id continuous_id
+    {t | act b (F t) = F (act a t)}
+    (isClosed_eq (b.toMul.cont.comp hf.cont) (hf.cont.comp a.toMul.cont)) x ?_ z
+  intro n
+  have h₁ : act b (R^[n] (F x)) = R^[n] (act b (F x)) := b.toMul.equiv.iterate_right n _
+  have h₂ : act a (T^[n] x) = T^[n] (act a x) := a.toMul.equiv.iterate_right n _
+  change act b (F (T^[n] x)) = F (act a (T^[n] x))
+  rw [hf.intertwine.iterate_right,h₁,h₂,hf.intertwine.iterate_right,he]
+
+variable (H : FiniteOrder T d) (J : FiniteOrder R d) (hf : FactorMap T R F)
+
+include hf in
+theorem push_exists :
+    ∃ p : FiberGroup H →+ FiberGroup J, Continuous p ∧
+      ∀ a x, act (p a) (F x) = F (act a x) := by
+  let x := Classical.arbitrary X
+  let g := fun a : FiberGroup H => Additive.ofMul
+    (Vertical.move J (rel_factor hf (a.toMul.same x)))
+  have he (a : FiberGroup H) (z : X) : act (g a) (F z) = F (act a z) :=
+    descend_motion hf a (g a) (x := x) (Vertical.move_self J _) z
+  let p : FiberGroup H →+ FiberGroup J := {
+    toFun := g
+    map_zero' := act_free (x := F x) (he 0 x)
+    map_add' := fun a b => act_free (x := F x) (by rw [act_add,he,he,he,act_add])
+  }
+  refine ⟨p,?_,he⟩
+  apply continuous_of_isClosed_graph
+  have hg : (⇑p).graph =
+      {v : FiberGroup H × FiberGroup J | act v.2 (F x) = F (act v.1 x)} := by
+    ext v
+    change p v.1 = v.2 ↔ act v.2 (F x) = F (act v.1 x)
+    exact ⟨fun hv => (show p v.1 = v.2 from hv) ▸ he v.1 x,
+      fun hv => act_free ((he v.1 x).trans hv.symm)⟩
+  rw [hg]
+  exact isClosed_eq ((Vertical.eval_cont (F x)).comp continuous_snd)
+    (hf.cont.comp ((Vertical.eval_cont x).comp continuous_fst))
+
+omit [CompactSpace Y] [Nonempty Y] in
+theorem recover_vertical (K : AddSubgroup (FiberGroup H))
+    (hk : ∀ x y, F x = F y ↔ ∃ a ∈ K, act a x = y)
+    (x : X) (y : Y) (h : Face.Rel R d y (F x)) (hF : FactorMap T R F) :
+    ∃ z, F z = y ∧ Face.Rel T d z x := by
+  obtain ⟨v,hv,hproj⟩ := lift_cube hF _ h
+  have hshift (s : Vertex d) :
+      ∃ a ∈ K, act a (v s) = if s = ∅ then v ∅ else x := by
+    by_cases hs : s = ∅
+    · exact ⟨0,K.zero_mem,by simp [act_zero,hs]⟩
+    · rw [ite_eq_right hs]
+      exact (hk _ _).mp (by rw [hproj];simp [cut,hs])
+  choose β _ hβ using hshift
+  have he : modify β v = cut d (v ∅) x := funext hβ
+  exact ⟨v ∅,by rw [hproj];simp [cut],by unfold Face.Rel; exact he ▸ modify_any β hv⟩
+
+
+include hf in
+theorem vertical_character (K : AddSubgroup (FiberGroup H))
+    (hk : ∀ x y, F x = F y ↔ ∃ a ∈ K, act a x = y)
+    {ι : Type} (χ : FiberGroup H →+ (ι → UnitAddCircle))
+    (hc : Continuous χ) (he : χ.ker = K) :
+    ∃ ψ : FiberGroup J →+ (ι → UnitAddCircle), Continuous ψ ∧ Injective ψ := by
+  obtain ⟨p,hp,hact⟩ := push_exists H J hf
+  let x := Classical.arbitrary X
+  have hu : Surjective p := by
+    intro b
+    obtain ⟨z,hz,h⟩ := recover_vertical H K hk x _ (b.toMul.same (F x)) hf
+    let a := Additive.ofMul (Vertical.move H h)
+    exact ⟨a,act_free ((hact a x).trans ((congrArg F (Vertical.move_self H h)).trans hz))⟩
+  have hker : p.ker = χ.ker := by
+    rw [he]
+    ext a
+    constructor
+    · intro h
+      have ha := hact a x
+      rw [show p a = 0 from h,act_zero] at ha
+      obtain ⟨b,hb,he⟩ := (hk _ _).mp ha
+      exact act_free he ▸ hb
+    · intro h
+      apply act_free (x := F x)
+      rw [hact,act_zero]
+      exact ((hk _ _).mpr ⟨a,h,rfl⟩).symm
+  let ψ := p.liftOfSurjective hu ⟨χ,le_of_eq hker⟩
+  have hψ (a) : ψ (p a) = χ a := p.liftOfRightInverse_comp_apply _
+    (rightInverse_surjInv hu) ⟨χ,le_of_eq hker⟩ a
+  refine ⟨ψ,?_,?_⟩
+  · rw [(hp.isClosedMap.isQuotientMap hp hu).continuous_iff]
+    rwa [show ψ ∘ p = χ from funext hψ]
+  · intro b c h
+    obtain ⟨u,rfl⟩ := hu b
+    obtain ⟨v,rfl⟩ := hu c
+    rw [hψ,hψ] at h
+    have hmem : u-v ∈ χ.ker := by rw [AddMonoidHom.mem_ker,map_sub,h,sub_self]
+    rwa [← hker,AddMonoidHom.mem_ker,map_sub,sub_eq_zero] at hmem
+
+theorem transfer_chart {A B ι : Type} [TopologicalSpace A] [AddCommGroup A]
+    [TopologicalSpace B] [AddCommGroup B] [CompactSpace A] [T2Space B]
+    (L : LocalChart A ι) (p : A →+ B) (hp : Continuous p) (he : Bijective p) :
+    Nonempty (LocalChart B ι) := by
+  let e : A ≃ₜ B := Continuous.homeoOfEquivCompactToT2 (f := Equiv.ofBijective p he) hp
+  refine ⟨⟨p.comp L.q,hp.comp L.continuous,L.e.trans e.toOpenPartialHomeomorph,
+    ⟨L.source,mem_univ _⟩,?_⟩⟩
+  funext x
+  exact congrArg p (congrFun L.agree x)
+
+variable {T' : X' ≃ₜ X'} {R' : Y' ≃ₜ Y'} {π : X → Y} {π' : X' → Y'}
+    {a : X → X'} {b : Y → Y'}
+
+omit [CompactSpace Y'] [MetrizableSpace Y'] [Nonempty Y'] [CompactSpace Y] [Nonempty Y] [MetrizableSpace Y] in
+theorem horizontal_quotient (P : TopFactor H R π) (h : LieFiber H)
+    (J' : FiniteOrder R' m) (he : m+1=d) (H' : FiniteOrder T' d)
+    (ha : FactorMap T T' a) (_hb : FactorMap R R' b) (hp : FactorMap T' R' π')
+    (hs : ∀ x, π' (a x) = b (π x))
+    (hi : ∀ x y, π x = π y → a x = a y → x = y)
+    (hl : ∀ x y, b (π x) = b (π y) → ∃ z, a z = a x ∧ π z = π y) :
+    LieFiber H' ∧ TopFactor H' R' π' := by
+  have heq (x y : X') (h : Face.Rel T' d x y) : π' x = π' y :=
+    J'.order _ _ (by rw [he];exact rel_factor hp h)
+  obtain ⟨p,hp',hact⟩ := push_exists H H' ha
+  let x := Classical.arbitrary X
+  have hinj : Injective p := by
+    intro u v huv
+    apply act_free (x := x)
+    apply hi
+    · rw [P.act_proj,P.act_proj]
+    · rw [← hact,← hact,huv]
+  have hlift (x y : X) (hx : π' (a x) = π' (a y)) :
+      ∃ u : FiberGroup H, a (act u y) = a x := by
+    rw [hs,hs] at hx
+    obtain ⟨z,hz,hzy⟩ := hl x y hx
+    obtain ⟨u,hu⟩ := P.fiber hzy
+    exact ⟨u,by rw [hu,hz]⟩
+  have hsurj : Surjective p := by
+    intro u
+    obtain ⟨z,hz⟩ := ha.onto (act u (a x))
+    have hh := heq _ _ (u.toMul.same (a x))
+    obtain ⟨w,hw⟩ := hlift z x (hz.symm ▸ (show π' (act u (a x)) = π' (a x) from hh))
+    exact ⟨w,act_free ((hact w x).trans (hw.trans hz))⟩
+  refine ⟨?_,⟨hp,fun z w => ⟨?_,heq _ _⟩⟩⟩
+  · obtain ⟨ι,_,⟨L⟩⟩ := h
+    exact ⟨ι,inferInstance,transfer_chart L p hp' ⟨hinj,hsurj⟩⟩
+  · obtain ⟨x,rfl⟩ := ha.onto z
+    obtain ⟨y,rfl⟩ := ha.onto w
+    intro hx
+    obtain ⟨u,hu⟩ := hlift x y hx
+    rw [← hu]
+    exact rel_factor ha (u.toMul.same y)
+
+
+include hf in
+theorem vertical_quotient (K : AddSubgroup (FiberGroup H))
+    (hk : ∀ x y, F x = F y ↔ ∃ a ∈ K, act a x = y)
+    {ι : Type} [Fintype ι] (χ : FiberGroup H →+ (ι → UnitAddCircle))
+    (hc : Continuous χ) (he : χ.ker = K) : ∃ J : FiniteOrder R d, LieFiber J := by
+  let J := factor_order H hf
+  obtain ⟨ψ,hψ,hi⟩ := vertical_character H J hf K hk χ hc he
+  exact ⟨J,localChart_of_characters ψ hψ hi⟩
+
+end NilBohr.HKM
+end
+
+/-! ## HKMExtension -/
+
+/-!
+# The local extension of translation groups
+
+On a small open set a motion can be normalized by its displacement at a
+single point. The normalized motion depends only on its projection. It
+therefore defines a continuous local section of the open homomorphism.
+-/
+
+section
+
+namespace NilBohr.HKM
+
+open Set Function FiberRecurrence Face Topology Filter TopologicalSpace Motions
+
+theorem section_from_normalization {G Q : Type} [TopologicalSpace G] [TopologicalSpace Q]
+    [One G] [One Q] (p : G → Q) (hp : IsOpenMap p) (h1 : p 1 = 1) (r : G → G)
+    (hr : Continuous r) (h0 : r 1 = 1) (he : ∀ g, p (r g) = p g)
+    (hl : ∀ᶠ z in 𝓝 ((1 : G), (1 : G)), p z.1 = p z.2 → r z.1 = r z.2) :
+    ∃ s : Q → G, s 1 = 1 ∧ ∃ W ∈ 𝓝 (1 : Q), ContinuousOn s W ∧ ∀ x ∈ W, p (s x) = x := by
+  obtain ⟨A,hA,B,hB,h⟩ := mem_nhds_prod_iff.mp hl
+  let U := interior (A ∩ B)
+  have hu : (1 : G) ∈ U := mem_interior_iff_mem_nhds.mpr (inter_mem hA hB)
+  let s := fun x => r (Classical.epsilon (fun g => g ∈ U ∧ p g = x))
+  have hs (g) (hg : g ∈ U) : s (p g) = r g := by
+    have hv := Classical.epsilon_spec (show ∃ z, z ∈ U ∧ p z = p g from ⟨g,hg,rfl⟩)
+    exact h (show (_,g) ∈ A ×ˢ B from ⟨(interior_subset hv.1).1,(interior_subset hg).2⟩) hv.2
+  have hsub : ∀ x ∈ p '' U, p (s x) = x := by
+    rintro _ ⟨g,hg,rfl⟩
+    rw [hs _ hg,he]
+  refine ⟨s,h1 ▸ (hs 1 hu).trans h0,p '' U,(hp _ isOpen_interior).mem_nhds ⟨1,hu,h1⟩,?_,hsub⟩
+  rintro _ ⟨g,hg,rfl⟩
+  apply ContinuousAt.continuousWithinAt
+  intro S hS
+  rw [hs g hg] at hS
+  have hmem := hp.image_mem_nhds (inter_mem (isOpen_interior.mem_nhds hg)
+    (hr.continuousAt.preimage_mem_nhds hS))
+  apply mem_of_superset hmem
+  rintro _ ⟨z,⟨hz,hz'⟩,rfl⟩
+  rw [mem_preimage,hs _ hz]
+  exact hz'
+
+variable {X Y : Type} [TopologicalSpace X] [CompactSpace X] [T2Space X] [Nonempty X]
+    [TopologicalSpace Y] [CompactSpace Y] [T2Space Y] {d m : ℕ}
+    {T : X ≃ₜ X} {H : FiniteOrder T d} {R : Y ≃ₜ Y} {π : X → Y}
+    {ι : Type} [Fintype ι]
+
+namespace TopFactor
+
+variable (P : TopFactor H R π) (J : FiniteOrder R m)
+
+theorem extension (L : LocalChart (FiberGroup H) ι) :
+    LocalExtension L (P.project J) (central H) := by
+  refine ⟨P.project_cont J,P.project_open J L,central_cont H,central_inj H,
+    P.project_central J,central_comm,P.project_local J L,?_⟩
+  obtain ⟨f,hf,U,hU,hu,W,hW,hcoord⟩ := local_coordinates L
+  let x := Classical.arbitrary X
+  let a := fun g : Motions H => L.q (f (x,g x))
+  let r := fun g : Motions H => central H (Multiplicative.ofAdd (-a g)) * g
+  have hval : Continuous (fun g : Motions H => (x,g x)) :=
+    continuous_const.prodMk (eval_cont.comp (continuous_id.prodMk continuous_const))
+  have ha : Continuous a := L.continuous.comp (f.continuous.comp hval)
+  have hr : Continuous r := ((central_cont H).comp ha.neg).mul continuous_id
+  have hr1 : r 1 = 1 := by
+    have ha1 : a 1 = 0 := by simp [a,hf]
+    simp [r,ha1]
+  have he (g) : P.project J (r g) = P.project J g := by
+    rw [show r g = _ from rfl,map_mul,P.project_central,one_mul]
+  refine section_from_normalization (P.project J) (P.project_open J L) (map_one _) r hr hr1 he ?_
+  have hc : Continuous (fun p : Motions H × Motions H => p.1 * p.2⁻¹) :=
+    continuous_fst.mul continuous_snd.inv
+  have ht : Tendsto (fun p : Motions H × Motions H => p.1 * p.2⁻¹) (𝓝 (1,1)) (𝓝 1) := by
+    simpa using hc.tendsto ((1 : Motions H),1)
+  have hval' : ∀ᶠ g : Motions H in 𝓝 1, (x,g x) ∈ U :=
+    hval.continuousAt (hU.mem_nhds (hu x))
+  filter_upwards [ht.eventually (P.project_local J L),ht.eventually (displacement H W hW),
+    (continuous_fst.tendsto ((1 : Motions H),(1 : Motions H))).eventually hval',
+    (continuous_snd.tendsto ((1 : Motions H),(1 : Motions H))).eventually hval'] with p hk hd h₁ h₂
+  intro heq
+  obtain ⟨b,hb⟩ := hk (by rw [map_mul,map_inv,heq,mul_inv_cancel])
+  have hbg : central H b * p.2 = p.1 := by rw [hb,inv_mul_cancel_right]
+  have hbW : b.toAdd ∈ W := hd x b.toAdd (by rw [← hb,central_apply])
+  have he' : p.1 x = act b.toAdd (p.2 x) :=
+    congrArg (fun g : Motions H => g x) hbg.symm
+  have hsum : a p.1 = a p.2 + b.toAdd := hcoord x _ _ h₂ h₁ _ hbW he'
+  change central H (Multiplicative.ofAdd (-a p.1)) * p.1 =
+    central H (Multiplicative.ofAdd (-a p.2)) * p.2
+  rw [hsum,← hbg,← mul_assoc,← map_mul]
+  congr 2
+  apply Multiplicative.toAdd.injective
+  simp
+
+end TopFactor
+
+end NilBohr.HKM
+end
+
+/-! ## HKMCarry -/
+
+/-! # Lifting small groups of symmetries commuting with the transformation
+
+For a sufficiently small lifted subgroup the commutator with time
+belongs to the compact central group. Its powers remain uniformly
+small because they are commutators of powers of the lift. The central
+Lie group has no small subgroups, so the commutator vanishes.
+-/
+
+section
+noncomputable section
+namespace NilBohr.HKM
+
+open Set Function FiberRecurrence Face Topology Filter TopologicalSpace Motions
+open scoped commutatorElement
+
+variable {X Y : Type} [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X] [Nonempty X]
+    [TopologicalSpace Y] [CompactSpace Y] [MetrizableSpace Y] [Nonempty Y]
+    {d m : ℕ} {T : X ≃ₜ X} {H : FiniteOrder T d} {R : Y ≃ₜ Y} {π : X → Y}
+
+omit [Nonempty X] in
+theorem free_of_commute (g : Motions H) (hg : g * time H = time H * g)
+    (x : X) (hx : g x = x) : g = 1 := by
+  apply Motions.ext
+  have he : Semiconj g T T := fun z => congrArg (fun k : Motions H => k z) hg
+  exact minimal_image_subset H.minimal id continuous_id {z | g z = z}
+    (isClosed_eq g.cont continuous_id) x (fun n => (he.iterate_right n x).trans (by rw [hx]; rfl))
+
+namespace TopFactor
+
+variable (P : TopFactor H R π) (J : FiniteOrder R m)
+
+omit [Nonempty X] [Nonempty Y] in
+theorem proj_time : P.project J (time H) = time J := by
+  apply Motions.ext
+  intro y
+  obtain ⟨x,rfl⟩ := P.onto y
+  rw [P.project_apply]
+  exact P.intertwine _
+
+omit [Nonempty Y] in
+theorem commute_near (h : LieFiber H) :
+    ∃ U ∈ 𝓝 (1 : Motions H), ∀ g : Motions H, (∀ n : ℕ, g^n ∈ U) →
+      P.project J g * time J = time J * P.project J g → g * time H = time H * g := by
+  obtain ⟨ι,_,⟨L⟩⟩ := h
+  obtain ⟨W,hw,hn⟩ := L.nss
+  let t := time H
+  let D := fun g : Motions H => ⁅g,t⁆
+  have hc : Continuous D := by
+    simp only [D,commutatorElement_def]
+    fun_prop
+  have ht : Tendsto D (𝓝 1) (𝓝 1) := hc.tendsto' _ _ (commutatorElement_one_left _)
+  refine ⟨_,inter_mem (ht.eventually (P.project_local J L)) (ht.eventually
+    (displacement H W hw)),?_⟩
+  intro g hg he
+  have hk : P.project J (D g) = 1 := by
+    rw [show D g = ⁅g,time H⁆ from rfl,map_commutatorElement,P.proj_time J,
+      commutatorElement_eq_one_iff_mul_comm]
+    exact he
+  obtain ⟨a,ha⟩ := (show P.project J (D g) = 1 → ∃ a, central H a = D g by
+    simpa only [pow_one,mem_ofPred_eq] using (hg 1).1) hk
+  have hcomm : Commute g ⁅g,t⁆ := by
+    change Commute g (D g)
+    rw [← ha]
+    exact (central_comm _ _).symm
+  have hz : a.toAdd = 0 := by
+    apply hn
+    intro n
+    have hpow : D (g^n) = central H (a^n) := by
+      rw [map_pow,ha]
+      exact (hcomm.commutatorElement_pow_left _).symm
+    apply (hg n).2 (Classical.arbitrary X)
+    rw [hpow,central_apply]
+    rfl
+  apply commutatorElement_eq_one_iff_mul_comm.mp
+  change D g = 1
+  rw [← ha,show a = 1 from congrArg Multiplicative.ofAdd hz,map_one]
+
+omit [Nonempty Y] in
+theorem carry (h : LieFiber H) (W : Set (Motions H)) (hw : W ∈ 𝓝 1) :
+    ∃ U ∈ 𝓝 (1 : Motions J), ∀ B : Subgroup (Motions J), IsCompact (B : Set (Motions J)) →
+      (B : Set (Motions J)) ⊆ U → (∀ g ∈ B, g * time J = time J * g) →
+      ∃ C : Subgroup (Motions H), IsCompact (C : Set (Motions H)) ∧
+        (C : Set (Motions H)) ⊆ W ∧ (∀ g ∈ C, g * time H = time H * g) ∧
+        (∀ g ∈ C, P.project J g ∈ B) ∧ (∀ g ∈ B, ∃ a ∈ C, P.project J a = g) ∧
+        ∀ g ∈ C, P.project J g = 1 → g = 1 := by
+  obtain ⟨V,hv,ht⟩ := P.commute_near J h
+  obtain ⟨ι,_,⟨L⟩⟩ := h
+  obtain ⟨c⟩ := (P.extension J L).coordinates
+  obtain ⟨U,hu,hl⟩ := c.small_lift _ (inter_mem hw hv)
+  refine ⟨U,hu,?_⟩
+  intro B hb hs he
+  obtain ⟨l,hc,hp,hw'⟩ := hl B hb hs
+  let : CompactSpace B := isCompact_iff_compactSpace.mp hb
+  refine ⟨l.range,isCompact_range hc,?_,?_,?_,?_,?_⟩
+  · rintro _ ⟨b,rfl⟩
+    exact (hw' b).1
+  · rintro _ ⟨b,rfl⟩
+    apply ht
+    · intro n
+      rw [← map_pow]
+      exact (hw' _).2
+    · rw [hp]
+      exact he _ b.property
+  · rintro _ ⟨b,rfl⟩
+    rw [hp]
+    exact b.property
+  · intro g hg
+    exact ⟨_,⟨⟨g,hg⟩,rfl⟩,hp _⟩
+  · rintro _ ⟨b,rfl⟩ h
+    rw [hp] at h
+    rw [show b = 1 from Subtype.ext h,map_one]
+
+end TopFactor
+end NilBohr.HKM
+end
+end
+
+/-! ## HKMQuotient -/
+
+/-! # Quotients by the top structure group and by compact motions -/
+
+section
+namespace NilBohr.HKM
+
+open Set Function FiberRecurrence Face TopologicalSpace Motions
+
+variable {X : Type} [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X] [Nonempty X]
+    {T : X ≃ₜ X} {d : ℕ}
+
+private theorem closed_quotient (T : X ≃ₜ X) (r : Setoid X)
+    (hr : IsClosed {z : X × X | r.r z.1 z.2})
+    (hi : ∀ x y, r.r x y → ∀ k : ℤ, r.r ((T ^ k) x) ((T ^ k) y)) :
+    ∃ (Y : Type) (_ : TopologicalSpace Y) (_ : CompactSpace Y) (_ : MetrizableSpace Y)
+      (_ : Nonempty Y) (R : Y ≃ₜ Y) (π : X → Y), FactorMap T R π ∧
+        ∀ x y, π x = π y ↔ r.r x y := by
+  let π := Quotient.mk r
+  let : MetrizableSpace (Quotient r) := continuous_quotient r hr
+  have hp : Topology.IsQuotientMap π := isQuotientMap_quotient_mk'
+  let f := fun k : ℤ => Quotient.lift (s := r) (π ∘ (T ^ k : X ≃ₜ X))
+    (fun x y he => Quotient.sound (hi x y he k))
+  have hf (k : ℤ) : Continuous (f k) :=
+    hp.continuous_iff.mpr (hp.continuous.comp (T ^ k).continuous)
+  have hf' (k : ℤ) : LeftInverse (f (-k)) (f k) := by
+    intro z
+    obtain ⟨x,rfl⟩ := hp.surjective z
+    change π ((T ^ (-k)) ((T ^ k) x)) = π x
+    rw [zpow_zpow_apply, neg_add_cancel]
+    rfl
+  let R : Quotient r ≃ₜ Quotient r := {
+    toFun := f 1
+    invFun := f (-1)
+    left_inv := hf' 1
+    right_inv := by simpa only [RightInverse,neg_neg] using hf' (-1)
+    continuous_toFun := hf 1
+    continuous_invFun := hf (-1)
+  }
+  have hmap : FactorMap T R π := by
+    refine ⟨hp.continuous,hp.surjective,?_⟩
+    intro x
+    change π (T x) = π ((T ^ (1 : ℤ)) x)
+    rw [zpow_one]
+  exact ⟨Quotient r,inferInstance,inferInstance,inferInstance,⟨π (Classical.arbitrary X)⟩,
+    R,π,hmap,fun _ _ => Quotient.eq⟩
+
+theorem top_factor (H : FiniteOrder T d) (m : ℕ) (he : m+1=d) (hm : 0 < m) :
+    ∃ (Y : Type) (_ : TopologicalSpace Y) (_ : CompactSpace Y) (_ : MetrizableSpace Y)
+      (_ : Nonempty Y) (R : Y ≃ₜ Y) (π : X → Y), TopFactor H R π ∧ FiniteOrder R m := by
+  subst d
+  obtain ⟨Y,t,c,l,n,R,π,hp,hk⟩ := closed_quotient T (relation T H.minimal (m+1))
+    (rel_closed T (m+1)) (fun _ _ h k => Rel.invariant h k)
+  exact ⟨Y,t,c,l,n,R,π,⟨hp,hk⟩, hp.minimal H.minimal,
+    quotient_order hp H.minimal (fun x y => (hk x y).mpr), hm⟩
+
+theorem fiber_metric (H : FiniteOrder T d) : MetrizableSpace (FiberGroup H) := by
+  let x := Classical.arbitrary X
+  have hc : Continuous (fun a : FiberGroup H => act a x) :=
+    act_cont.comp (continuous_id.prodMk continuous_const)
+  exact (hc.isClosedEmbedding (fun _ _ he => act_free he)).isEmbedding.metrizableSpace
+
+theorem quotient_motions (H : FiniteOrder T d) (B : Subgroup (Motions H))
+    (hc : IsCompact (B : Set (Motions H))) (ht : ∀ g ∈ B, g * time H = time H * g) :
+    ∃ (Y : Type) (_ : TopologicalSpace Y) (_ : CompactSpace Y) (_ : MetrizableSpace Y)
+      (_ : Nonempty Y) (R : Y ≃ₜ Y) (π : X → Y), FactorMap T R π ∧
+        ∀ x y, π x = π y ↔ ∃ g ∈ B, g x = y := by
+  let r : Setoid X :=
+    { r := fun x y => ∃ g ∈ B, g x = y
+      iseqv := {
+        refl := fun x => ⟨1,B.one_mem,rfl⟩
+        symm := by
+          rintro _ _ ⟨g,hg,rfl⟩
+          exact ⟨g⁻¹,B.inv_mem hg,inv_apply_apply g _⟩
+        trans := by
+          rintro _ _ _ ⟨g,hg,rfl⟩ ⟨h,hh,rfl⟩
+          exact ⟨h*g,B.mul_mem hh hg,rfl⟩
+      } }
+  refine closed_quotient T r ?_ ?_
+  · let F := fun p : Motions H × X => (p.2,p.1 p.2)
+    have hF : Continuous F := continuous_snd.prodMk eval_cont
+    have he : {z : X × X | r.r z.1 z.2} = F '' ((B : Set (Motions H)) ×ˢ univ) := by
+      ext ⟨x,y⟩
+      constructor
+      · rintro ⟨g,hg,h⟩
+        exact ⟨(g,x),⟨hg,trivial⟩,Prod.ext rfl h⟩
+      · rintro ⟨⟨g,z⟩,⟨hg,_⟩,he⟩
+        obtain ⟨rfl,rfl⟩ := Prod.mk.inj he
+        exact ⟨g,hg,rfl⟩
+    rw [he]
+    exact ((hc.prod isCompact_univ).image hF).isClosed
+  · rintro x _ ⟨g,hg,rfl⟩ k
+    have he : Semiconj g T T := fun z => congrArg (fun h : Motions H => h z) (ht g hg)
+    exact ⟨g,hg,semiconj_zpow he k x⟩
+
+theorem quotient_vertical (H : FiniteOrder T d) (K : AddSubgroup (FiberGroup H))
+    (hc : IsCompact (K : Set (FiberGroup H))) :
+    ∃ (Y : Type) (_ : TopologicalSpace Y) (_ : CompactSpace Y) (_ : MetrizableSpace Y)
+      (_ : Nonempty Y) (R : Y ≃ₜ Y) (π : X → Y), FactorMap T R π ∧
+        ∀ x y, π x = π y ↔ ∃ a ∈ K, act a x = y := by
+  let B : Subgroup (Multiplicative (FiberGroup H)) :=
+    { carrier := {a | a.toAdd ∈ K}
+      one_mem' := K.zero_mem
+      mul_mem' := fun ha hb => K.add_mem ha hb
+      inv_mem' := fun ha => K.neg_mem ha }
+  have hB : IsCompact (B : Set (Multiplicative (FiberGroup H))) := hc
+  have ht : ∀ g ∈ B.map (central H), g * time H = time H * g := by
+    rintro _ ⟨a,_,rfl⟩
+    exact central_comm _ _
+  obtain ⟨Y,t,c,l,n,R,π,hp,hk⟩ := quotient_motions H _ (hB.image (central_cont H)) ht
+  refine ⟨Y,t,c,l,n,R,π,hp,?_⟩
+  intro x y
+  rw [hk]
+  constructor
+  · rintro ⟨_,⟨a,ha,rfl⟩,h⟩
+    exact ⟨a.toAdd,ha,h⟩
+  · rintro ⟨a,ha,h⟩
+    exact ⟨_,⟨Multiplicative.ofAdd a,ha,rfl⟩,h⟩
+
+end NilBohr.HKM
+end
+
+/-! ## HKMEigen -/
+
+/-! # Simultaneous eigenvectors for abelian groups of isometries
+
+Taking real and imaginary parts reduces the finite-dimensional step to
+the spectral theorem for self-adjoint operators.
+-/
+
+section
+noncomputable section
+namespace NilBohr.HKM.Character
+
+open Module InnerProductSpace ComplexConjugate
+open scoped InnerProductSpace
+
+variable {A E : Type} [NormedAddCommGroup E] [InnerProductSpace ℂ E]
+
+private theorem simultaneously {ι : Type} [FiniteDimensional ℂ E] [Nontrivial E]
+    (S : ι → End ℂ E) (hs : ∀ i, (S i).IsSymmetric)
+    (hcomm : ∀ i j v, S i (S j v) = S j (S i v))
+    (n : ℕ) (hn : finrank ℂ E ≤ n) :
+    ∃ u : E, u ≠ 0 ∧ ∀ i, ∃ z : ℂ, S i u = z • u := by
+  induction n generalizing E with
+  | zero => exact absurd hn (not_le.mpr finrank_pos)
+  | succ n ih =>
+    by_cases hall : ∀ i, ∃ z : ℂ, ∀ u, S i u = z • u
+    · obtain ⟨u,hu⟩ : ∃ u : E, u ≠ 0 := exists_ne 0
+      exact ⟨u,hu,fun i => ⟨_,(hall i).choose_spec u⟩⟩
+    push Not at hall
+    obtain ⟨i,hi⟩ := hall
+    obtain ⟨z,hz⟩ : ∃ z : ℂ, (S i).HasEigenvalue z :=
+      ⟨_,(hs i).hasEigenvalue_iSup_of_finiteDimensional⟩
+    let V := (S i).eigenspace z
+    have hV : V ≠ ⊤ := by
+      intro h
+      obtain ⟨v,hv⟩ := hi z
+      exact hv (End.mem_eigenspace_iff.mp (show v ∈ V by rw [h]; trivial))
+    have : Nontrivial V := Submodule.nontrivial_iff_ne_bot.mpr (End.hasEigenvalue_iff.mp hz)
+    have hv (j : ι) (v : E) (h : v ∈ V) : S j v ∈ V := by
+      apply End.mem_eigenspace_iff.mpr
+      rw [hcomm, End.mem_eigenspace_iff.mp h,map_smul]
+    obtain ⟨u,hu,he⟩ := ih (E := V) (fun j => (S j).restrict (hv j))
+      (fun j => (hs j).restrict_invariant (hv j))
+      (fun j k v => Subtype.ext (hcomm j k v)) (Nat.le_of_lt_succ ((Submodule.finrank_lt hV).trans_le hn))
+    exact ⟨u.val,fun h => hu (Subtype.ext h),fun j => ⟨_,congrArg Subtype.val (he j).choose_spec⟩⟩
+
+variable [AddCommGroup A] (U : A → E →ₗᵢ[ℂ] E)
+    (h0 : ∀ v, U 0 v = v) (ha : ∀ a b v, U (a+b) v = U a (U b v))
+
+include h0 ha in
+theorem inner_move (a : A) (x y : E) :
+    ⟪U a x,y⟫_ℂ = ⟪x,U (-a) y⟫_ℂ := by
+  rw [← (U a).inner_map_map x (U (-a) y),← ha,add_neg_cancel,h0]
+
+include h0 ha in
+theorem isometry_eigen [FiniteDimensional ℂ E] [Nontrivial E] :
+    ∃ u : E, u ≠ 0 ∧ ∀ a, ∃ z : ℂ, U a u = z • u := by
+  let S (i : ℂ × A) : End ℂ E :=
+    i.1 • (U i.2).toLinearMap + conj i.1 • (U (-i.2)).toLinearMap
+  have hs (i : ℂ × A) : (S i).IsSymmetric := by
+    intro v w
+    simp only [S,LinearMap.add_apply, LinearMap.smul_apply,LinearIsometry.coe_toLinearMap,
+      inner_add_left, inner_add_right,inner_smul_left,inner_smul_right,inner_move U h0 ha,
+      neg_neg,starRingEnd_self_apply,add_comm]
+  have hcomm (i j : ℂ × A) (v : E) : S i (S j v) = S j (S i v) := by
+    have c (i : ℂ × A) (a : A) : S i (U a v) = U a (S i v) := by
+      simp only [S,LinearMap.add_apply,LinearMap.smul_apply,LinearIsometry.coe_toLinearMap,
+        map_add,map_smul,← ha,add_comm a]
+    change S i (j.1 • U j.2 v + conj j.1 • U (-j.2) v) =
+      j.1 • U j.2 (S i v) + conj j.1 • U (-j.2) (S i v)
+    rw [map_add,map_smul,map_smul,c,c]
+  obtain ⟨u,hu,h⟩ := simultaneously S hs hcomm _ le_rfl
+  refine ⟨u,hu,fun a => ?_⟩
+  obtain ⟨z,hz⟩ := h (1,a)
+  obtain ⟨w,hw⟩ := h (Complex.I,a)
+  change (1 : ℂ) • U a u + conj (1:ℂ) • U (-a) u = z • u at hz
+  change Complex.I • U a u + conj Complex.I • U (-a) u = w • u at hw
+  rw [one_smul,map_one,one_smul] at hz
+  rw [Complex.conj_I,neg_smul] at hw
+  refine ⟨(2:ℂ)⁻¹ * (z - Complex.I*w),?_⟩
+  rw [mul_smul,sub_smul,mul_smul,← hz,← hw,smul_add,smul_neg,
+    smul_smul,smul_smul,Complex.I_mul_I,neg_one_smul,neg_one_smul,neg_neg]
+  rw [show U a u + U (-a) u - (-U a u + U (-a) u) = (2:ℂ) • U a u by rw [two_smul]; abel]
+  rw [inv_smul_smul₀ (by norm_num : (2:ℂ) ≠ 0)]
+
+end NilBohr.HKM.Character
+end
+end
+
+/-! ## HKMAverage -/
+
+/-! # Averaging a rank-one operator
+
+For a nonzero vector with continuous orbit, the average of the translates
+of the associated rank-one operator is compact, symmetric and nonzero.
+Its nonzero eigenspaces are finite-dimensional and invariant.
+-/
+
+section
+noncomputable section
+namespace NilBohr.HKM.Character
+
+open Module InnerProductSpace ComplexConjugate MeasureTheory
+open scoped InnerProductSpace
+
+variable {A E : Type} [NormedAddCommGroup E] [InnerProductSpace ℂ E]
+    [CompleteSpace E] [TopologicalSpace A] [CompactSpace A]
+    [MeasurableSpace A] [BorelSpace A]
+    (μ : Measure A) [IsFiniteMeasure μ]
+
+private theorem int {F : Type} [NormedAddCommGroup F] {φ : A → F} (h : Continuous φ) :
+    Integrable φ μ :=
+  h.integrable_of_hasCompactSupport (.of_compactSpace φ)
+
+def average (V : A → E) : E →L[ℂ] E := ∫ a, rankOne ℂ (V a) (V a) ∂μ
+
+variable {V : A → E} (hV : Continuous V)
+
+omit [MeasurableSpace A] [BorelSpace A] [CompactSpace A] [CompleteSpace E] in
+include hV in
+theorem rank_cont : Continuous (fun a => rankOne ℂ (V a) (V a)) :=
+  ((rankOne ℂ (E := E) (F := E)).flip.cont.comp hV).clm_apply hV
+
+omit [CompleteSpace E] in
+include hV in
+theorem average_apply (w : E) :
+    average μ V w = ∫ a, ⟪V a,w⟫_ℂ • V a ∂μ := by
+  unfold average
+  rw [ContinuousLinearMap.integral_apply (int μ (rank_cont hV))]
+  rfl
+
+include hV in
+theorem average_compact : IsCompactOperator (average μ V) := by
+  let K := compactOperator (RingHom.id ℂ) E E
+  have : IsClosed (K : Set (E →L[ℂ] E)) := isClosed_setOfPred_isCompactOperator
+  have : CompleteSpace K := IsClosed.completeSpace_coe
+  let R (a : A) : K :=
+    ⟨rankOne ℂ (V a) (V a),
+      (isCompactOperator_of_locallyCompactSpace_dom (innerSL ℂ (V a))).clm_comp
+        (ContinuousLinearMap.toSpanSingleton ℂ (V a))⟩
+  have hR : Continuous R := by
+    unfold R
+    apply Continuous.subtype_mk
+    exact rank_cont hV
+  have h := (∫ a, R a ∂μ).property
+  have he := ContinuousLinearMap.integral_comp_comm (𝕜 := ℂ) (E := K) (Fₗ := E →L[ℂ] E)
+    K.subtypeL (int μ hR)
+  change average μ V = _ at he
+  rw [he]
+  exact h
+
+include hV in
+theorem average_inner (x y : E) :
+    ⟪x,average μ V y⟫_ℂ = ∫ a, ⟪V a,y⟫_ℂ * ⟪x,V a⟫_ℂ ∂μ := by
+  rw [average_apply μ hV,← integral_inner (int μ (by fun_prop))]
+  simp only [inner_smul_right]
+
+include hV in
+theorem average_symm : (average μ V).toLinearMap.IsSymmetric := by
+  intro x y
+  change ⟪average μ V x,y⟫_ℂ = ⟪x,average μ V y⟫_ℂ
+  rw [← inner_conj_symm,average_inner μ hV,average_inner μ hV,← integral_conj]
+  simp only [map_mul,inner_conj_symm,mul_comm]
+
+variable [μ.IsOpenPosMeasure]
+
+include hV in
+theorem average_ne_zero (a : A) (ha : V a ≠ 0) : average μ V ≠ 0 := by
+  have hc : Continuous (fun t => ‖⟪V t,V a⟫_ℂ‖ ^ 2) := by fun_prop
+  have hp := integral_pos_of_integrable_nonneg_nonzero (x := a) hc (int μ hc)
+    (fun t => sq_nonneg _) (by simp [ha])
+  intro h
+  have he := average_inner μ hV (V a) (V a)
+  simp only [h,zero_apply,inner_zero_left,map_zero,
+    ← inner_conj_symm (V a),Complex.mul_conj,Complex.normSq_eq_norm_sq] at he
+  rw [integral_complex_ofReal] at he
+  exact hp.ne' (Complex.ofReal_eq_zero.mp he.symm)
+
+variable [AddCommGroup A] [IsTopologicalAddGroup A]
+    [μ.IsAddLeftInvariant] (U : A → E →ₗᵢ[ℂ] E)
+    (h0 : ∀ v, U 0 v = v) (ha : ∀ a b v, U (a+b) v = U a (U b v))
+    (v : E) (hc : Continuous (fun a => U a v))
+
+omit [μ.IsOpenPosMeasure] in
+include ha hc in
+theorem average_equivariant (a : A) (w : E) :
+    average μ (fun b => U b v) (U a w) = U a (average μ (fun b => U b v) w) := by
+  rw [average_apply μ hc, average_apply μ hc,
+    ← integral_add_left_eq_self (fun b => ⟪U b v,U a w⟫_ℂ • U b v) a]
+  have hint : Integrable (fun b => ⟪U b v,w⟫_ℂ • U b v) μ :=
+    int μ ((hc.inner continuous_const).smul hc)
+  rw [show U a _ = _ from (U a).toContinuousLinearMap.integral_comp_comm hint |>.symm]
+  simp only [ha,LinearIsometry.inner_map_map,LinearIsometry.coe_toContinuousLinearMap,map_smul]
+
+include μ h0 ha hc in
+theorem exists_eigenvector (hv : v ≠ 0) :
+    ∃ w : E, (∃ a, ⟪U a v,w⟫_ℂ ≠ 0) ∧ ∀ a, ∃ z : ℂ, U a w = z • w := by
+  let T := average μ (fun b => U b v)
+  have hT : IsCompactOperator T := average_compact μ hc
+  have hn : T ≠ 0 := average_ne_zero μ hc 0 (by rw [h0]; exact hv)
+  rw [Ne,← ContinuousLinearMap.eq_zero_of_forall_hasEigenvalue_eq_zero hT (average_symm μ hc)] at hn
+  push Not at hn
+  obtain ⟨z,hz,hz'⟩ := hn
+  let W := End.eigenspace T.toLinearMap z
+  have : FiniteDimensional ℂ W := ContinuousLinearMap.finite_dimensional_eigenspace hT z hz'
+  have : Nontrivial W := Submodule.nontrivial_iff_ne_bot.mpr (End.hasEigenvalue_iff.mp hz)
+  have hw (a : A) (w : E) (h : w ∈ W) : U a w ∈ W := by
+    apply End.mem_eigenspace_iff.mpr
+    change average μ (fun b => U b v) (U a w) = _
+    rw [average_equivariant μ U ha v hc]
+    change U a (T.toLinearMap w) = _
+    rw [End.mem_eigenspace_iff.mp h,map_smul]
+  let R (a : A) : W →ₗᵢ[ℂ] W :=
+    { toLinearMap := (U a).toLinearMap.restrict (hw a)
+      norm_map' := fun w => (U a).norm_map w }
+  obtain ⟨w,hw',he⟩ := isometry_eigen R (fun w => Subtype.ext (h0 w))
+    (fun a b w => Subtype.ext (ha a b w))
+  refine ⟨w.val,?_,fun a => ⟨_,congrArg Subtype.val (he a).choose_spec⟩⟩
+  by_contra! h
+  have htw : average μ (fun b => U b v) w.val = z • w.val := End.mem_eigenspace_iff.mp w.property
+  rw [average_apply μ hc] at htw
+  simp only [h,zero_smul,integral_zero] at htw
+  exact hw' (Subtype.ext ((smul_eq_zero.mp htw.symm).resolve_left hz'))
+
+end NilBohr.HKM.Character
+end
+end
+
+/-! ## HKMCharacters -/
+
+/-! # Characters separate points of compact metrizable abelian groups
+
+Apply the compact averaging operator to the difference between a
+continuous function and its translate by the prescribed point. An
+eigenvector pairing nontrivially with one of its translates yields a
+continuous character that detects this point.
+-/
+
+section
+noncomputable section
+namespace NilBohr.HKM
+
+open MeasureTheory TopologicalSpace
+open scoped InnerProductSpace
+
+variable {A : Type} [AddCommGroup A] [TopologicalSpace A] [IsTopologicalAddGroup A]
+    [CompactSpace A]
+
+namespace Character
+
+omit [CompactSpace A] [IsTopologicalAddGroup A] in
+private theorem circle_char (ζ : A → ℂ) (hc : Continuous ζ) (h0 : ζ 0 = 1)
+    (ha : ∀ a b, ζ (a + b) = ζ a * ζ b) (hn : ∀ a, ‖ζ a‖ = 1)
+    (x : A) (hx : ζ x ≠ 1) :
+    ∃ χ : A →+ UnitAddCircle, Continuous χ ∧ χ x ≠ 0 := by
+  let f : A → Circle := fun a => ⟨ζ a, by change dist (ζ a) 0 = 1; rw [dist_zero_right,hn]⟩
+  have hfc : Continuous f := hc.subtype_mk _
+  have hf (a b : A) : f (a+b) = f a * f b := by
+    apply Circle.ext
+    rw [Circle.coe_mul]
+    exact ha a b
+  have hf0 : f 0 = 1 := Circle.ext h0
+  let e : UnitAddCircle ≃ₜ Circle := AddCircle.homeomorphCircle one_ne_zero
+  have e0 : e 0 = 1 := by simp [e,AddCircle.homeomorphCircle_apply]
+  have ea (s t : UnitAddCircle) : e (s+t) = e s * e t := by
+    simp [e,AddCircle.homeomorphCircle_apply,AddCircle.toCircle_add]
+  let χ : A →+ UnitAddCircle :=
+    { toFun := fun a => e.symm (f a)
+      map_zero' := by apply e.injective; rw [e.apply_symm_apply,hf0,e0]
+      map_add' := by
+        intro a b
+        apply e.injective
+        rw [ea,e.apply_symm_apply,e.apply_symm_apply,e.apply_symm_apply,hf] }
+  refine ⟨χ,e.symm.continuous.comp hfc,fun h => hx ?_⟩
+  have hh : f x = 1 := (e.apply_symm_apply _).symm.trans ((congrArg e h).trans e0)
+  exact congrArg (fun z : Circle => (z:ℂ)) hh
+
+theorem from_vector {E : Type} [NormedAddCommGroup E] [InnerProductSpace ℂ E] [CompleteSpace E]
+    [MeasurableSpace A] [BorelSpace A] (μ : Measure A) [IsFiniteMeasure μ]
+    [μ.IsOpenPosMeasure] [μ.IsAddLeftInvariant] (U : A → E →ₗᵢ[ℂ] E)
+    (h0 : ∀ v, U 0 v = v) (ha : ∀ a b v, U (a+b) v = U a (U b v))
+    (v : E) (hc : Continuous (fun a => U a v)) (x : A) (hx : U x v ≠ v) :
+    ∃ χ : A →+ UnitAddCircle, Continuous χ ∧ χ x ≠ 0 := by
+  let u := U x v - v
+  have hu : Continuous (fun a => U a u) := by
+    simp only [u,map_sub,← ha]
+    exact (hc.comp (continuous_id.add continuous_const)).sub hc
+  obtain ⟨w,⟨a,hw⟩,he⟩ := exists_eigenvector μ U h0 ha u hu (sub_ne_zero.mpr hx)
+  choose z hz using he
+  have hw' : w ≠ 0 := fun h => hw (by rw [h,inner_zero_right])
+  have hz0 : z 0 = 1 := (smul_left_inj hw').mp (by rw [← hz,h0,one_smul])
+  have hza (b c : A) : z (b+c) = z b * z c := by
+    apply smul_left_inj hw' |>.mp
+    rw [← hz,ha,hz,map_smul,hz,mul_comm,mul_smul]
+  have hzn (b : A) : ‖z b‖ = 1 := by
+    apply mul_right_cancel₀ (norm_ne_zero_iff.mpr hw')
+    rw [← norm_smul,← hz,LinearIsometry.norm_map,one_mul]
+  have hzc : Continuous z := by
+    have heq : z = fun b => ⟪U (-b+a) u,w⟫_ℂ / ⟪U a u,w⟫_ℂ := by
+      funext b
+      rw [ha,inner_move U h0 ha,neg_neg,hz,inner_smul_right,mul_div_cancel_right₀ _ hw]
+    rw [heq]
+    exact ((hu.comp (continuous_id.neg.add continuous_const)).inner continuous_const).div_const _
+  refine circle_char z hzc hz0 hza hzn x ?_
+  intro heq
+  have hxw : U (-x) w = w := by
+    have h := hza (-x) x
+    rw [neg_add_cancel,hz0,heq,mul_one] at h
+    rw [hz,← h,one_smul]
+  apply hw
+  unfold u
+  rw [map_sub,← ha,add_comm a x,ha,inner_sub_left,inner_move U h0 ha,hxw,sub_self]
+
+end Character
+
+set_option maxHeartbeats 650000 in
+theorem separate_point [MetrizableSpace A] (x : A) (hx : x ≠ 0) :
+    ∃ χ : A →+ UnitAddCircle, Continuous χ ∧ χ x ≠ 0 := by
+  let : MetricSpace A := metrizableSpaceMetric A
+  let : MeasurableSpace A := borel A
+  have : BorelSpace A := ⟨rfl⟩
+  let μ := Measure.addHaar (G := A)
+  let U (a : A) : Lp ℂ 2 μ →ₗᵢ[ℂ] Lp ℂ 2 μ :=
+    Lp.compMeasurePreservingₗᵢ ℂ _ (measurePreserving_add_left μ a)
+  have h0 (v : Lp ℂ 2 μ) : U 0 v = v := by
+    apply Lp.ext
+    refine (Lp.coeFn_compMeasurePreserving v (measurePreserving_add_left μ 0)).trans ?_
+    simp only [Function.comp_def, zero_add]
+    exact Filter.EventuallyEq.rfl
+  have ha (a b : A) (v : Lp ℂ 2 μ) : U (a+b) v = U a (U b v) := by
+    have h := Lp.compMeasurePreserving_comp_apply v (measurePreserving_add_left μ b)
+      (measurePreserving_add_left μ a)
+    change Lp.compMeasurePreserving _ _ v = _ at h
+    simp only [show (fun t => b+t) ∘ (fun t => a+t) = (fun t => (a+b)+t) by
+      funext t; simp only [Function.comp_apply,← add_assoc, add_comm b a]] at h
+    exact h
+  let F : C(A, ℂ) := ⟨fun t => (dist t 0 : ℂ),
+    Complex.continuous_ofReal.comp (continuous_id.dist continuous_const)⟩
+  let H : C(A, C(A, ℂ)) := ContinuousMap.curry ⟨fun z => F (z.1+z.2), F.continuous.comp continuous_add⟩
+  let J : C(A, ℂ) →L[ℂ] Lp ℂ 2 μ := ContinuousMap.toLp 2 μ ℂ
+  have hJ (a : A) : U a (J F) = J (H a) := by
+    apply Lp.ext
+    exact ((Lp.coeFn_compMeasurePreserving (J F) (measurePreserving_add_left μ a)).trans
+      ((measurePreserving_add_left μ a).quasiMeasurePreserving.ae
+        (F.coeFn_toLp (p := 2) (𝕜 := ℂ) μ))).trans
+        ((H a).coeFn_toLp (p := 2) (𝕜 := ℂ) μ).symm
+  refine Character.from_vector μ U h0 ha (J F) ?_ x ?_
+  · simp only [hJ]
+    exact J.continuous.comp H.continuous
+  · rw [hJ]
+    intro he
+    have ht : H x = F := ContinuousMap.toLp_injective (p := 2) (𝕜 := ℂ) μ he
+    have hh : (dist (x+0) 0 : ℂ) = (dist (0:A) 0 : ℂ) := congrArg (fun f : C(A,ℂ) => f 0) ht
+    exact hx (by simpa using hh)
+
+end NilBohr.HKM
+end
+end
+
+/-! ## HKMHomogeneous -/
+
+/-!
+# Homogeneity of a finite Lie tower
+
+Open projection gives local transitivity by induction on the tower.
+Local rigidity in the kernel gives discrete stabilizers by the same
+induction. Minimality promotes local transitivity to transitivity.
+-/
+
+section
+
+namespace NilBohr.HKM
+
+open Set Function FiberRecurrence Face Topology Filter TopologicalSpace Motions
+
+section
+
+variable {X Y : Type} [TopologicalSpace X] [CompactSpace X] [T2Space X] [Nonempty X]
+    [TopologicalSpace Y] [CompactSpace Y] [T2Space Y] [Nonempty Y]
+    {d m : ℕ} {T : X ≃ₜ X} {H : FiniteOrder T d} {R : Y ≃ₜ Y} {π : X → Y}
+
+structure LocalMotion (H : FiniteOrder T d) : Prop where
+  discrete : ∀ x : X, ∀ᶠ g in 𝓝 (1 : Motions H), g x = x → g = 1
+  open_at : ∀ x : X, ∀ U ∈ 𝓝 (1 : Motions H), (fun g : Motions H => g x) '' U ∈ 𝓝 x
+
+namespace Motions
+
+omit [Nonempty X] in
+theorem all_vertical (H : FiniteOrder T d) (hd : d = 1) (x y : X) :
+    ∃ a : FiberGroup H, act a x = y := by
+  have h : Face.Rel T d y x := by
+    rw [hd]
+    exact all_edges T H.minimal _
+  exact ⟨Additive.ofMul (Vertical.move H h),Vertical.move_self H h⟩
+
+omit [Nonempty X] in
+theorem vertical_unique (g : Motions H) {x y : X} (hx : g x = x)
+    (hy : ∃ a : FiberGroup H, act a x = y) : g y = y := by
+  obtain ⟨a,rfl⟩ := hy
+  rw [g.test.vertical,hx]
+
+theorem base_central (H : FiniteOrder T d) (hd : d = 1) : Surjective (central H) := by
+  intro g
+  let x := Classical.arbitrary X
+  obtain ⟨a,ha⟩ := all_vertical H hd x (g x)
+  refine ⟨Multiplicative.ofAdd a,?_⟩
+  let b := central H (Multiplicative.ofAdd a)
+  have he : ∀ y, (g⁻¹*b) y = y := fun y =>
+    vertical_unique _ (x := x) (by rw [Motions.mul_apply,show b x = g x from ha]; simp)
+      (all_vertical H hd x y)
+  exact (inv_mul_eq_one.mp (Motions.ext he)).symm
+
+theorem one_motion (H : FiniteOrder T d) (hd : d = 1) : LocalMotion H := by
+  constructor
+  · intro x
+    filter_upwards with g hg
+    exact Motions.ext fun y => vertical_unique g hg (all_vertical H hd x y)
+  · intro x U hU
+    have hw : (fun a : FiberGroup H => central H (Multiplicative.ofAdd a)) ⁻¹' U ∈ 𝓝 0 :=
+      (central_cont H).continuousAt.preimage_mem_nhds (by change U ∈ 𝓝 (central H 1); rwa [map_one])
+    obtain ⟨D,hD,hd',h⟩ := near_diagonal H _ hw
+    have he : ∀ᶠ y in 𝓝 x, (x,y) ∈ D :=
+      (continuous_const.prodMk continuous_id).continuousAt (hD.mem_nhds (hd' x))
+    apply mem_of_superset he
+    intro y hy
+    obtain ⟨a,ha⟩ := all_vertical H hd x y
+    exact ⟨central H (Multiplicative.ofAdd a),h x x a (hd' x) (ha.symm ▸ hy),ha⟩
+
+omit [Nonempty X] in
+theorem eval_at (x : X) : Continuous (fun g : Motions H => g x) :=
+  eval_cont.comp (continuous_id.prodMk continuous_const)
+
+end Motions
+
+
+namespace TopFactor
+
+variable (P : TopFactor H R π) {J : FiniteOrder R m}
+
+omit [Nonempty Y] in
+include P in
+theorem step_motion {ι : Type} [Fintype ι] (L : LocalChart (FiberGroup H) ι)
+    (h : LocalMotion J) : LocalMotion H := by
+  constructor
+  · intro x
+    have ht : Tendsto (P.project J) (𝓝 1) (𝓝 1) := by
+      simpa using (P.project_cont J).tendsto 1
+    filter_upwards [P.project_local J L,ht.eventually (h.discrete (π x))] with g hg hp
+    intro hx
+    obtain ⟨a,rfl⟩ := hg (hp (by rw [P.project_apply,hx]))
+    have ha : a.toAdd = 0 := act_free (b := (0 : FiberGroup H)) hx
+    have ha' : a = 1 := congrArg Multiplicative.ofAdd ha
+    rw [ha',map_one]
+  · intro x U hU
+    let j := fun p : FiberGroup H × Motions H => central H (Multiplicative.ofAdd p.1) * p.2
+    have hc : Continuous j := ((central_cont H).comp continuous_fst).mul continuous_snd
+    have hm : j ⁻¹' U ∈ 𝓝 (0,1) :=
+      hc.continuousAt.preimage_mem_nhds (by simpa [j] using hU)
+    obtain ⟨W,hW,V,hV,hsub⟩ := mem_nhds_prod_iff.mp hm
+    obtain ⟨D,hD,hd,hnear⟩ := near_diagonal H W hW
+    obtain ⟨A,hA,B,hB,hAB⟩ := mem_nhds_prod_iff.mp (hD.mem_nhds (hd x))
+    have hpre : (fun g : Motions H => g x) ⁻¹' A ∈ 𝓝 1 :=
+      (eval_at x).continuousAt.preimage_mem_nhds hA
+    have him : P.project J '' (V ∩ (fun g : Motions H => g x) ⁻¹' A) ∈ 𝓝 1 := by
+      simpa using (P.project_open J L).image_mem_nhds (inter_mem hV hpre)
+    have hπ := P.cont.continuousAt.preimage_mem_nhds (h.open_at (π x) _ him)
+    apply mem_of_superset (inter_mem hB hπ)
+    rintro y ⟨hy,_,⟨g,⟨hg,hx⟩,rfl⟩,he⟩
+    obtain ⟨b,hb⟩ := P.fiber (show π y = π (g x) from he.symm.trans (P.project_apply J g x))
+    have hW' : b ∈ W := hnear (g x) (g x) b (hd _) (hb.symm ▸
+      (show (g x,y) ∈ D from hAB ⟨hx,hy⟩))
+    exact ⟨j (b,g),hsub (show (b,g) ∈ W ×ˢ V from ⟨hW',hg⟩),hb⟩
+
+end TopFactor
+
+end
+
+
+variable {X : Type} [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X] [Nonempty X]
+    {d : ℕ} {T : X ≃ₜ X} {H : FiniteOrder T d}
+
+theorem LieTower.local_motion (h : LieTower H) : LocalMotion H := by
+  induction h with
+  | base _ hd => exact one_motion _ hd
+  | step P h _ _ ih =>
+    obtain ⟨ι,_,⟨L⟩⟩ := h
+    exact P.step_motion L ih
+
+namespace LocalMotion
+
+variable (h : LocalMotion H)
+
+omit [Nonempty X] in
+include h in
+theorem open_orbit (x : X) : IsOpenMap (fun g : Motions H => g x) := by
+  intro U hU
+  apply isOpen_iff_mem_nhds.mpr
+  rintro _ ⟨g,hg,rfl⟩
+  have hpre : (fun k : Motions H => k * g) ⁻¹' U ∈ 𝓝 1 :=
+    (continuous_id.mul continuous_const).continuousAt.preimage_mem_nhds
+      (by simpa using hU.mem_nhds hg)
+  apply mem_of_superset (h.open_at (g x) _ hpre)
+  rintro _ ⟨k,hk,rfl⟩
+  exact ⟨k*g,hk,rfl⟩
+
+omit [Nonempty X] in
+include h in
+theorem transitive (x : X) : Surjective (fun g : Motions H => g x) := by
+  intro y
+  have hO := h.open_orbit y univ isOpen_univ
+  obtain ⟨n,_,g,_,he⟩ := H.minimal x _ hO ⟨y,1,trivial,rfl⟩
+  refine ⟨g⁻¹ * step H n,?_⟩
+  change g⁻¹ ((T ^ (n : ℤ)) x) = y
+  rw [FiberRecurrence.zpow_iterate,← he]
+  exact inv_apply_apply _ _
+
+omit [Nonempty X] in
+def stabilizer (H : FiniteOrder T d) (x : X) : Subgroup (Motions H) where
+  carrier := {g | g x = x}
+  one_mem' := rfl
+  mul_mem' := by
+    intro g f hg hf
+    change g (f x) = x
+    rw [show f x = x from hf]
+    exact hg
+  inv_mem' := by
+    intro g hg
+    exact (congrArg (fun y => g⁻¹ y) (show g x = x from hg)).symm.trans (inv_apply_apply g x)
+
+omit [Nonempty X] in
+include h in
+theorem discrete_stabilizer (x : X) : DiscreteTopology (stabilizer H x) := by
+  apply discreteTopology_of_isOpen_singleton_one
+  apply isOpen_iff_mem_nhds.mpr
+  rintro _ (rfl : _ = (1 : stabilizer H x))
+  have ht : Tendsto (Subtype.val : stabilizer H x → Motions H) (𝓝 1) (𝓝 1) :=
+    continuous_subtype_val.continuousAt
+  exact (ht.eventually (h.discrete x)).mono fun g hg => Subtype.ext (hg g.property)
+
+omit [Nonempty X] in
+def evaluate (H : FiniteOrder T d) (x : X) : Motions H ⧸ stabilizer H x → X :=
+  fun q => Quotient.liftOn' q (fun g : Motions H => g x) (by
+    intro g k he
+    have he' : g⁻¹ (k x) = x := QuotientGroup.leftRel_apply.mp he
+    exact (congrArg (fun y => g y) he').symm.trans (apply_inv_apply g (k x)))
+
+omit [Nonempty X] in
+include h in
+theorem homeomorphic (x : X) : IsHomeomorph (evaluate H x) := by
+  have hq : IsOpenQuotientMap (QuotientGroup.mk : Motions H → Motions H ⧸ stabilizer H x) :=
+    QuotientGroup.isOpenQuotientMap_mk
+  refine ⟨hq.continuous_comp_iff.mp (eval_at x),hq.isOpenMap_iff.mpr (h.open_orbit x),?_,?_⟩
+  · intro a b he
+    obtain ⟨g,rfl⟩ := QuotientGroup.mk_surjective a
+    obtain ⟨k,rfl⟩ := QuotientGroup.mk_surjective b
+    apply QuotientGroup.eq.mpr
+    change g⁻¹ (k x) = x
+    rw [← (show g x = k x from he)]
+    exact inv_apply_apply _ _
+  · intro y
+    obtain ⟨g,hg⟩ := h.transitive x y
+    exact ⟨g,hg⟩
+
+end LocalMotion
+
+end NilBohr.HKM
+end
+
+/-! ## HKMCompatibility -/
+
+/-!
+# Compatibility with fixed Lie tower factors
+
+A motion all of whose powers are small fixes any prescribed Lie tower
+factor. The top-group displacement along its orbit has vanishing
+high differences. Repeated differencing and the no-small-subgroups
+property force it to be constant.
+-/
+
+section
+
+namespace NilBohr.HKM
+
+open Set Function FiberRecurrence Face Topology Filter TopologicalSpace Motions
+
+variable {A : Type} [AddCommGroup A] {m d : ℕ}
+
+def progression (w : Fin m → ℕ) (n : ℕ) : V m ℕ := fun s => n + ∑ i ∈ s, w i
+
+theorem delta_progression (f : ℕ → A) (w : Fin m → ℕ) (n : ℕ) :
+    (fun s => f (n + 1 + ∑ i ∈ s, w i) - f (n + ∑ i ∈ s, w i)) =
+      hi (f ∘ progression (Fin.cons 1 w) n) - lo (f ∘ progression (Fin.cons 1 w) n) := by
+  funext s
+  simp [hi,lo,progression,Finset.sum_map,add_assoc]
+
+theorem difference_reduction (f : ℕ → A)
+    (h : ∀ w : Fin (m+1) → ℕ, ∀ n, signed (f ∘ progression w n) = 0) :
+    ∀ w : Fin m → ℕ, ∀ n, signed ((fun i => f (i+1) - f i) ∘ progression w n) = 0 := by
+  intro w n
+  have he : (fun i => f (i+1) - f i) ∘ progression w n =
+      fun s => f (n + 1 + ∑ i ∈ s, w i) - f (n + ∑ i ∈ s, w i) := by
+    funext s
+    simp [progression,add_right_comm]
+  rw [he,delta_progression,signed_sub,← signed_layers,h]
+
+theorem small_polynomial [TopologicalSpace A] [IsTopologicalAddGroup A]
+    {ι : Type} [Fintype ι] (L : LocalChart A ι) (m : ℕ) :
+    ∃ W ∈ 𝓝 (0 : A), ∀ f : ℕ → A, (∀ n, f n ∈ W) →
+      (∀ w : Fin m → ℕ, ∀ n, signed (f ∘ progression w n) = 0) → ∀ n, f n = f 0 := by
+  induction m with
+  | zero =>
+    refine ⟨univ,univ_mem,?_⟩
+    intro f _ h n
+    have hzero (n) : f n = 0 := by
+      simpa [signed,alternating,progression] using h 0 n
+    rw [hzero,hzero]
+  | succ m ih =>
+    obtain ⟨D,hD,h⟩ := ih
+    obtain ⟨E,hE,hsmall⟩ := L.nss
+    have hs : (fun p : A × A => p.1-p.2) ⁻¹' (D ∩ E) ∈ 𝓝 (0,0) :=
+      (continuous_fst.sub continuous_snd).continuousAt.preimage_mem_nhds (by
+        simpa using inter_mem hD hE)
+    obtain ⟨U,hU,V,hV,hsub⟩ := mem_nhds_prod_iff.mp hs
+    refine ⟨_,inter_mem hU hV,?_⟩
+    intro f hf he n
+    have hdiff (a b) : f a - f b ∈ D ∩ E :=
+      hsub (show (f a,f b) ∈ U ×ˢ V from ⟨(hf a).1,(hf b).2⟩)
+    let b := f 1 - f 0
+    have hstep : ∀ j, f (j+1) - f j = b := h (fun j => f (j+1) - f j)
+      (fun j => (hdiff _ _).1) (difference_reduction f he)
+    have hpow (j : ℕ) : f j - f 0 = j • b := by
+      induction j with
+      | zero => simp
+      | succ j hj =>
+        rw [succ_nsmul,← hj,← hstep j]
+        abel
+    have hb : b = 0 := hsmall _ (fun j => by rw [← hpow]; exact (hdiff _ _).2)
+    rw [← sub_eq_zero,hpow,hb,smul_zero]
+
+variable {X Y : Type} [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X] [Nonempty X]
+    [TopologicalSpace Y] [CompactSpace Y] [MetrizableSpace Y] [Nonempty Y]
+    {T : X ≃ₜ X} {H : FiniteOrder T d} {R : Y ≃ₜ Y} {π : X → Y} {J : FiniteOrder R m}
+
+omit [Nonempty X] in
+theorem powers_cube (g : Motions H) (x : X) (w : Fin m → ℕ) (n : ℕ) :
+    (fun k => (g ^ k) x) ∘ progression w n ∈ Q T (Fin m) := by
+  have h (F : Finset (Fin m)) :
+      (fun s : Vertex m => (g ^ (n + ∑ i ∈ s ∩ F, w i)) x) ∈ Q T (Fin m) := by
+    induction F using Finset.induction_on with
+    | empty => simpa using (constant_Q (ι := Fin m) T ((g ^ n) x))
+    | @insert i F hi ih =>
+      have he : (fun s : Vertex m => (g ^ (n + ∑ j ∈ s ∩ insert i F, w j)) x) =
+          onFace (g ^ w i : Motions H) i true
+            (fun s : Vertex m => (g ^ (n + ∑ j ∈ s ∩ F,w j)) x) := by
+        funext s
+        by_cases hs : i ∈ s
+        · have hi' : s ∩ insert i F = insert i (s ∩ F) := by ext j; simp; grind
+          simp only [onFace,hs,decide_true,↓reduceIte,hi',
+            Finset.sum_insert (show i ∉ s ∩ F by simp [hi])]
+          rw [add_left_comm, pow_add,Motions.mul_apply]
+        · have hi' : s ∩ insert i F = s ∩ F := by ext j; simp; grind
+          simp [onFace,hs,hi']
+      rw [he]
+      exact (g ^ w i : Motions H).test.layer H _ _ _ ih
+  simpa [progression,Function.comp_def] using h Finset.univ
+
+
+omit [Nonempty X] in
+theorem factor_displacement (H : FiniteOrder T d) (hf : FactorMap T R π)
+    (W : Set (FiberGroup J)) (hw : W ∈ 𝓝 0) :
+    ∀ᶠ g : Motions H in 𝓝 1, ∀ x a, π (g x) = act a (π x) → a ∈ W := by
+  obtain ⟨D,hD,hd,hnear⟩ := near_diagonal J W hw
+  let j := fun p : Motions H × X => (π p.2,π (p.1 p.2))
+  have hj : Continuous j := (hf.cont.comp continuous_snd).prodMk (hf.cont.comp eval_cont)
+  have hsub : {(1 : Motions H)} ×ˢ univ ⊆ j ⁻¹' D := by
+    rintro ⟨g,x⟩ ⟨(he : g = 1),_⟩
+    subst g
+    exact hd _
+  obtain ⟨U,V,hU,_,hu,hv,h⟩ := generalized_tube_lemma isCompact_singleton
+    isCompact_univ (hD.preimage hj) hsub
+  filter_upwards [hU.mem_nhds (hu rfl)] with g hg
+  intro x a he
+  apply hnear (π x) (π x) a (hd _)
+  rw [← he]
+  exact h (show (g,x) ∈ U ×ˢ V from ⟨hg,hv trivial⟩)
+
+omit [Nonempty X] in
+theorem LieFiber.compatibility_step (h : LieFiber J) (H : FiniteOrder T d)
+    (hf : FactorMap T R π) :
+    ∃ U ∈ 𝓝 (1 : Motions H), ∀ g : Motions H, (∀ n : ℕ, g^n ∈ U) →
+      ∀ x : X, (∀ n : ℕ, Face.Rel R m (π ((g^n) x)) (π x)) → π (g x) = π x := by
+  obtain ⟨ι,_,⟨L⟩⟩ := h
+  obtain ⟨W,hW,hsmall⟩ := small_polynomial L (m+1)
+  refine ⟨_,factor_displacement H hf W hW,?_⟩
+  intro g hg x hrel
+  let b := fun n => Additive.ofMul (Vertical.move J (hrel n))
+  have he (n : ℕ) : π ((g^n) x) = act (b n) (π x) := (Vertical.move_self J _).symm
+  have hb (n : ℕ) : b n ∈ W := hg n x (b n) (he n)
+  have hd (w : Fin (m+1) → ℕ) (n : ℕ) : signed (b ∘ progression w n) = 0 := by
+    apply (modify_iff _ _ (constant_Q R (π x))).mp
+    have heq : modify (b ∘ progression w n) (fun _ => π x) =
+        π ∘ ((fun k => (g ^ k) x) ∘ progression w n) :=
+      funext fun s => (he _).symm
+    rw [heq]
+    exact project_cube hf _ (powers_cube g x w n)
+  have hx := he 1
+  rw [hsmall b hb hd 1,← he 0,pow_zero,pow_one,Motions.one_apply] at hx
+  exact hx
+
+/-- The stabilizer of a fixed Lie tower factor contains every subgroup
+of the motion group that is contained in a suitable neighborhood of 1.
+The displayed version requires only nonnegative powers. -/
+theorem LieTower.compatibility (h : LieTower J) (H : FiniteOrder T d) (hf : FactorMap T R π) :
+    ∃ U ∈ 𝓝 (1 : Motions H), ∀ g : Motions H, (∀ n : ℕ, g^n ∈ U) → ∀ x, π (g x) = π x := by
+  induction h generalizing X d with
+  | @base Y _ _ _ _ R m J h hd =>
+    obtain ⟨U,hU,h⟩ := h.compatibility_step H hf
+    refine ⟨U,hU,fun g hg x => h g hg x ?_⟩
+    intro n
+    rw [hd]
+    exact all_edges R J.minimal _
+  | @step Y Z _ _ _ _ _ _ _ _ R S q m k J K P h _ _ ih =>
+    have hp : FactorMap T S (q ∘ π) := ⟨P.cont.comp hf.cont,P.onto.comp hf.onto,
+      fun x => (congrArg q (hf.intertwine x)).trans (P.intertwine (π x))⟩
+    obtain ⟨U,hU,hfix⟩ := ih H hp
+    obtain ⟨V,hV,hstep⟩ := h.compatibility_step H hf
+    refine ⟨_,inter_mem hU hV,?_⟩
+    intro g hg x
+    apply hstep g (fun n => (hg n).2) x
+    intro n
+    apply (P.kernel _ _).mp
+    exact hfix (g^n) (fun j => by rw [← pow_mul]; exact (hg _).1) x
+
+end NilBohr.HKM
+end
+
+/-! ## HKMControl -/
+
+/-!
+# Control of displacement in a Lie tower
+
+Compactness makes small motions uniformly close to the identity and
+allows a neighborhood of the diagonal upstairs to be pushed through
+a factor, provided it already contains the fibers.
+-/
+
+section
+
+namespace NilBohr.HKM
+
+open Set Topology
+
+variable {X Y : Type} [TopologicalSpace X] [CompactSpace X] [TopologicalSpace Y]
+    {T : X ≃ₜ X} {R : Y ≃ₜ Y} {d : ℕ}
+
+/-- Small motions have their graphs in a given neighborhood of the diagonal. -/
+theorem control [T2Space X] (H : FiniteOrder T d)
+    (U : Set (X × X)) (hu : IsOpen U) (hd : ∀ x, (x,x) ∈ U) :
+    ∃ W ∈ 𝓝 (1 : Motions H), ∀ g ∈ W, ∀ x, (x,g x) ∈ U := by
+  let j := fun p : Motions H × X => (p.2,p.1 p.2)
+  have hj : Continuous j := continuous_snd.prodMk Motions.eval_cont
+  have hs : {(1 : Motions H)} ×ˢ univ ⊆ j ⁻¹' U := by
+    rintro ⟨g,x⟩ ⟨(he : g = 1),_⟩
+    subst g
+    exact hd x
+  obtain ⟨W,V,hW,_,hw,hv,h⟩ := generalized_tube_lemma isCompact_singleton
+    isCompact_univ (hu.preimage hj) hs
+  exact ⟨W,hW.mem_nhds (hw rfl),fun g hg x =>
+    h (show (g,x) ∈ W ×ˢ V from ⟨hg,hv trivial⟩)⟩
+
+/-- Push a displacement constraint through a compact factor map. -/
+theorem push_control [T2Space Y] {π : X → Y} (hf : FactorMap T R π)
+    (U : Set (X × X)) (hu : IsOpen U) (hs : ∀ x y, π x = π y → (x,y) ∈ U) :
+    ∃ V : Set (Y × Y), IsOpen V ∧ (∀ y, (y,y) ∈ V) ∧
+      ∀ x y, (π x,π y) ∈ V → (x,y) ∈ U := by
+  have hj : Continuous (Prod.map π π) := hf.cont.prodMap hf.cont
+  refine ⟨_, (hj.isClosedMap _ hu.isClosed_compl).isOpen_compl, ?_, ?_⟩
+  · rintro y ⟨⟨x,z⟩,hbad,he⟩
+    have he' : (π x,π z) = (y,y) := he
+    exact hbad (hs x z ((congrArg Prod.fst he').trans (congrArg Prod.snd he').symm))
+  · intro x y h
+    by_contra hn
+    exact h ⟨(x,y),hn,rfl⟩
+
+end NilBohr.HKM
+end
+
+/-! ## ComponentsDerivative -/
+
+/-!
+# Squaring in a Lie group chart
+
+At the identity, multiplication in a chart has the identity map as
+both partial derivatives. Its restriction to the diagonal therefore
+has strict derivative twice the identity.
+-/
+
+section
+noncomputable section
+
+namespace NilBohr.NilSystems.Components
+
+open Filter Set Function
+open scoped Topology Manifold ContDiff NNReal
+
+variable {E : Type} [NormedAddCommGroup E] [NormedSpace ℝ E]
+
+def twice (E : Type) [NormedAddCommGroup E] [NormedSpace ℝ E] : E ≃L[ℝ] E :=
+  ContinuousLinearEquiv.smulLeft (Units.mk0 (2 : ℝ) two_ne_zero)
+
+theorem twice_apply (x : E) : twice E x = x + x := by
+  change (2 : ℝ) • x = _
+  rw [two_smul]
+
+theorem half_apply (x : E) : (twice E).symm x = (2 : ℝ)⁻¹ • x := rfl
+
+theorem strict_diagonal {f : E × E → E} {a : E}
+    (hf : ContDiffAt ℝ ∞ f (a,a))
+    (hl : ∀ᶠ x in 𝓝 a, f (x,a) = x) (hr : ∀ᶠ x in 𝓝 a, f (a,x) = x) :
+    HasStrictFDerivAt (fun x => f (x,x)) (twice E : E →L[ℝ] E) a := by
+  let L := fderiv ℝ f (a,a)
+  have hd : HasStrictFDerivAt f L (a,a) := hf.hasStrictFDerivAt (by simp)
+  have hi := hasStrictFDerivAt_id (𝕜 := ℝ) a
+  have hc := hasStrictFDerivAt_const (𝕜 := ℝ) a a
+  have he (x : E) : L (x,0) = x := by
+    have hder := (hd.comp (f := fun x => (x,a)) a (hi.prodMk hc)).hasFDerivAt
+    have hid := hi.hasFDerivAt.congr_of_eventuallyEq
+      (show (fun x => f (x,a)) =ᶠ[𝓝 a] id from hl)
+    exact DFunLike.congr_fun (hder.unique hid) x
+  have he' (x : E) : L (0,x) = x := by
+    have hder := (hd.comp a (hc.prodMk hi)).hasFDerivAt
+    have hid := hi.hasFDerivAt.congr_of_eventuallyEq
+      (show (fun x => f (a,x)) =ᶠ[𝓝 a] id from hr)
+    exact DFunLike.congr_fun (hder.unique hid) x
+  apply (hd.comp (f := fun x => (x,x)) a (hi.prodMk hi)).congr_fderiv
+  ext x
+  change L (x,x) = twice E x
+  rw [show ((x,x) : E × E) = (x,0) + (0,x) by simp,map_add,he,he',twice_apply]
+
+variable {G : Type} [Group G] [TopologicalSpace G] [ChartedSpace E G]
+  [LieGroup 𝓘(ℝ, E) ∞ G]
+
+theorem chart_multiplication :
+    ContDiffAt ℝ ∞
+      (fun p : E × E => (chartAt E (1 : G))
+        ((chartAt E (1 : G)).symm p.1 * (chartAt E (1 : G)).symm p.2))
+      ((chartAt E (1 : G)) 1,(chartAt E (1 : G)) 1) := by
+  have he := (contMDiffAt_iff.mp
+    (contMDiff_mul 𝓘(ℝ, E) ∞ ((1,1) : G × G))).2
+  dsimp only at he
+  rw [mul_one,ModelWithCorners.Boundaryless.range_eq_univ,contDiffWithinAt_univ,
+    extChartAt_prod] at he
+  exact he
+
+theorem chart_squaring :
+    HasStrictFDerivAt
+      (fun y : E => (chartAt E (1 : G))
+        ((chartAt E (1 : G)).symm y * (chartAt E (1 : G)).symm y))
+      (twice E : E →L[ℝ] E) ((chartAt E (1 : G)) 1) := by
+  let e := chartAt E (1 : G)
+  have hm : (1 : G) ∈ e.source := mem_chart_source _ _
+  have ht : e.target ∈ 𝓝 (e 1) := e.open_target.mem_nhds (e.map_source hm)
+  apply strict_diagonal (chart_multiplication (G := G) (E := E))
+  · filter_upwards [ht] with x hx
+    change e (e.symm x * e.symm (e 1)) = x
+    rw [e.left_inv hm,mul_one,e.right_inv hx]
+  · filter_upwards [ht] with x hx
+    change e (e.symm (e 1) * e.symm x) = x
+    rw [e.left_inv hm,one_mul,e.right_inv hx]
+
+end NilBohr.NilSystems.Components
+end
+end
+
+/-! ## ComponentsContract -/
+
+/-!
+# Quantitative local inversion of squaring
+
+The inverse derivative is half the identity. A first-order approximation
+with error 1/4 gives a contracting neighborhood. Uniform contraction
+on this ball gives convergence of iterates on the corresponding open
+subset of the group.
+-/
+
+section
+noncomputable section
+
+namespace NilBohr.NilSystems.Components
+
+open Filter Set Function
+open scoped Topology NNReal
+
+variable {E : Type} [NormedAddCommGroup E] [NormedSpace ℝ E]
+
+theorem contract_near {s : E → E} {a : E} (hs : s a = a)
+    (hd : HasStrictFDerivAt s ((twice E).symm : E →L[ℝ] E) a) :
+    ∀ᶠ x in 𝓝 a, dist (s x) a ≤ (3/4 : ℝ) * dist x a := by
+  obtain ⟨U,hu,he⟩ := hd.approximates_deriv_on_nhds
+    (c := (1/4 : ℝ≥0)) (Or.inr (by norm_num))
+  filter_upwards [hu] with x hx
+  have h := he x hx a (mem_of_mem_nhds hu)
+  rw [hs] at h
+  change ‖s x - a - (twice E).symm (x - a)‖ ≤ _ at h
+  rw [half_apply] at h
+  norm_num at h
+  have h'' := norm_add_le (s x - a - (2 : ℝ)⁻¹ • (x-a)) ((2 : ℝ)⁻¹ • (x-a))
+  rw [sub_add_cancel,norm_smul,Real.norm_eq_abs,abs_of_pos (by norm_num : (0 : ℝ) < 2⁻¹)] at h''
+  rw [dist_eq_norm,dist_eq_norm]
+  linarith
+
+variable {G : Type} [Group G] [TopologicalSpace G]
+
+omit [NormedSpace ℝ E] in
+/-- Geometric contraction of the chart distance implies the uniform
+shrinking property in the original group. -/
+theorem shrink_chart (e : OpenPartialHomeomorph G E) (he : (1 : G) ∈ e.source)
+    (U : Set G) (hu : U ⊆ e.source) (r : ℝ) (hb : ∀ x ∈ U, dist (e x) (e 1) < r)
+    (s : G → G) (hm : MapsTo s U U)
+    (hd : ∀ x ∈ U, dist (e (s x)) (e 1) ≤ (3/4 : ℝ) * dist (e x) (e 1)) :
+    ∀ V ∈ 𝓝 (1 : G), ∀ᶠ n : ℕ in atTop, MapsTo (s^[n]) U V := by
+  have he' (n : ℕ) (x : G) (hx : x ∈ U) :
+      dist (e (s^[n] x)) (e 1) ≤ (3/4 : ℝ)^n * r := by
+    induction n with
+    | zero => simpa using (hb x hx).le
+    | succ n ih =>
+      rw [iterate_succ_apply',pow_succ',mul_assoc]
+      exact (hd _ (hm.iterate n hx)).trans (mul_le_mul_of_nonneg_left ih (by norm_num))
+  intro V hv
+  have hv' : e.symm ⁻¹' V ∈ 𝓝 (e 1) := e.tendsto_symm he hv
+  obtain ⟨ε,hε,hs⟩ := Metric.mem_nhds_iff.mp hv'
+  have ht : Tendsto (fun n : ℕ => (3/4 : ℝ)^n * r) atTop (𝓝 0) := by
+    simpa only [zero_mul] using
+      (tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num : 0 ≤ (3/4 : ℝ)) (by norm_num)).mul_const r
+  filter_upwards [ht.eventually (gt_mem_nhds hε)] with n hn
+  intro x hx
+  have hc := hs (Metric.mem_ball.mpr (lt_of_le_of_lt (he' n x hx) hn))
+  rwa [mem_preimage,e.left_inv (hu (hm.iterate n hx))] at hc
+
+/-- Extract arbitrarily small invariant neighborhoods on which the
+square-root branch contracts. -/
+theorem root_chart [CompleteSpace E] [IsTopologicalGroup G]
+    (e : OpenPartialHomeomorph G E) (he : (1 : G) ∈ e.source)
+    (hd : HasStrictFDerivAt (fun y => e (e.symm y * e.symm y))
+      (twice E : E →L[ℝ] E) (e 1)) (V : Set G) (hv : V ∈ 𝓝 (1 : G)) :
+    ∃ R : LocalRoots G, R.U ⊆ V := by
+  let a := e 1
+  let f := fun y => e (e.symm y * e.symm y)
+  have hf : f a = a := by simp only [f,a,e.left_inv he,mul_one]
+  let A := hd.toOpenPartialHomeomorph f
+  have ha : a ∈ A.source := hd.mem_toOpenPartialHomeomorph_source
+  have ha' : a ∈ A.target := hf ▸ A.map_source ha
+  have haa : A.symm a = a := by
+    exact (congrArg A.symm hf.symm).trans (A.left_inv ha)
+  have hi : HasStrictFDerivAt A.symm ((twice E).symm : E →L[ℝ] E) a := by
+    have hh : HasStrictFDerivAt A.symm ((twice E).symm : E →L[ℝ] E) (f a) := hd.to_localInverse
+    rwa [hf] at hh
+  have hc : ∀ᶠ y in 𝓝 a, e.symm y * e.symm y ∈ e.source := by
+    have ht : Tendsto (fun y => e.symm y * e.symm y) (𝓝 a) (𝓝 (1 : G)) := by
+      simpa only [one_mul] using (e.tendsto_symm he).mul (e.tendsto_symm he)
+    exact ht (e.open_source.mem_nhds he)
+  have hev : ∀ᶠ y in 𝓝 a, y ∈ A.source ∧ y ∈ A.target ∧ y ∈ e.target ∧
+      e.symm y * e.symm y ∈ e.source ∧ e.symm y ∈ V ∧
+      dist (A.symm y) a ≤ 3/4 * dist y a := by
+    filter_upwards [A.open_source.mem_nhds ha,A.open_target.mem_nhds ha',
+      e.open_target.mem_nhds (e.map_source he),hc,e.tendsto_symm he hv,
+      contract_near haa hi] with y hy hz he' hc' hv' hd'
+    exact ⟨hy,hz,he',hc',hv',hd'⟩
+  obtain ⟨r,hr,hs⟩ := Metric.mem_nhds_iff.mp hev
+  let B := Metric.ball a r
+  let U := e.source ∩ e ⁻¹' B
+  let s := fun x => e.symm (A.symm (e x))
+  have hm : MapsTo A.symm B B := by
+    intro y hy
+    apply Metric.mem_ball.mpr
+    have hh : dist y a < r := Metric.mem_ball.mp hy
+    exact lt_of_le_of_lt (hs hy).2.2.2.2.2 (by linarith)
+  have hu (x : G) (hx : x ∈ U) : e x ∈ B := hx.2
+  have ht (x : G) (hx : x ∈ U) : A.symm (e x) ∈ e.target := (hs (hm (hu x hx))).2.2.1
+  have hse (x : G) (hx : x ∈ U) : e (s x) = A.symm (e x) := e.right_inv (ht x hx)
+  have hsu : MapsTo s U U := by
+    intro x hx
+    exact ⟨e.map_target (ht x hx),show e (s x) ∈ B by rw [hse x hx]; exact hm hx.2⟩
+  have hsd (x : G) (hx : x ∈ U) :
+      dist (e (s x)) (e 1) ≤ 3/4 * dist (e x) (e 1) := by
+    rw [hse x hx]
+    exact (hs (hu x hx)).2.2.2.2.2
+  refine ⟨{
+    U := U
+    s := s
+    ho := e.isOpen_inter_preimage Metric.isOpen_ball
+    h1 := ⟨he,Metric.mem_ball_self hr⟩
+    cont := ?_
+    maps := hsu
+    sq := ?_
+    inj := ?_
+    shrink := shrink_chart e he U inter_subset_left r (fun x hx => Metric.mem_ball.mp (hu x hx))
+      s hsu hsd
+  },?_⟩
+  · exact e.continuousOn_symm.comp
+      (A.continuousOn_symm.comp (e.continuousOn.mono inter_subset_left)
+        (fun x hx => (hs (hu x hx)).2.1)) (fun x hx => ht x hx)
+  · intro x hx
+    apply e.injOn ((hs (hm (hu x hx))).2.2.2.1) hx.1
+    exact A.right_inv (hs (hu x hx)).2.1
+  · intro x hx y hy heq
+    apply e.injOn hx.1 hy.1
+    apply A.injOn (hs (hu x hx)).1 (hs (hu y hy)).1
+    change e (e.symm (e x) * e.symm (e x)) = e (e.symm (e y) * e.symm (e y))
+    rw [e.left_inv hx.1,e.left_inv hy.1]
+    exact congrArg e heq
+  · intro x hx
+    have hvx : e.symm (e x) ∈ V := (hs (hu x hx)).2.2.2.2.1
+    rwa [e.left_inv hx.1] at hvx
+
+end NilBohr.NilSystems.Components
+end
+end
+
+/-! ## ComponentsQuotient -/
+
+/-!
+# The lattice on an open normal subgroup
+
+An open normal subgroup H of G gives an open embedding of H/(H ∩ Γ)
+in G/Γ. Its image is the fibre over the identity in G/(HΓ), which is
+discrete, hence finite by compactness of G/Γ. No normality assumption
+on the lattice is involved.
+-/
+
+section
+noncomputable section
+
+namespace NilBohr.NilSystems.Components
+
+open Set Function Topology Subgroup
+
+variable {G : Type} [Group G] [TopologicalSpace G] [IsTopologicalGroup G]
+  (H Γ : Subgroup G)
+
+omit [IsTopologicalGroup G] in
+theorem discrete_restriction [DiscreteTopology Γ] : DiscreteTopology (Γ.subgroupOf H) := by
+  let p : (Γ.subgroupOf H) → Γ := fun x => ⟨x.val.val, x.property⟩
+  have hp : Continuous p := (continuous_subtype_val.comp continuous_subtype_val).subtype_mk _
+  have hinj : Injective p := by
+    intro x y he
+    have e := congrArg (fun z : Γ => z.val) he
+    exact Subtype.ext (Subtype.ext e)
+  apply discreteTopology_iff_isOpen_singleton.mpr
+  intro x
+  rw [show ({x} : Set (Γ.subgroupOf H)) = p ⁻¹' {p x} from Set.ext fun _ => hinj.eq_iff.symm]
+  exact (isOpen_discrete _).preimage hp
+
+/-- The map on cosets induced by inclusion. -/
+def incl : H ⧸ Γ.subgroupOf H → G ⧸ Γ :=
+  Quotient.map' (fun x : H => x.val) (by
+    intro x y h
+    have he := QuotientGroup.leftRel_apply.mp h
+    exact QuotientGroup.leftRel_apply.mpr he)
+
+omit [IsTopologicalGroup G] in
+theorem incl_cont : Continuous (incl H Γ) :=
+  (QuotientGroup.isQuotientMap_mk _).continuous_iff.mpr
+    (QuotientGroup.continuous_mk.comp continuous_subtype_val)
+
+theorem incl_open_embedding (ho : IsOpen (H : Set G)) : IsOpenEmbedding (incl H Γ) := by
+  apply IsOpenEmbedding.of_continuous_injective_isOpenMap (incl_cont _ _)
+  · intro x y he
+    obtain ⟨x,rfl⟩ := QuotientGroup.mk_surjective x
+    obtain ⟨y,rfl⟩ := QuotientGroup.mk_surjective y
+    change (x.val : G ⧸ Γ) = (y.val : G ⧸ Γ) at he
+    have he' := QuotientGroup.eq.mp he
+    exact QuotientGroup.eq.mpr he'
+  · intro A hA
+    let p : H → H ⧸ Γ.subgroupOf H := QuotientGroup.mk
+    have hs : Surjective p := QuotientGroup.mk_surjective
+    have he : incl H Γ '' A =
+        (QuotientGroup.mk : G → G ⧸ Γ) '' (Subtype.val '' (p ⁻¹' A)) := by
+      rw [Set.image_image]
+      change _ = (incl H Γ ∘ p) '' (p ⁻¹' A)
+      rw [Set.image_comp, Set.image_preimage_eq _ hs]
+    rw [he]
+    exact QuotientGroup.isOpenMap_coe _
+      (ho.isOpenEmbedding_subtypeVal.isOpenMap _ (hA.preimage QuotientGroup.continuous_mk))
+
+variable [H.Normal]
+
+theorem incl_closed (ho : IsOpen (H : Set G)) : IsClosed (range (incl H Γ)) := by
+  have he : (QuotientGroup.mk : G → G ⧸ Γ) ⁻¹' range (incl H Γ) =
+      ((H ⊔ Γ : Subgroup G) : Set G) := by
+    ext x
+    constructor
+    · rintro ⟨y,hy⟩
+      obtain ⟨y,rfl⟩ := QuotientGroup.mk_surjective y
+      change (y.val : G ⧸ Γ) = (x : G ⧸ Γ) at hy
+      exact mem_sup_of_normal_left.mpr
+        ⟨y.val,y.property,y.val⁻¹ * x,QuotientGroup.eq.mp hy,mul_inv_cancel_left _ _⟩
+    · intro hx
+      obtain ⟨y,hy,z,hz,rfl⟩ := mem_sup_of_normal_left.mp hx
+      refine ⟨((⟨y,hy⟩ : H) : H ⧸ Γ.subgroupOf H),?_⟩
+      change (y : G ⧸ Γ) = ((y*z : G) : G ⧸ Γ)
+      exact QuotientGroup.eq.mpr (by simpa only [inv_mul_cancel_left] using hz)
+  rw [← (QuotientGroup.isQuotientMap_mk Γ).isClosed_preimage, he]
+  exact Subgroup.isClosed_of_isOpen _ (Subgroup.isOpen_mono le_sup_left ho)
+
+variable [CompactSpace (G ⧸ Γ)]
+
+theorem compact_restriction (ho : IsOpen (H : Set G)) : CompactSpace (H ⧸ Γ.subgroupOf H) := by
+  rw [← isCompact_univ_iff, (incl_open_embedding H Γ ho).isEmbedding.isCompact_iff,
+    Set.image_univ]
+  exact (incl_closed H Γ ho).isCompact
+
+/-- Some positive power lands in H modulo Γ, since the image of G/Γ
+in the discrete space G/(HΓ) is finite. -/
+theorem power_mod_lattice (ho : IsOpen (H : Set G)) (a : G) :
+    ∃ q : ℕ, 0 < q ∧ ∃ b ∈ Γ, a ^ q * b⁻¹ ∈ H := by
+  let J := H ⊔ Γ
+  let p : G ⧸ Γ → G ⧸ J := Subgroup.quotientMapOfLE le_sup_right
+  have hp : Continuous p :=
+    (QuotientGroup.isQuotientMap_mk _).continuous_iff.mpr QuotientGroup.continuous_mk
+  have hs : Surjective p := by
+    intro y
+    obtain ⟨g,rfl⟩ := QuotientGroup.mk_surjective y
+    exact ⟨(g : G ⧸ Γ),rfl⟩
+  let : DiscreteTopology (G ⧸ J) :=
+    QuotientGroup.discreteTopology (Subgroup.isOpen_mono le_sup_left ho)
+  let : CompactSpace (G ⧸ J) := isCompact_univ_iff.mp (by
+    simpa only [Set.image_univ,hs.range_eq] using isCompact_univ.image hp)
+  let : Finite (G ⧸ J) := finite_of_compact_of_discrete
+  obtain ⟨m,n,hmn,he⟩ := Set.finite_univ.exists_lt_map_eq_of_forall_mem
+    (f := fun i : ℕ => ((a ^ i : G) : G ⧸ J)) (fun _ => mem_univ _)
+  have hn : a ^ (n-m) ∈ J := by
+    have hpow : a ^ n = a ^ m * a ^ (n-m) := by rw [← pow_add, Nat.add_sub_of_le hmn.le]
+    have he' := QuotientGroup.eq.mp he
+    rwa [hpow,inv_mul_cancel_left] at he'
+  obtain ⟨x,hx,b,hb,hxb⟩ := mem_sup_of_normal_left.mp hn
+  exact ⟨n-m,Nat.sub_pos_of_lt hmn,b,hb,by rw [← hxb, mul_inv_cancel_right]; exact hx⟩
+
+end NilBohr.NilSystems.Components
+end
+end
+
+/-! ## ComponentsLattice -/
+
+/-!
+# Finite generation of a uniform lattice in a connected group
+
+Use finitely many relatively compact open sets to cover the quotient.
+The return elements between two translates of their union form a finite
+generating set, by connectedness upstairs.
+-/
+
+section
+noncomputable section
+
+namespace NilBohr.NilSystems.Components
+
+open Set Function Topology
+
+variable {G : Type} [Group G] [TopologicalSpace G] [IsTopologicalGroup G]
+  [LocallyCompactSpace G] (Γ : Subgroup G) [CompactSpace (G ⧸ Γ)]
+
+theorem covering_set :
+    ∃ K : Set G, IsCompact K ∧ 1 ∈ interior K ∧ ∀ x : G,
+      ∃ u ∈ interior K, ∃ a ∈ Γ, u * a = x := by
+  choose D hd hh using fun x : G => exists_compact_mem_nhds x
+  let P : G → G ⧸ Γ := QuotientGroup.mk
+  have hcov : (univ : Set (G ⧸ Γ)) ⊆ ⋃ x : G, P '' interior (D x) := by
+    intro y _
+    obtain ⟨x,rfl⟩ := QuotientGroup.mk_surjective y
+    exact mem_iUnion.mpr ⟨x,x,mem_interior_iff_mem_nhds.mpr (hh x),rfl⟩
+  obtain ⟨s,hs⟩ := isCompact_univ.elim_finite_subcover (fun x => P '' interior (D x))
+    (fun _ => QuotientGroup.isOpenMap_coe _ isOpen_interior) hcov
+  let K := D 1 ∪ ⋃ x ∈ s, D x
+  refine ⟨K,(hd 1).union (s.isCompact_biUnion fun x _ => hd x),
+    interior_mono subset_union_left (mem_interior_iff_mem_nhds.mpr (hh 1)),?_⟩
+  intro x
+  obtain ⟨y,hy,u,hu,he⟩ := mem_iUnion₂.mp (hs (mem_univ (P x)))
+  have hi : D y ⊆ K := fun z hz => Or.inr (mem_iUnion₂.mpr ⟨y,hy,hz⟩)
+  exact ⟨u,interior_mono hi hu,u⁻¹*x,QuotientGroup.eq.mp he,mul_inv_cancel_left _ _⟩
+
+/-- A discrete cocompact subgroup of a connected locally compact
+Hausdorff group is finitely generated. -/
+theorem lattice_fg [DiscreteTopology Γ] [T2Space G] [ConnectedSpace G] : Γ.FG := by
+  obtain ⟨K,hK,h1,hcov⟩ := covering_set Γ
+  let D := (fun p : G × G => p.1⁻¹ * p.2) '' (K ×ˢ K)
+  let F := D ∩ (Γ : Set G)
+  have hd : IsCompact D := (hK.prod hK).image (continuous_fst.inv.mul continuous_snd)
+  have hf : F.Finite := by
+    have hi : IsDiscrete (Γ : Set G) := ⟨inferInstanceAs (DiscreteTopology Γ)⟩
+    exact (hd.inter_right Subgroup.isClosed_of_discreteTopology).finite (hi.mono inter_subset_right)
+  let L := Subgroup.closure F
+  let V (a : G) := (fun x => x * a) '' interior K
+  have hv (a : G) : IsOpen (V a) := isOpenMap_mul_right a _ isOpen_interior
+  let U := ⋃ a ∈ L, V a
+  have hle : L ≤ Γ := (Subgroup.closure_le Γ).mpr inter_subset_right
+  have hforce {x a : G} (hx : x ∈ U) (ha : a ∈ Γ) (hxa : x ∈ V a) : a ∈ L := by
+    obtain ⟨b,hb,v,hv',hvb⟩ := mem_iUnion₂.mp hx
+    obtain ⟨u,hu,hua⟩ := hxa
+    change v * b = x at hvb
+    change u * a = x at hua
+    have he : u⁻¹ * v = a * b⁻¹ := by
+      rw [eq_mul_inv_iff_mul_eq,mul_assoc,hvb,← hua,inv_mul_cancel_left]
+    have hmem : a * b⁻¹ ∈ F :=
+      ⟨⟨(u,v),⟨interior_subset hu,interior_subset hv'⟩,he⟩,Γ.mul_mem ha (Γ.inv_mem (hle hb))⟩
+    simpa only [inv_mul_cancel_right] using L.mul_mem (Subgroup.subset_closure hmem) hb
+  have hcl : IsClopen U := by
+    refine ⟨?_,isOpen_biUnion fun a _ => hv a⟩
+    apply isOpen_compl_iff.mp
+    apply isOpen_iff_mem_nhds.mpr
+    intro x hx
+    obtain ⟨u,hu,a,ha,he⟩ := hcov x
+    have hn : a ∉ L := fun h => hx (mem_iUnion₂.mpr ⟨a,h,u,hu,he⟩)
+    exact Filter.mem_of_superset ((hv a).mem_nhds ⟨u,hu,he⟩)
+      (fun _ hy hh => hn (hforce hh ha hy))
+  have he : U = univ := hcl.eq_univ ⟨1,mem_iUnion₂.mpr ⟨1,L.one_mem,1,h1,mul_one _⟩⟩
+  refine Γ.fg_iff.mpr ⟨F,le_antisymm hle ?_,hf⟩
+  intro a ha
+  exact hforce (show a ∈ U by rw [he]; trivial) ha ⟨1,h1,one_mul _⟩
+
+end NilBohr.NilSystems.Components
+end
+end
+
+/-! ## ComponentsPaths -/
+
+/-!
+# The path group and contractible loops
+
+The compact-open group of paths starting at the identity is used with
+its pointwise multiplication. Contractible loops form a normal subgroup.
+The endpoint homomorphism factors through the quotient.
+-/
+
+section
+noncomputable section
+
+namespace NilBohr.NilSystems.Components
+
+open Set Function Topology
+open scoped unitInterval
+
+variable {G : Type} [Group G] [TopologicalSpace G]
+
+/-- A loop based at the identity contracts relative to its endpoints. -/
+def Contract (f : C(I,G)) : Prop :=
+  ∃ F : C(I × I,G), (∀ t, F (0,t) = f t) ∧ (∀ t, F (1,t) = 1) ∧
+    (∀ t, F (t,0) = 1) ∧ (∀ t, F (t,1) = 1)
+
+/-- Triviality of the fundamental group at the identity. -/
+def LoopsContract (H : Type) [Group H] [TopologicalSpace H] : Prop :=
+  ∀ f : C(I,H), f 0 = 1 → f 1 = 1 → Contract f
+
+namespace PathCover
+
+variable [IsTopologicalGroup G]
+
+/-- For locally compact domain, pointwise group operations are continuous
+also in the noncommutative case. -/
+instance pathTopGroup : IsTopologicalGroup C(I,G) where
+  continuous_inv := by
+    apply ContinuousMap.continuous_of_continuous_uncurry
+    exact continuous_eval.inv
+
+variable (G)
+
+def paths : Subgroup C(I,G) where
+  carrier := {f | f 0 = 1}
+  one_mem' := rfl
+  mul_mem' := fun {f g} hf hg => by
+    change f 0 * g 0 = 1
+    rw [show f 0 = 1 from hf, show g 0 = 1 from hg,mul_one]
+  inv_mem' := fun {f} hf => by
+    change (f 0)⁻¹ = 1
+    rw [show f 0 = 1 from hf,inv_one]
+
+def endpoint : paths G →* G where
+  toFun f := f.val 1
+  map_one' := rfl
+  map_mul' _ _ := rfl
+
+theorem endpoint_cont : Continuous (endpoint G) :=
+  (continuous_eval_const _).comp continuous_subtype_val
+
+theorem endpoint_onto [PathConnectedSpace G] : Surjective (endpoint G) := by
+  intro x
+  let p := PathConnectedSpace.somePath 1 x
+  exact ⟨⟨p.toContinuousMap,p.source⟩,p.target⟩
+
+def nullLoops : Subgroup (paths G) where
+  carrier := {f | Contract f.val}
+  one_mem' := ⟨1, fun _ => rfl, fun _ => rfl, fun _ => rfl, fun _ => rfl⟩
+  mul_mem' := by
+    rintro f g ⟨F,hf,hf',hf₀,hf₁⟩ ⟨A,ha,ha',ha₀,ha₁⟩
+    refine ⟨F*A,?_,?_,?_,?_⟩
+    · intro t
+      exact (ContinuousMap.mul_apply F A _).trans (congrArg₂ (· * ·) (hf t) (ha t))
+    · intro t; rw [ContinuousMap.mul_apply,hf',ha',mul_one]
+    · intro t; rw [ContinuousMap.mul_apply,hf₀,ha₀,mul_one]
+    · intro t; rw [ContinuousMap.mul_apply,hf₁,ha₁,mul_one]
+  inv_mem' := by
+    rintro f ⟨F,hf,hf',hf₀,hf₁⟩
+    refine ⟨F⁻¹,?_,?_,?_,?_⟩
+    · intro t
+      exact congrArg Inv.inv (hf t)
+    · intro t; rw [ContinuousMap.inv_apply,hf',inv_one]
+    · intro t; rw [ContinuousMap.inv_apply,hf₀,inv_one]
+    · intro t; rw [ContinuousMap.inv_apply,hf₁,inv_one]
+
+instance null_normal : (nullLoops G).Normal := by
+  constructor
+  rintro f ⟨F,hf,hf',hf₀,hf₁⟩ g
+  let A : C(I × I,G) := ⟨fun z => g.val z.2,g.val.continuous.comp continuous_snd⟩
+  refine ⟨A * F * A⁻¹,?_,?_,?_,?_⟩
+  · intro t
+    change A (0,t) * F (0,t) * (A (0,t))⁻¹ = _
+    rw [hf]; rfl
+  · intro t; simp only [ContinuousMap.mul_apply,ContinuousMap.inv_apply,hf',mul_one,mul_inv_cancel]
+  · intro t; simp only [ContinuousMap.mul_apply,ContinuousMap.inv_apply,hf₀,mul_one,mul_inv_cancel]
+  · intro t; simp only [ContinuousMap.mul_apply,ContinuousMap.inv_apply,hf₁,mul_one,mul_inv_cancel]
+
+theorem null_le : nullLoops G ≤ (endpoint G).ker := by
+  rintro f ⟨F,hf,_,_,hf₁⟩
+  exact (hf 1).symm.trans (hf₁ 0)
+
+abbrev Cover := (paths G) ⧸ nullLoops G
+
+def π : Cover G →* G := QuotientGroup.lift (nullLoops G) (endpoint G) (null_le G)
+
+theorem π_mk (f : paths G) : π G (f : Cover G) = endpoint G f := rfl
+
+theorem π_cont : Continuous (π G) :=
+  (QuotientGroup.isQuotientMap_mk _).continuous_iff.mpr (endpoint_cont G)
+
+theorem π_onto [PathConnectedSpace G] : Surjective (π G) := by
+  intro x
+  obtain ⟨f,rfl⟩ := endpoint_onto G x
+  exact ⟨(f : Cover G),rfl⟩
+
+end PathCover
+
+end NilBohr.NilSystems.Components
+end
+end
+
+/-! ## ComponentsChart -/
+
+/-!
+# Small paths and a local chart for the covering group
+
+Use line segments in a chart about 1 to select small paths continuously.
+Two paths with the same endpoint confined to the chart ball represent
+the same point of the cover, by deforming both towards 1 in the chart.
+-/
+
+section
+noncomputable section
+
+namespace NilBohr.NilSystems.Components.PathCover
+
+open Set Function Topology
+open scoped unitInterval
+
+variable {G : Type} [Group G] [TopologicalSpace G] [IsTopologicalGroup G]
+
+/-- A continuous choice of small paths based at the identity. -/
+def SmallPaths (G : Type) [Group G] [TopologicalSpace G] [IsTopologicalGroup G] : Prop :=
+  ∃ (U : Set G) (h1 : 1 ∈ U) (r : U → paths G),
+    IsOpen U ∧ Continuous r ∧ r ⟨1,h1⟩ = 1 ∧ ∀ x, endpoint G (r x) = x.val
+
+variable (E : Type) [NormedAddCommGroup E] [NormedSpace ℝ E]
+
+include E in
+theorem chart_paths [ChartedSpace E G] : SmallPaths G := by
+  let e := chartAt E (1 : G)
+  have h1 : (1 : G) ∈ e.source := mem_chart_source E _
+  obtain ⟨ε,hε,hball⟩ := Metric.isOpen_iff.mp e.open_target (e 1) (e.map_source h1)
+  let U := e.source ∩ e ⁻¹' Metric.ball (e 1) ε
+  have hu : IsOpen U := e.isOpen_inter_preimage Metric.isOpen_ball
+  have hm : (1 : G) ∈ U := ⟨h1,Metric.mem_ball_self hε⟩
+  let z : U × I → E := fun p =>
+    (1 - (p.2 : ℝ)) • e 1 + (p.2 : ℝ) • e p.1.val
+  have hc : Continuous (fun x : U => e x.val) :=
+    e.continuousOn.comp_continuous continuous_subtype_val (fun x => x.property.1)
+  have hz : Continuous z := by
+    have ht : Continuous (fun p : U × I => (p.2 : ℝ)) :=
+      continuous_subtype_val.comp continuous_snd
+    exact ((continuous_const.sub ht).smul continuous_const).add (ht.smul (hc.comp continuous_fst))
+  have hin (p : U × I) : z p ∈ e.target :=
+    hball ((convex_ball _ _) (Metric.mem_ball_self hε) p.1.property.2
+      (sub_nonneg.mpr p.2.property.2) p.2.property.1 (sub_add_cancel _ _))
+  let F := fun p => e.symm (z p)
+  have hf : Continuous F := e.symm.continuousOn.comp_continuous hz hin
+  have h0 (x : U) : F (x,0) = 1 := by simpa [F,z] using e.left_inv h1
+  have ht (x : U) : F (x,1) = x.val := by simpa [F,z] using e.left_inv x.property.1
+  let r : U → paths G := fun x =>
+    ⟨⟨fun t => F (x,t), hf.comp (continuous_const.prodMk continuous_id)⟩, h0 x⟩
+  refine ⟨U,hm,r,hu,?_,?_,ht⟩
+  · exact (ContinuousMap.continuous_of_continuous_uncurry (fun x => (r x).val) hf).subtype_mk _
+  · apply Subtype.ext
+    apply ContinuousMap.ext
+    intro t
+    change e.symm ((1 - (t : ℝ)) • e 1 + (t : ℝ) • e 1) = 1
+    rw [← add_smul,sub_add_cancel,one_smul,e.left_inv h1]
+
+variable {E}
+
+theorem endpoint_open (h : SmallPaths G) : IsOpenMap (endpoint G) := by
+  obtain ⟨U,h1,r,ho,hc,hr,he⟩ := h
+  apply IsTopologicalGroup.isOpenMap_iff_nhds_one.mpr
+  intro A hA
+  change (endpoint G) ⁻¹' A ∈ 𝓝 (1 : paths G) at hA
+  have ha := (hc.tendsto' _ _ hr) hA
+  have hi := ho.isOpenEmbedding_subtypeVal.isOpenMap.image_mem_nhds ha
+  refine Filter.mem_of_superset hi ?_
+  rintro _ ⟨x,hx,rfl⟩
+  exact (he x) ▸ (show endpoint G (r x) ∈ A from hx)
+
+theorem π_open (h : SmallPaths G) : IsOpenMap (π G) := by
+  intro U hu
+  have he : π G '' U = endpoint G '' ((QuotientGroup.mk : paths G → Cover G) ⁻¹' U) := by
+    rw [show endpoint G = (π G) ∘ (QuotientGroup.mk : paths G → Cover G) from rfl,
+      Set.image_comp,Set.image_preimage_eq _ QuotientGroup.mk_surjective]
+  rw [he]
+  exact endpoint_open h _ (hu.preimage QuotientGroup.continuous_mk)
+
+/-- Projected small paths are completely determined by their endpoint. -/
+theorem small_injective (h : SmallPaths G) :
+    ∃ W : Set (Cover G), IsOpen W ∧ 1 ∈ W ∧ W.InjOn (π G) := by
+  obtain ⟨U,h1,r,ho,hc,hr,he⟩ := h
+  let D := {f : paths G | MapsTo f.val univ U}
+  have hd : IsOpen D := (ContinuousMap.isOpen_setOfPred_mapsTo isCompact_univ ho).preimage
+    continuous_subtype_val
+  let p : paths G → Cover G := QuotientGroup.mk
+  refine ⟨p '' D,QuotientGroup.isOpenMap_coe _ hd,
+    ⟨1,fun _ _ => h1,rfl⟩,?_⟩
+  rintro _ ⟨f,hf,rfl⟩ _ ⟨g,hg,rfl⟩ heq
+  let F (a : paths G) (ha : a ∈ D) (t : I) : U := ⟨a.val t,ha (mem_univ t)⟩
+  let B (a : paths G) (ha : a ∈ D) : C(I × I,G) :=
+    ⟨fun z => (r (F a ha z.2)).val (unitInterval.symm z.1), by
+      have hh : Continuous (F a ha) := a.val.continuous.subtype_mk _
+      exact continuous_eval.comp
+        ((continuous_subtype_val.comp (hc.comp (hh.comp continuous_snd))).prodMk
+          (unitInterval.continuous_symm.comp continuous_fst))⟩
+  have b0 (a : paths G) (ha : a ∈ D) (t : I) : B a ha (0,t) = a.val t := by
+    change (r (F a ha t)).val (unitInterval.symm 0) = _
+    rw [unitInterval.symm_zero]
+    exact he _
+  have b1 (a : paths G) (ha : a ∈ D) (t : I) : B a ha (1,t) = 1 := by
+    change (r (F a ha t)).val (unitInterval.symm 1) = _
+    rw [unitInterval.symm_one]
+    exact (r _).property
+  have be (t : I) (hh : f.val t = g.val t) (s : I) : B f hf (s,t) = B g hg (s,t) := by
+    have he' : F f hf t = F g hg t := Subtype.ext hh
+    exact congrArg (fun u => (r u).val (unitInterval.symm s)) he'
+  apply QuotientGroup.eq.mpr
+  refine ⟨(B f hf)⁻¹ * B g hg,?_,?_,?_,?_⟩
+  · intro t
+    rw [ContinuousMap.mul_apply,ContinuousMap.inv_apply,b0,b0]
+    rfl
+  · intro t
+    rw [ContinuousMap.mul_apply,ContinuousMap.inv_apply,b1,b1,inv_mul_cancel]
+  · intro s
+    rw [ContinuousMap.mul_apply,ContinuousMap.inv_apply,
+      be 0 (Eq.trans (show f.val 0 = 1 from f.property) (show g.val 0 = 1 from g.property).symm),
+      inv_mul_cancel]
+  · intro s
+    rw [ContinuousMap.mul_apply,ContinuousMap.inv_apply,be 1 heq,inv_mul_cancel]
+
+end NilBohr.NilSystems.Components.PathCover
+end
+end
+
+/-! ## ComponentsLocal -/
+
+/-!
+# Local properties of the path cover
+
+The endpoint map on the path cover is open and locally injective. The
+resulting local charts show that the cover is Hausdorff, locally compact
+and locally path connected. Its kernel is central by connectedness when
+the cover is connected.
+-/
+
+section
+noncomputable section
+
+namespace NilBohr.NilSystems.Components.PathCover
+
+open Set Function Topology
+
+variable {G : Type} [Group G] [TopologicalSpace G] [IsTopologicalGroup G]
+
+theorem π_local (h : SmallPaths G) : IsLocalHomeomorph (π G) := by
+  obtain ⟨W,hw,h1,hi⟩ := small_injective h
+  apply isLocalHomeomorph_iff_isOpenEmbedding_restrict.mpr
+  intro x
+  let U := (fun y => x⁻¹ * y) ⁻¹' W
+  have ho : IsOpen U := hw.preimage (continuous_const.mul continuous_id)
+  refine ⟨U, ho.mem_nhds (show x ∈ U by simpa [U]),?_⟩
+  refine IsOpenEmbedding.of_continuous_injective_isOpenMap
+    ((π_cont G).comp continuous_subtype_val) ?_
+      ((π_open h).comp ho.isOpenEmbedding_subtypeVal.isOpenMap)
+  intro a b he
+  change π G a.val = π G b.val at he
+  exact Subtype.ext (mul_left_cancel (hi a.property b.property
+    (show π G (x⁻¹ * a.val) = π G (x⁻¹ * b.val) by rw [map_mul,map_mul,he])))
+
+theorem hausdorff [T2Space G] (h : SmallPaths G) : T2Space (Cover G) := by
+  obtain ⟨W,hw,h1,hi⟩ := small_injective h
+  apply IsTopologicalGroup.t2Space_of_one_sep
+  intro x hx
+  by_cases he : π G x = π G 1
+  · exact ⟨W,hw.mem_nhds h1,fun h' => hx (hi h' h1 he)⟩
+  · exact ⟨π G ⁻¹' ({π G x}ᶜ), ((isClosed_singleton.isOpen_compl).preimage
+      (π_cont G)).mem_nhds (fun e => he (Eq.symm e)),fun hn => hn rfl⟩
+
+/-- Local charts with model G. -/
+@[instance_reducible]
+def charts (h : SmallPaths G) : ChartedSpace G (Cover G) where
+  atlas := univ
+  chartAt x := ((π_local h).localInverseAt x).symm
+  mem_chart_source _ := (π_local h).self_mem_localInverseAt_target
+  chart_mem_atlas _ := mem_univ _
+
+theorem locally_compact [LocallyCompactSpace G] (h : SmallPaths G) :
+    LocallyCompactSpace (Cover G) := by
+  let : ChartedSpace G (Cover G) := charts h
+  exact ChartedSpace.locallyCompactSpace G _
+
+theorem locally_path_connected [LocallyPathConnectedSpace G] (h : SmallPaths G) :
+    LocallyPathConnectedSpace (Cover G) := by
+  let : ChartedSpace G (Cover G) := charts h
+  exact ChartedSpace.locallyPathConnectedSpace G _
+
+theorem ker_central [T2Space G] [ConnectedSpace (Cover G)] (h : SmallPaths G) :
+    (π G).ker ≤ Subgroup.center (Cover G) := by
+  let : T2Space (Cover G) := hausdorff h
+  intro x hx
+  change π G x = 1 at hx
+  apply Subgroup.mem_center_iff.mpr
+  have he : (π G) ∘ (fun z => z * x) = (π G) ∘ (fun z => x * z) := by
+    funext z
+    simp only [comp_apply,map_mul,hx,mul_one,one_mul]
+  have hs := (T2Space.isSeparatedMap (π G)).eq_of_comp_eq (π_local h).isLocallyInjective
+    (continuous_id.mul continuous_const) (continuous_const.mul continuous_id)
+    he 1 (by simp)
+  exact fun z => congrFun hs z
+
+theorem nilpotent [T2Space G] [ConnectedSpace (Cover G)]
+    [Group.IsNilpotent G] (h : SmallPaths G) : Group.IsNilpotent (Cover G) :=
+  Subgroup.isNilpotent_of_ker_le_center (π G) (ker_central h)
+
+end NilBohr.NilSystems.Components.PathCover
+end
+end
+
+/-! ## ComponentsContraction -/
+
+/-!
+# The path cover is simply connected
+
+Initial segments give a canonical lift of each based path. A loop in
+the cover projects to a contractible loop, since the endpoint of its
+canonical lift is the identity. Lift a contraction by the same initial
+segment construction. The last endpoints remain fixed by uniqueness.
+-/
+
+section
+noncomputable section
+
+namespace NilBohr.NilSystems.Components.PathCover
+
+open Set Function Topology
+open scoped unitInterval
+
+variable {G : Type} [Group G] [TopologicalSpace G] [IsTopologicalGroup G]
+
+/-- Initial segment of a path, reparametrized on the unit interval. -/
+def segment (f : paths G) (s : I) : paths G :=
+  ⟨⟨fun t => f.val (s * t),f.val.continuous.comp (continuous_const.mul continuous_id)⟩,
+    by change f.val (s * 0) = 1; rw [mul_zero]; exact f.property⟩
+
+theorem segment_cont (f : paths G) : Continuous (segment f) := by
+  have hc : Continuous (fun s => (segment f s).val) :=
+    ContinuousMap.continuous_of_continuous_uncurry _ (f.val.continuous.comp continuous_mul)
+  exact hc.subtype_mk _
+
+theorem segment_zero (f : paths G) : segment f 0 = 1 := by
+  apply Subtype.ext
+  ext t
+  change f.val (0 * t) = 1
+  rw [zero_mul]
+  exact f.property
+
+theorem segment_one (f : paths G) : segment f 1 = f := by
+  apply Subtype.ext
+  ext t
+  change f.val (1 * t) = f.val t
+  rw [one_mul]
+
+theorem segment_endpoint (f : paths G) (s : I) : endpoint G (segment f s) = f.val s := by
+  change f.val (s * 1) = _
+  rw [mul_one]
+
+instance paths_connected : PathConnectedSpace (paths G) := by
+  have hj (x : paths G) : Joined 1 x :=
+    ⟨⟨⟨segment x,segment_cont x⟩,segment_zero x,segment_one x⟩⟩
+  exact ⟨inferInstance, fun x y => (hj x).symm.trans (hj y)⟩
+
+instance cover_connected : PathConnectedSpace (Cover G) :=
+  QuotientGroup.mk_surjective.pathConnectedSpace QuotientGroup.continuous_mk
+
+variable [T2Space G]
+
+/-- Uniqueness of continuous lifts from a connected interval. -/
+theorem unique_lift (h : SmallPaths G) (f g : I → Cover G)
+    (hf : Continuous f) (hg : Continuous g)
+    (he : ∀ s, π G (f s) = π G (g s)) (h0 : f 0 = g 0) : f = g := by
+  let : T2Space (Cover G) := hausdorff h
+  exact (T2Space.isSeparatedMap (π G)).eq_of_comp_eq (π_local h).isLocallyInjective
+    hf hg (funext he) 0 h0
+
+theorem contract_cover (h : SmallPaths G) : LoopsContract (Cover G) := by
+  intro f h0 h1
+  let a : paths G :=
+    ⟨⟨fun t => π G (f t),(π_cont G).comp f.continuous⟩,
+      by change π G (f 0) = 1; rw [h0,map_one]⟩
+  have hlift : (fun s => (segment a s : Cover G)) = (fun s => f s) := by
+    refine unique_lift h _ _ (QuotientGroup.continuous_mk.comp (segment_cont a)) f.continuous
+      (fun s => segment_endpoint a s) ?_
+    rw [segment_zero,h0,QuotientGroup.mk_one]
+  have hn : a ∈ nullLoops G := by
+    apply (QuotientGroup.eq_one_iff _).mp
+    rw [← segment_one a]
+    exact (congrFun hlift 1).trans h1
+  obtain ⟨F,hf,hf',hf₀,hf₁⟩ := hn
+  let b (s : I) : paths G :=
+    ⟨⟨fun t => F (s,t), F.continuous.comp (continuous_const.prodMk continuous_id)⟩,hf₀ s⟩
+  have hb0 : b 0 = a := Subtype.ext (ContinuousMap.ext hf)
+  have hb1 : b 1 = 1 := Subtype.ext (ContinuousMap.ext hf')
+  let L := fun z : I × I => segment (b z.1) z.2
+  have hc : Continuous (fun z => (L z).val) := by
+    apply ContinuousMap.continuous_of_continuous_uncurry
+    exact F.continuous.comp ((continuous_fst.comp continuous_fst).prodMk
+      ((continuous_snd.comp continuous_fst).mul continuous_snd))
+  let B : C(I × I,Cover G) := ⟨fun z => (L z : Cover G),
+    QuotientGroup.continuous_mk.comp (hc.subtype_mk _)⟩
+  have he (s t : I) : B (s,t) = (segment (b s) t : Cover G) := rfl
+  have he0 (t : I) : B (0,t) = f t := by rw [he,hb0]; exact congrFun hlift t
+  refine ⟨B,he0,?_,?_,?_⟩
+  · intro t
+    rw [he,hb1]
+    rfl
+  · intro t
+    rw [he,segment_zero,QuotientGroup.mk_one]
+  · have hh : (fun s => B (s,1)) = (fun _ => 1) := by
+      refine unique_lift h _ _ (B.continuous.comp (continuous_id.prodMk continuous_const))
+        continuous_const (fun s => ?_) ((he0 _).trans h1)
+      rw [he,π_mk,segment_endpoint,map_one (π G)]
+      exact hf₁ s
+    exact congrFun hh
+
+end NilBohr.NilSystems.Components.PathCover
+end
+end
+
+/-! ## ComponentsLie -/
+
+/-!
+# Lie structure and connectedness of the component
+
+Equip an open subgroup with the manifold charts of the corresponding
+open set. Multiplication and inversion are smooth by the inclusion
+criterion for maps whose target is an open submanifold.
+-/
+
+section
+noncomputable section
+
+namespace NilBohr.NilSystems.Components
+
+open Set TopologicalSpace Subgroup
+open scoped Manifold ContDiff
+
+variable {E : Type} [NormedAddCommGroup E] [NormedSpace ℝ E]
+  {G : Type} [Group G] [TopologicalSpace G]
+
+/-- Normality follows by applying continuity of conjugation at the
+level of connected components. -/
+theorem component_normal [IsTopologicalGroup G] :
+    (connectedComponentOfOne G).Normal := by
+  constructor
+  intro x hx a
+  have hf : Continuous (fun z : G => a * z * a⁻¹) :=
+    (continuous_const.mul continuous_id).mul continuous_const
+  have h := hf.image_connectedComponent_subset 1 (Set.mem_image_of_mem _ hx)
+  change a * x * a⁻¹ ∈ connectedComponent (a * 1 * a⁻¹) at h
+  rwa [mul_one,mul_inv_cancel] at h
+
+theorem component_connected [IsTopologicalGroup G] :
+    ConnectedSpace (connectedComponentOfOne G) :=
+  isConnected_iff_connectedSpace.mp isConnected_connectedComponent
+
+variable (E) [ChartedSpace E G]
+
+include E in
+theorem component_open [IsTopologicalGroup G] :
+    IsOpen ((connectedComponentOfOne G : Subgroup G) : Set G) := by
+  let : LocallyConnectedSpace G := ChartedSpace.locallyConnectedSpace E G
+  exact isOpen_connectedComponent
+
+variable [LieGroup 𝓘(ℝ, E) ∞ G]
+
+/-- Any open subgroup inherits a real Lie group structure with the
+original model space. -/
+theorem open_lie (H : Subgroup G) (ho : IsOpen (H : Set G)) :
+    ∃ _ : ChartedSpace E H, LieGroup 𝓘(ℝ, E) ∞ H := by
+  let U : Opens G := ⟨H,ho⟩
+  let : ChartedSpace E H := inferInstanceAs (ChartedSpace E U)
+  let : IsManifold 𝓘(ℝ, E) ∞ H := inferInstanceAs (IsManifold 𝓘(ℝ, E) ∞ U)
+  have hi : ContMDiff 𝓘(ℝ, E) 𝓘(ℝ, E) ∞ (Subtype.val : H → G) :=
+    contMDiff_subtype_val (U := U)
+  refine ⟨inferInstance,{ contMDiff_mul := ?_, contMDiff_inv := ?_ }⟩
+  · apply (ContMDiff.subtypeVal_comp_iff U (fun p : H × H => p.1 * p.2)).mp
+    exact (hi.comp contMDiff_fst).mul (hi.comp contMDiff_snd)
+  · apply (ContMDiff.subtypeVal_comp_iff U (fun x : H => (x⁻¹ : H))).mp
+    exact hi.inv
+
+end NilBohr.NilSystems.Components
+end
+end
+
+/-! ## ComponentsLift -/
+
+/-!
+# Lifting a polynomial sequence to a covering group
+
+The difference equation v(n+1) = w(n)v(n) can be integrated recursively
+from its initial value. This gives polynomial lifts through arbitrary
+surjective group homomorphisms, without a choice of continuous section.
+-/
+
+section
+noncomputable section
+
+namespace NilBohr.NilSystems.Components
+
+open Filter Function Arithmetic
+open scoped Topology
+
+variable {H G : Type} [Group H] [Group G]
+
+/-- Lift a polynomial sequence with prescribed lift of the initial value.
+One extra difference is allowed because a constant in the kernel may be
+prescribed even when the base sequence is identically one. -/
+theorem lift_diff (p : H →* G) (hp : Surjective p) (k : ℕ) (f : ℕ → G)
+    (hf : ∀ n, diff^[k] f n = 1) (x : H) (hx : p x = f 0) :
+    ∃ g : ℕ → H, g 0 = x ∧ (∀ n, p (g n) = f n) ∧ ∀ n, diff^[k+1] g n = 1 := by
+  induction k generalizing f x with
+  | zero =>
+    refine ⟨fun _ => x,rfl,fun n => ?_,fun n => ?_⟩
+    · change ∀ n, f n = 1 at hf
+      rw [hx,hf,hf]
+    · exact mul_inv_cancel _
+  | succ k ih =>
+    obtain ⟨y,hy⟩ := hp (diff f 0)
+    have hd (n : ℕ) : diff^[k] (diff f) n = 1 := by
+      rw [← iterate_succ_apply]
+      exact hf n
+    obtain ⟨w,_,hw,hpoly⟩ := ih _ hd y hy
+    let g : ℕ → H := Nat.rec x (fun n z => w n * z)
+    have step (n : ℕ) : g (n+1) = w n * g n := rfl
+    have he : diff g = w := by
+      funext n
+      rw [diff,step,mul_inv_cancel_right]
+    refine ⟨g,rfl,?_,fun n => ?_⟩
+    · intro n
+      induction n with
+      | zero => exact hx
+      | succ n h => rw [step,map_mul,hw,h,diff,inv_mul_cancel_right]
+    · rw [iterate_succ_apply,he]
+      exact hpoly n
+
+/-- Polynomial sequences based at the identity lift to polynomial sequences
+based at the identity. -/
+theorem PolynomialOrbit.lift {f : ℕ → G} (hf : PolynomialOrbit f) (h0 : f 0 = 1)
+    (p : H →* G) (hp : Surjective p) :
+    ∃ g : ℕ → H, g 0 = 1 ∧ PolynomialOrbit g ∧ ∀ n, p (g n) = f n := by
+  obtain ⟨k,hk⟩ := hf
+  obtain ⟨g,hg,he,hd⟩ := lift_diff p hp k f hk 1 ((map_one p).trans h0.symm)
+  exact ⟨g,hg,⟨k+1,hd⟩,he⟩
+
+end NilBohr.NilSystems.Components
+end
+end
+
+/-! ## ComponentsCover -/
+
+/-!
+# A simply connected covering group for a connected nilrotation
+
+The path-cover construction passes the lattice back to a discrete,
+cocompact and finitely generated subgroup. Polynomial sequences lift
+through the endpoint homomorphism. Thus arithmetic convergence on the
+cover implies the connected polynomial return statement.
+-/
+
+section
+noncomputable section
+
+namespace NilBohr.NilSystems.Components
+
+open Set Function Topology Filter Arithmetic PathCover
+open scoped Topology Manifold ContDiff
+
+variable {G H : Type} [Group G] [Group H] [TopologicalSpace G] [TopologicalSpace H]
+
+/-- The natural map between the two coset spaces. -/
+def cosetMap (Γ : Subgroup G) (p : H →* G) : H ⧸ Γ.comap p → G ⧸ Γ :=
+  Quotient.map' p (by
+    intro x y h
+    have he := QuotientGroup.leftRel_apply.mp h
+    change p (x⁻¹ * y) ∈ Γ at he
+    rw [map_mul,map_inv] at he
+    exact QuotientGroup.leftRel_apply.mpr he)
+
+theorem coset_cont (Γ : Subgroup G) (p : H →* G) (hc : Continuous p) :
+    Continuous (cosetMap Γ p) :=
+  (QuotientGroup.isQuotientMap_mk _).continuous_iff.mpr
+    (QuotientGroup.continuous_mk.comp hc)
+
+omit [TopologicalSpace G] [TopologicalSpace H] in
+theorem coset_inj (Γ : Subgroup G) (p : H →* G) : Injective (cosetMap Γ p) := by
+  intro x y h
+  obtain ⟨x,rfl⟩ := QuotientGroup.mk_surjective x
+  obtain ⟨y,rfl⟩ := QuotientGroup.mk_surjective y
+  change (p x : G ⧸ Γ) = (p y : G ⧸ Γ) at h
+  apply QuotientGroup.eq.mpr
+  change p _ ∈ Γ
+  rw [map_mul,map_inv]
+  exact QuotientGroup.eq.mp h
+
+omit [TopologicalSpace G] [TopologicalSpace H] in
+theorem coset_surj (Γ : Subgroup G) (p : H →* G) (hs : Surjective p) :
+    Surjective (cosetMap Γ p) := by
+  intro y
+  obtain ⟨y,rfl⟩ := QuotientGroup.mk_surjective y
+  obtain ⟨x,rfl⟩ := hs y
+  exact ⟨(x : H ⧸ Γ.comap p), rfl⟩
+
+theorem compact_comap [IsTopologicalGroup G] (Γ : Subgroup G) [CompactSpace (G ⧸ Γ)]
+    (p : H →* G) (hc : Continuous p) (ho : IsOpenMap p) (hs : Surjective p) :
+    CompactSpace (H ⧸ Γ.comap p) := by
+  have he : IsOpenEmbedding (cosetMap Γ p) := by
+    apply IsOpenEmbedding.of_continuous_injective_isOpenMap (coset_cont Γ p hc) (coset_inj Γ p)
+    intro U hu
+    let q : H → H ⧸ Γ.comap p := QuotientGroup.mk
+    have eq : cosetMap Γ p '' U = (QuotientGroup.mk : G → G ⧸ Γ) '' (p '' (q ⁻¹' U)) := by
+      rw [Set.image_image]
+      change _ = (cosetMap Γ p ∘ q) '' (q ⁻¹' U)
+      rw [Set.image_comp,Set.image_preimage_eq _ QuotientGroup.mk_surjective]
+    rw [eq]
+    exact QuotientGroup.isOpenMap_coe _ (ho _ (hu.preimage QuotientGroup.continuous_mk))
+  rw [← isCompact_univ_iff,he.isEmbedding.isCompact_iff,Set.image_univ,
+    (coset_surj Γ p hs).range_eq]
+  exact isCompact_univ
+
+theorem discrete_comap (Γ : Subgroup G) [DiscreteTopology Γ] (p : H →* G)
+    (hl : IsLocalHomeomorph p) : DiscreteTopology (Γ.comap p) := by
+  have hΓ : IsDiscrete (Γ : Set G) := ⟨inferInstanceAs (DiscreteTopology Γ)⟩
+  have he : p '' (Γ.comap p : Set H) ⊆ (Γ : Set G) := by
+    rintro _ ⟨x,hx,rfl⟩
+    exact hx
+  exact (hl.isLocalHomeomorphOn.isDiscrete_of_image (hΓ.mono he)).1
+
+/-- The universal path cover, including the relevant topological,
+algebraic and lattice data. -/
+theorem cover (M : Nilrotation) [ConnectedSpace M.G] :
+    ∃ (H : Type) (_ : Group H) (_ : TopologicalSpace H) (_ : IsTopologicalGroup H)
+      (_ : T2Space H) (_ : LocallyCompactSpace H) (_ : Group.IsNilpotent H)
+      (_ : PathConnectedSpace H) (_ : LocallyPathConnectedSpace H) (p : H →* M.G),
+      LoopsContract H ∧ Continuous p ∧ IsOpenMap p ∧ Surjective p ∧
+      DiscreteTopology (M.Γ.comap p) ∧ CompactSpace (H ⧸ M.Γ.comap p) ∧ (M.Γ.comap p).FG := by
+  let : IsTopologicalGroup M.G := topologicalGroup_of_lieGroup 𝓘(ℝ, M.E) ∞
+  let : ProperSpace M.E := FiniteDimensional.proper ℝ M.E
+  let : LocallyCompactSpace M.G := ChartedSpace.locallyCompactSpace M.E M.G
+  let : LocallyPathConnectedSpace M.G := ChartedSpace.locallyPathConnectedSpace M.E M.G
+  let : PathConnectedSpace M.G := PathConnectedSpace.of_locallyPathConnectedSpace
+  have h : SmallPaths M.G := chart_paths M.E
+  let : T2Space (Cover M.G) := hausdorff h
+  let : LocallyCompactSpace (Cover M.G) := locally_compact h
+  let : LocallyPathConnectedSpace (Cover M.G) := locally_path_connected h
+  let : DiscreteTopology (M.Γ.comap (π M.G)) := discrete_comap _ _ (π_local h)
+  let : CompactSpace (Cover M.G ⧸ M.Γ.comap (π M.G)) :=
+    compact_comap M.Γ _ (π_cont M.G) (π_open h) (π_onto M.G)
+  exact ⟨Cover M.G,inferInstance,inferInstance,inferInstance,inferInstance,inferInstance,
+    nilpotent h,inferInstance,inferInstance,π M.G,contract_cover h,π_cont M.G,π_open h,
+    π_onto M.G,inferInstance,inferInstance,lattice_fg _⟩
+
+end NilBohr.NilSystems.Components
+end
+end
+
+/-! ## ComponentsRoots -/
+
+/-!
+# Local square roots in the covering group
+
+Restrict the contracting branch to a neighborhood over which the
+projection is injective. The lifted branch genuinely squares to its
+input by restricting once more so the squares stay in this chart.
+-/
+
+section
+noncomputable section
+
+namespace NilBohr.NilSystems.Components
+
+open Filter Set Function Topology PathCover
+open scoped Topology Manifold ContDiff
+
+variable {G H : Type} [Group G] [Group H] [TopologicalSpace G] [TopologicalSpace H]
+  [IsTopologicalGroup H]
+
+/-- Transfer a local contracting square root through a homomorphism
+which is a local homeomorphism at each point. -/
+theorem lift_roots (p : H →* G) (hp : IsLocalHomeomorph p)
+    (hr : ∀ V ∈ 𝓝 (1 : G), ∃ R : LocalRoots G, R.U ⊆ V) :
+    Nonempty (LocalRoots H) := by
+  let e := hp.localInverseAt 1
+  have h1 : (1 : G) ∈ e.source := by
+    rw [← map_one p]
+    exact hp.apply_self_mem_localInverseAt_source
+  have he1 : e 1 = 1 := by
+    rw [← map_one p]
+    exact hp.localInverseAt_apply_self
+  have ht : (1 : H) ∈ e.target := hp.self_mem_localInverseAt_target
+  have hleft (x : G) (hx : x ∈ e.source) : p (e x) = x := hp.apply_localInverseAt_of_mem hx
+  have hright (x : H) (hx : x ∈ e.target) : e (p x) = x := by
+    have he : ⇑e.symm = p := hp.localInverseAt_symm _
+    rw [← he]
+    exact e.right_inv hx
+  have het : Tendsto e (𝓝 1) (𝓝 1) := he1 ▸ e.continuousAt h1
+  have hett : Tendsto (fun x => e x * e x) (𝓝 1) (𝓝 1) := by
+    simpa only [one_mul] using het.mul het
+  let V := e.source ∩ {x : G | e x * e x ∈ e.target}
+  obtain ⟨R,hs⟩ := hr V (inter_mem (e.open_source.mem_nhds h1)
+    (hett (e.open_target.mem_nhds ht)))
+  let U := e.target ∩ p ⁻¹' R.U
+  let s : H → H := fun x => e (R.s (p x))
+  have hU (x : H) (hx : x ∈ U) : R.s (p x) ∈ V := hs (R.maps hx.2)
+  have heq (x : H) (hx : x ∈ U) : p (s x) = R.s (p x) := hleft _ (hU x hx).1
+  have hm : MapsTo s U U := by
+    intro x hx
+    exact ⟨e.map_source (hU x hx).1, show p (s x) ∈ R.U by
+      rw [heq x hx]; exact R.maps hx.2⟩
+  have heqi (x : H) (hx : x ∈ U) (n : ℕ) : p (s^[n] x) = R.s^[n] (p x) := by
+    induction n with
+    | zero => rfl
+    | succ n ih => rw [iterate_succ_apply',iterate_succ_apply',heq _ (hm.iterate n hx),ih]
+  refine ⟨{
+    U := U
+    s := s
+    ho := e.open_target.inter (R.ho.preimage hp.continuous)
+    h1 := ⟨ht,show p 1 ∈ R.U by rw [map_one]; exact R.h1⟩
+    cont := e.continuousOn.comp
+      (R.cont.comp hp.continuous.continuousOn (fun _ hx => hx.2)) (fun x hx => (hU x hx).1)
+    maps := hm
+    sq := ?_
+    inj := ?_
+    shrink := ?_
+  }⟩
+  · intro x hx
+    apply hp.injOn_localInverseAt_target (hU x hx).2 hx.1
+    rw [map_mul, heq x hx, R.sq _ hx.2]
+  · intro x hx y hy he
+    apply hp.injOn_localInverseAt_target hx.1 hy.1
+    apply R.inj hx.2 hy.2
+    exact (map_mul p _ _).symm.trans ((congrArg p he).trans (map_mul p _ _))
+  · intro W hw
+    filter_upwards [R.shrink (e ⁻¹' W) (het hw)] with n hn
+    intro x hx
+    have hi : e (R.s^[n] (p x)) ∈ W := hn hx.2
+    rwa [← heqi x hx,hright _ (hm.iterate n hx).1] at hi
+
+theorem lie_roots (M : Nilrotation) (V : Set M.G) (hv : V ∈ 𝓝 (1 : M.G)) :
+    ∃ R : LocalRoots M.G, R.U ⊆ V := by
+  let : IsTopologicalGroup M.G := topologicalGroup_of_lieGroup 𝓘(ℝ, M.E) ∞
+  let : ProperSpace M.E := FiniteDimensional.proper ℝ M.E
+  exact root_chart (chartAt M.E (1 : M.G)) (mem_chart_source _ _) chart_squaring V hv
+
+theorem roots (M : Nilrotation) [IsTopologicalGroup M.G] :
+    Nonempty (LocalRoots (Cover M.G)) :=
+  lift_roots _ (π_local (chart_paths M.E)) (lie_roots M)
+
+/-- The covering construction together with the contracting branch of
+the local inverse of squaring. -/
+theorem cover_roots (M : Nilrotation) [ConnectedSpace M.G] :
+    ∃ (H : Type) (_ : Group H) (_ : TopologicalSpace H) (_ : IsTopologicalGroup H)
+      (_ : T2Space H) (_ : LocallyCompactSpace H) (_ : Group.IsNilpotent H)
+      (_ : PathConnectedSpace H) (_ : LocallyPathConnectedSpace H) (p : H →* M.G),
+      LoopsContract H ∧ Continuous p ∧ IsOpenMap p ∧ Surjective p ∧
+      DiscreteTopology (M.Γ.comap p) ∧ CompactSpace (H ⧸ M.Γ.comap p) ∧
+      (M.Γ.comap p).FG ∧ Nonempty (LocalRoots H) := by
+  let : IsTopologicalGroup M.G := topologicalGroup_of_lieGroup 𝓘(ℝ, M.E) ∞
+  let : ProperSpace M.E := FiniteDimensional.proper ℝ M.E
+  let : LocallyCompactSpace M.G := ChartedSpace.locallyCompactSpace M.E M.G
+  let : LocallyPathConnectedSpace M.G := ChartedSpace.locallyPathConnectedSpace M.E M.G
+  let : PathConnectedSpace M.G := PathConnectedSpace.of_locallyPathConnectedSpace
+  have h : SmallPaths M.G := chart_paths M.E
+  let : T2Space (Cover M.G) := hausdorff h
+  let : LocallyCompactSpace (Cover M.G) := locally_compact h
+  let : LocallyPathConnectedSpace (Cover M.G) := locally_path_connected h
+  let : DiscreteTopology (M.Γ.comap (π M.G)) := discrete_comap _ _ (π_local h)
+  let : CompactSpace (Cover M.G ⧸ M.Γ.comap (π M.G)) :=
+    compact_comap M.Γ _ (π_cont M.G) (π_open h) (π_onto M.G)
+  exact ⟨Cover M.G,inferInstance,inferInstance,inferInstance,inferInstance,inferInstance,
+    nilpotent h,inferInstance,inferInstance,π M.G,contract_cover h,π_cont M.G,π_open h,
+    π_onto M.G,inferInstance,inferInstance,lattice_fg _,roots M⟩
+
+end NilBohr.NilSystems.Components
+end
+end
+
+/-! ## ComponentsPolynomial -/
+
+/-!
+# Polynomiality of a product of powers
+
+The first difference of the word aⁿb⁻ⁿ is a conjugate of ab⁻¹.
+Each further difference passes one step down the lower central series.
+All the differences can be calculated in the ambient group.
+-/
+
+section
+noncomputable section
+
+namespace NilBohr.NilSystems.Components
+
+open Function Subgroup
+open scoped commutatorElement
+
+variable {G : Type} [Group G]
+
+/-- The displacement after n iterates, measured relative to the n-th
+power of an element of the lattice. -/
+def word (a b : G) (n : ℕ) := a ^ n * (b ^ n)⁻¹
+
+theorem diff_word (a b : G) (n : ℕ) :
+    diff (word a b) n = a ^ n * (a * b⁻¹) * (a ^ n)⁻¹ := by
+  rw [diff, word, word, pow_succ, pow_succ' b, mul_inv_rev, mul_inv_rev, inv_inv]
+  group
+
+theorem iter_diff_word (a b : G) (k : ℕ) :
+    ∃ c ∈ (⊤ : Subgroup G).lowerCentralSeries k,
+      ∀ n, diff^[k+1] (word a b) n = a ^ n * c * (a ^ n)⁻¹ := by
+  induction k with
+  | zero => exact ⟨a * b⁻¹,mem_top _,diff_word a b⟩
+  | succ k ih =>
+    obtain ⟨c,hc,he⟩ := ih
+    refine ⟨⁅a,c⁆,?_,fun n => ?_⟩
+    · rw [lowerCentralSeries_succ, commutator_comm]
+      exact commutator_mem_commutator (mem_top _) hc
+    · rw [iterate_succ_apply',diff, he, he, pow_succ, commutatorElement_def]
+      group
+
+theorem polynomial_word [Group.IsNilpotent G] (a b : G) : PolynomialOrbit (word a b) := by
+  obtain ⟨k,hk⟩ := Subgroup.nilpotent_iff_lowerCentralSeries.mp
+    (inferInstance : Group.IsNilpotent G)
+  obtain ⟨c,hc,he⟩ := iter_diff_word a b k
+  rw [hk,mem_bot] at hc
+  refine ⟨k+1,fun n => ?_⟩
+  rw [he,hc,mul_one,mul_inv_cancel]
+
+/-- Polynomiality passes from an ambient group to a subgroup. -/
+theorem polynomial_subgroup (H : Subgroup G) (f : ℕ → H)
+    (hp : PolynomialOrbit (fun n => (f n : G))) : PolynomialOrbit f := by
+  have he (k n : ℕ) :
+      ((diff (G := H))^[k] f n : G) = diff^[k] (fun n => (f n : G)) n := by
+    induction k generalizing n with
+    | zero => rfl
+    | succ k ih =>
+      rw [iterate_succ_apply', iterate_succ_apply',diff,diff]
+      rw [Subgroup.coe_mul,Subgroup.coe_inv,ih,ih]
+  obtain ⟨k,hk⟩ := hp
+  exact ⟨k,fun n => Subtype.ext ((he k n).trans (hk n))⟩
+
+/-- Every element of the word belongs to a fixed normal subgroup once
+the one-step displacement does. -/
+theorem word_mem (H : Subgroup G) [H.Normal] {a b : G} (h : a * b⁻¹ ∈ H) (n : ℕ) :
+    word a b n ∈ H := by
+  induction n with
+  | zero => simp [word]
+  | succ n ih =>
+    have hs : diff (word a b) n ∈ H := by
+      rw [diff_word]
+      exact (inferInstance : H.Normal).conj_mem _ h _
+    rw [diff] at hs
+    simpa only [inv_mul_cancel_right] using H.mul_mem hs ih
+
+end NilBohr.NilSystems.Components
+end
+end
+
+/-! ## MalcevPowers -/
+
+/-! # Power maps on nilpotent groups -/
+
+section
+noncomputable section
+
+namespace NilBohr.Malcev
+open Function Subgroup Set Topology
+open scoped commutatorElement
+
+variable {G : Type} [Group G]
+
+abbrev L (G : Type) [Group G] (i : ℕ) := (⊤ : Subgroup G).lowerCentralSeries i
+
+def proj (G : Type) [Group G] (i : ℕ) := QuotientGroup.mk' (L G i)
+
+theorem comm {x : G} {i : ℕ} (hx : x ∈ L G i) (y : G) :
+    Commute (proj G (i+1) x) (proj G (i+1) y) := by
+  rw [← commutatorElement_eq_one_iff_commute, ← map_commutatorElement]
+  exact (QuotientGroup.eq_one_iff _).mpr (commutator_mem_commutator hx (mem_top _))
+
+/-- Elements that are m-th powers in a particular lower central factor. -/
+def powers (G : Type) [Group G] (m i : ℕ) : Subgroup G where
+  carrier := { x | ∃ y ∈ L G i, proj G (i+1) y ^ m = proj G (i+1) x }
+  one_mem' := ⟨1,one_mem _,by rw [map_one,one_pow]⟩
+  inv_mem' := by
+    rintro x ⟨a,ha,he⟩
+    exact ⟨a⁻¹,inv_mem ha,by rw [map_inv,map_inv,inv_pow,he]⟩
+  mul_mem' := by
+    rintro x y ⟨a,ha,he⟩ ⟨b,hb,hf⟩
+    exact ⟨a*b,mul_mem ha hb,by rw [map_mul,map_mul,(comm ha b).mul_pow,he,hf]⟩
+
+theorem powers_succ {m i : ℕ} (h : L G i ≤ powers G m i) :
+    L G (i+1) ≤ powers G m (i+1) := by
+  apply commutator_le.mpr
+  intro x hx y _
+  obtain ⟨a,ha,he⟩ := h hx
+  have hd : (a^m)⁻¹ * x ∈ L G (i+1) := QuotientGroup.eq.mp
+    (show proj G (i+1) (a^m) = proj G (i+1) x by rw [map_pow,he])
+  have hmem : ⁅a,y⁆ ∈ L G (i+1) := commutator_mem_commutator ha (mem_top _)
+  refine ⟨⁅a,y⁆,hmem,?_⟩
+  let p := proj G (i+2)
+  have hc : Commute (p a) ⁅p a,p y⁆ := by
+    rw [← map_commutatorElement]
+    exact (comm hmem a).symm
+  have hz := (comm hd y).commutator_eq
+  change (p ⁅a,y⁆)^m = p ⁅x,y⁆
+  rw [map_commutatorElement,hc.commutatorElement_pow_left,← map_pow,
+    ← map_commutatorElement,← mul_inv_cancel_left (a^m) x,
+    commutatorElement_mul_left_eq_conj_mul,map_mul,map_mul,map_mul,map_commutatorElement]
+  rw [map_commutatorElement,show ⁅p ((a ^ m)⁻¹ * x), p y⁆ = 1 from hz,mul_one,map_inv,mul_inv_cancel,one_mul]
+
+theorem power_surjective [Group.IsNilpotent G] {m : ℕ} (h : L G 0 ≤ powers G m 0) :
+    Surjective (fun x : G => x ^ m) := by
+  have hstep (i : ℕ) : L G i ≤ powers G m i := by
+    induction i with
+    | zero => exact h
+    | succ i ih => exact powers_succ ih
+  intro x
+  have happrox (i : ℕ) : ∃ a : G, (a ^ m)⁻¹ * x ∈ L G i := by
+    induction i with
+    | zero => exact ⟨1,mem_top _⟩
+    | succ i ih =>
+      obtain ⟨a,ha⟩ := ih
+      obtain ⟨b,hb,he⟩ := hstep i ha
+      refine ⟨a*b,QuotientGroup.eq.mp ?_⟩
+      change proj G (i+1) ((a*b)^m) = proj G (i+1) x
+      rw [map_pow,map_mul,(comm hb a).symm.mul_pow,he,map_mul,map_inv,map_pow,
+        mul_inv_cancel_left]
+  obtain ⟨i,hi⟩ := nilpotent_iff_lowerCentralSeries.mp (inferInstance : Group.IsNilpotent G)
+  obtain ⟨a,ha⟩ := happrox i
+  change _ ∈ (⊤ : Subgroup G).lowerCentralSeries i at ha
+  rw [hi,mem_bot,inv_mul_eq_one] at ha
+  exact ⟨a,ha⟩
+
+theorem power_surjective_local [TopologicalSpace G] [IsTopologicalGroup G]
+    [PreconnectedSpace G] [Group.IsNilpotent G] {m : ℕ}
+    (h : range (fun x : G => x ^ m) ∈ 𝓝 (1 : G)) :
+    Surjective (fun x : G => x ^ m) := by
+  let P := powers G m 0
+  have ho : IsOpen (P : Set G) := by
+    apply P.isOpen_of_mem_nhds (g := 1)
+    apply Filter.mem_of_superset h
+    rintro _ ⟨a,rfl⟩
+    exact ⟨a,mem_top _,(map_pow _ _ _).symm⟩
+  have hc : IsClopen (P : Set G) := ⟨P.isClosed_of_isOpen ho,ho⟩
+  apply power_surjective
+  intro x _
+  change x ∈ (P : Set G)
+  rw [hc.eq_univ ⟨1,P.one_mem⟩]
+  exact mem_univ x
+
+theorem square_inj [Group.IsNilpotent G] (h : ∀ x : G, x*x = 1 → x = 1) :
+    Injective (fun x : G => x*x) := by
+  intro a b he
+  change a*a = b*b at he
+  let x := a*b⁻¹
+  have hc : b*x*b⁻¹ = x⁻¹ := by
+    have e : a = a⁻¹ * (b*b) := by rw [← he,inv_mul_cancel_left]
+    change b*(a*b⁻¹)*b⁻¹ = (a*b⁻¹)⁻¹
+    conv_lhs => rw [e]
+    group
+  obtain ⟨c,hc'⟩ := nilpotent_iff_lowerCentralSeries.mp (inferInstance : Group.IsNilpotent G)
+  have aux (n : ℕ) (y : G) (hy : b*y*b⁻¹ = y⁻¹) (hm : y ∈ L G n) (hn : n ≤ c) :
+      y = 1 := by
+    induction hn using Nat.decreasingInduction generalizing y with
+    | self =>
+      change _ ∈ (⊤ : Subgroup G).lowerCentralSeries c at hm
+      rwa [hc',mem_bot] at hm
+    | of_succ n _ ih =>
+      apply h
+      apply ih
+      · rw [mul_inv_rev,← hy]
+        group
+      · have hi : ⁅y,b⁆ = y*y := by
+          have e := congrArg Inv.inv hy
+          rw [mul_inv_rev,mul_inv_rev,inv_inv,inv_inv,← mul_assoc] at e
+          rw [commutatorElement_def,mul_assoc,mul_assoc,← mul_assoc b,e]
+        rw [← hi]
+        exact commutator_mem_commutator hm (mem_top _)
+  exact mul_inv_eq_one.mp (aux 0 x hc (mem_top _) (Nat.zero_le _))
+
+end NilBohr.Malcev
+end
+end
+
+/-! ## MalcevLoops -/
+
+/-! # Global uniqueness of square roots on the simply connected cover
+
+The path group has no involutions by local injectivity and connectedness
+of the interval. The loop subgroup is connected, hence every loop has a
+square root among loops. A path whose square is a loop must itself be a loop.
+-/
+
+section
+noncomputable section
+namespace NilBohr.Malcev
+
+open NilSystems.Components NilSystems.Components.PathCover Function Subgroup Set Topology
+open scoped unitInterval
+
+variable {G : Type} [Group G] [TopologicalSpace G] [IsTopologicalGroup G]
+
+theorem paths_nil [Group.IsNilpotent G] : Group.IsNilpotent (paths G) := by
+  let : Group.IsNilpotent (I → G) :=
+    Group.isNilpotent_pi_of_bounded_class (Gs := fun _ : I => G)
+      (Group.nilpotencyClass G) (fun _ => le_rfl)
+  let p : paths G →* (I → G) := ⟨⟨fun f => f.val,rfl⟩,fun _ _ => rfl⟩
+  have hp : Injective p := fun _ _ h => Subtype.ext (ContinuousMap.ext (congrFun h))
+  exact Group.nilpotent_of_mulEquiv (MonoidHom.ofInjective hp).symm
+
+theorem loops_connected (h : LoopsContract G) :
+    PathConnectedSpace (endpoint G).ker := by
+  have hj (x : (endpoint G).ker) : Joined x 1 := by
+    obtain ⟨F,hf,h1,h0,h2⟩ := h x.val.val x.val.property x.property
+    let f : I → (endpoint G).ker := fun t => ⟨⟨F.curry t,h0 t⟩,h2 t⟩
+    have hc : Continuous f := (F.curry.continuous.subtype_mk _).subtype_mk _
+    exact ⟨⟨⟨f,hc⟩,Subtype.ext (Subtype.ext (ContinuousMap.ext hf)),
+      Subtype.ext (Subtype.ext (ContinuousMap.ext h1))⟩⟩
+  exact ⟨inferInstance,fun x y => (hj x).trans (hj y).symm⟩
+
+theorem loops_surj [Group.IsNilpotent G] (h : LoopsContract G) (R : LocalRoots G) :
+    Surjective (fun x : (endpoint G).ker => x ^ (2 : ℕ)) := by
+  let : Group.IsNilpotent (paths G) := paths_nil
+  let : PathConnectedSpace (endpoint G).ker := loops_connected h
+  have h1 : R.s 1 = 1 := R.inj (R.maps R.h1) R.h1
+    ((R.sq _ R.h1).trans (one_mul _).symm)
+  apply power_surjective_local
+  have ho : IsOpen {x : (endpoint G).ker | MapsTo x.val.val univ R.U} :=
+    (ContinuousMap.isOpen_setOfPred_mapsTo isCompact_univ R.ho).preimage
+      (continuous_subtype_val.comp continuous_subtype_val)
+  apply Filter.mem_of_superset (ho.mem_nhds (show MapsTo (1 : (endpoint G).ker).val.val
+    univ R.U from fun _ _ => R.h1))
+  intro x hx
+  let f : C(I,G) := ⟨R.s ∘ x.val.val,R.cont.comp_continuous x.val.val.continuous
+    (fun t => hx (mem_univ t))⟩
+  have hz : f 0 = 1 := by
+    change R.s (x.val.val 0) = 1
+    rw [show x.val.val 0 = 1 from x.val.property,h1]
+  have he : f 1 = 1 := by
+    change R.s (x.val.val 1) = 1
+    rw [show x.val.val 1 = 1 from x.property,h1]
+  refine ⟨⟨⟨f,hz⟩,he⟩,?_⟩
+  simp only [pow_two]
+  exact Subtype.ext (Subtype.ext (ContinuousMap.ext fun t => R.sq _ (hx (mem_univ t))))
+
+theorem paths_inj [Group.IsNilpotent G] [T2Space G] (R : LocalRoots G) :
+    Injective (fun x : paths G => x*x) := by
+  let : Group.IsNilpotent (paths G) := paths_nil
+  apply square_inj
+  intro x hx
+  have he (t : I) : x.val t * x.val t = 1 := congrArg (fun y : paths G => y.val t) hx
+  have hc : IsClopen {t : I | x.val t = 1} := by
+    refine ⟨isClosed_eq x.val.continuous continuous_const,?_⟩
+    have heq : {t : I | x.val t = 1} = x.val ⁻¹' R.U := by
+      ext t
+      change x.val t = 1 ↔ x.val t ∈ R.U
+      exact ⟨fun h => h.symm ▸ R.h1,fun h => R.inj h R.h1 ((he t).trans (one_mul _).symm)⟩
+    rw [heq]
+    exact R.ho.preimage x.val.continuous
+  have hu := hc.eq_univ ⟨0,x.property⟩
+  exact Subtype.ext (ContinuousMap.ext fun t =>
+    (show t ∈ {t : I | x.val t = 1} by rw [hu]; exact mem_univ _))
+
+theorem global_inj [Group.IsNilpotent G] [PathConnectedSpace G] [T2Space G]
+    (h : LoopsContract G) (R : LocalRoots G) : Injective (fun x : G => x*x) := by
+  apply square_inj
+  intro x hx
+  obtain ⟨a,rfl⟩ := endpoint_onto G x
+  have ha : a*a ∈ (endpoint G).ker := by rw [MonoidHom.mem_ker,map_mul,hx]
+  obtain ⟨b,hb⟩ := loops_surj h R ⟨a*a,ha⟩
+  simp only [pow_two] at hb
+  have he : b.val = a := paths_inj R (congrArg Subtype.val hb)
+  rw [← he]
+  exact b.property
+
+end NilBohr.Malcev
+end
+end
+
+/-! ## ComponentsFlow -/
+
+/-!
+# One-parameter subgroups by dyadic approximation
+
+Every sufficiently small x lies on a continuous one-parameter subgroup.
+Take the n-th iterated square root of x to the integer power ⌊2ⁿt⌋.
+The resulting powers lie in a compact set for each fixed t, and the
+multiplicative defect tends to the identity. A common ultralimit in t
+gives a homomorphism. Uniform smallness of the dyadic powers gives
+continuity at zero.
+-/
+
+section
+noncomputable section
+
+namespace NilBohr.NilSystems.Components.LocalRoots
+
+open Filter Set Function
+open scoped Topology
+
+variable {G : Type} [Group G] [TopologicalSpace G] (R : LocalRoots G)
+
+def approx (x : G) (t : ℝ) (n : ℕ) := (R.s^[n] x)^⌊(2:ℝ)^n * t⌋
+
+theorem approx_one {x : G} (hx : x ∈ R.U) (n : ℕ) : R.approx x 1 n = x := by
+  have he : ⌊(2:ℝ)^n * 1⌋ = ((2^n : ℕ) : ℤ) := by
+    rw [mul_one,← Int.floor_natCast (R := ℝ)]
+    push_cast
+    rfl
+  rw [approx,he,zpow_natCast]
+  exact R.pow_roots hx n 0
+
+theorem approx_range {x : G} (hx : x ∈ R.U) (t : ℝ) (n : ℕ) :
+    ∃ j : ℕ, j < 2^n ∧ R.approx x t n = (R.s^[n] x)^j * x^⌊t⌋ := by
+  have hl : ((2^n : ℕ) : ℤ) * ⌊t⌋ ≤ ⌊(2:ℝ)^n*t⌋ := by
+    apply Int.le_floor.mpr
+    push_cast
+    exact mul_le_mul_of_nonneg_left (Int.floor_le _) (by positivity)
+  have hu : ⌊(2:ℝ)^n*t⌋ < ((2^n : ℕ) : ℤ) * (⌊t⌋+1) := by
+    apply Int.floor_lt.mpr
+    push_cast
+    exact mul_lt_mul_of_pos_left (Int.lt_floor_add_one _) (by positivity)
+  rw [mul_add,mul_one] at hu
+  let j := (⌊(2:ℝ)^n*t⌋ - ((2^n : ℕ) : ℤ) * ⌊t⌋).toNat
+  have hj : ⌊(2:ℝ)^n*t⌋ = j + ((2^n : ℕ) : ℤ) * ⌊t⌋ := by unfold j; omega
+  refine ⟨j, by omega, ?_⟩
+  rw [approx,hj,zpow_add,zpow_mul,zpow_natCast,zpow_natCast]
+  rw [show (R.s^[n] x)^(2^n) = x from R.pow_roots hx n 0]
+
+theorem approx_err (x : G) (t u : ℝ) (n : ℕ) :
+    (R.approx x t n * R.approx x u n)⁻¹ * R.approx x (t+u) n = 1 ∨
+    (R.approx x t n * R.approx x u n)⁻¹ * R.approx x (t+u) n = R.s^[n] x := by
+  unfold approx
+  rw [mul_add,← zpow_add]
+  rcases Int.floor_add_eq_or ((2:ℝ)^n*t) ((2:ℝ)^n*u) with h | h
+  · exact Or.inl (by rw [h,inv_mul_cancel])
+  · exact Or.inr (by rw [h,zpow_add _ _ (1 : ℤ),zpow_one,inv_mul_cancel_left])
+
+variable [IsTopologicalGroup G] [T2Space G]
+
+theorem mul_limit {x : G} (hx : x ∈ R.U) {L : Ultrafilter ℕ} (hL : (L : Filter ℕ) ≤ atTop)
+    (y : ℝ → G) (hy : ∀ t, Tendsto (R.approx x t) L (𝓝 (y t))) (t u : ℝ) :
+    y (t+u) = y t * y u := by
+  have he : Tendsto (fun n => (R.approx x t n * R.approx x u n)⁻¹ * R.approx x (t+u) n)
+      L (𝓝 1) := by
+    intro V hv
+    rw [mem_map]
+    filter_upwards [(R.shrink V hv).filter_mono hL] with n hn
+    change (R.approx x t n * R.approx x u n)⁻¹ * R.approx x (t+u) n ∈ V
+    rcases R.approx_err x t u n with h | h
+    · rw [h]
+      exact mem_of_mem_nhds hv
+    · rw [h]
+      exact hn hx
+  exact ((inv_mul_eq_one.mp (tendsto_nhds_unique (((hy t).mul (hy u)).inv.mul (hy (t+u))) he))).symm
+
+omit [T2Space G] in
+theorem limit_exists {x : G} (hx : x ∈ R.U) (L : Ultrafilter ℕ)
+    {K : Set G} (hc : IsCompact K) (hk : ∀ n k : ℕ, k < 2^n → (R.s^[n] x)^k ∈ K) (t : ℝ) :
+    ∃ y : G, Tendsto (R.approx x t) L (𝓝 y) := by
+  have hc' : IsCompact ((fun z => z * x^⌊t⌋) '' K) :=
+    hc.image (continuous_id.mul continuous_const)
+  obtain ⟨y,_,hy⟩ := hc'.ultrafilter_le_nhds' (L.map (R.approx x t)) (by
+    change ∀ᶠ n in (L : Filter ℕ), R.approx x t n ∈ ((fun z => z * x^⌊t⌋) '' K)
+    apply Eventually.of_forall
+    intro n
+    obtain ⟨j,hj,he⟩ := R.approx_range hx t n
+    exact ⟨_,hk n j hj,he.symm⟩)
+  exact ⟨y,hy⟩
+
+variable [LocallyCompactSpace G]
+
+theorem small_pos_limit {x : G} (hx : x ∈ R.U) {L : Ultrafilter ℕ} (hL : (L : Filter ℕ) ≤ atTop)
+    (y : ℝ → G) (hy : ∀ t, Tendsto (R.approx x t) L (𝓝 (y t))) {V : Set G}
+    (hv : V ∈ 𝓝 (1 : G)) :
+    ∃ a : ℝ, 0 < a ∧ ∀ t : ℝ, 0 ≤ t → t < a → y t ∈ V := by
+  obtain ⟨B,hb,hv',hc⟩ := local_compact_nhds hv
+  obtain ⟨m,hm⟩ := (R.shrink _ (R.dyadic_small B hb)).exists
+  have hs := hm hx
+  refine ⟨((2:ℝ)^m)⁻¹,by positivity,?_⟩
+  intro t ht ht'
+  have ht'' : (2:ℝ)^m * t < 1 := by
+    calc
+      _ < (2:ℝ)^m * ((2:ℝ)^m)⁻¹ := mul_lt_mul_of_pos_left ht' (by positivity)
+      _ = 1 := mul_inv_cancel₀ (by positivity)
+  apply hv'
+  apply hc.isClosed.mem_of_tendsto (hy t)
+  filter_upwards [(eventually_ge_atTop m).filter_mono hL] with n hn
+  obtain ⟨k,rfl⟩ := Nat.exists_eq_add_of_le hn
+  have hl : 0 ≤ ⌊(2:ℝ)^(m+k)*t⌋ := Int.floor_nonneg.mpr (by positivity)
+  have hu : ⌊(2:ℝ)^(m+k)*t⌋ < ((2^k : ℕ) : ℤ) := by
+    apply Int.floor_lt.mpr
+    push_cast
+    rw [Nat.add_comm,pow_add,mul_assoc]
+    exact mul_lt_of_lt_one_right (by positivity) ht''
+  specialize hs k ⌊(2:ℝ)^(m+k)*t⌋.toNat (by omega)
+  rw [← zpow_natCast,Int.toNat_of_nonneg hl,← iterate_add_apply,Nat.add_comm k m] at hs
+  exact hs
+
+theorem one_parameter (R : LocalRoots G) :
+    ∃ W ∈ 𝓝 (1 : G), ∀ x ∈ W, ∃ φ : Multiplicative ℝ →* G,
+      Continuous φ ∧ φ (Multiplicative.ofAdd 1) = x := by
+  obtain ⟨K,hc,hk⟩ := exists_compact_mem_nhds (1 : G)
+  refine ⟨_,inter_mem (R.ho.mem_nhds R.h1) (R.dyadic_small _ hk),?_⟩
+  intro x hx
+  let L := Ultrafilter.of (atTop : Filter ℕ)
+  have hL : (L : Filter ℕ) ≤ atTop := Ultrafilter.of_le _
+  choose y hy using R.limit_exists hx.1 L hc hx.2
+  have hadd := R.mul_limit hx.1 hL y hy
+  have hzero : y 0 = 1 :=
+    tendsto_nhds_unique (hy 0) (tendsto_const_nhds.congr (fun n => by simp [approx]))
+  have hone : y 1 = x :=
+    tendsto_nhds_unique (hy 1) (tendsto_const_nhds.congr (fun n => (R.approx_one hx.1 n).symm))
+  let φ : Multiplicative ℝ →* G :=
+    { toFun := fun t => y t.toAdd
+      map_one' := hzero
+      map_mul' := fun t u => hadd t.toAdd u.toAdd }
+  refine ⟨φ,continuous_of_tendsto_nhds_one φ ?_,hone⟩
+  change Tendsto y (𝓝 0) (𝓝 1)
+  intro V hv
+  rw [mem_map]
+  have hi : (fun u : G => u⁻¹) ⁻¹' V ∈ 𝓝 (1 : G) :=
+    continuous_inv.continuousAt (by rwa [inv_one])
+  obtain ⟨a,ha,ht⟩ := R.small_pos_limit hx.1 hL y hy (inter_mem hv hi)
+  filter_upwards [Ioo_mem_nhds (neg_lt_zero.mpr ha) ha] with t h
+  change y t ∈ V
+  rcases le_total 0 t with hp|hp
+  · exact (ht t hp h.2).1
+  · have he : y t = (y (-t))⁻¹ := eq_inv_of_mul_eq_one_right (by rw [← hadd,neg_add_cancel,hzero])
+    rw [he]
+    exact (ht (-t) (neg_nonneg.mpr hp) (neg_lt.mp h.1)).2
+
+end NilBohr.NilSystems.Components.LocalRoots
+end
+end
+
+/-! ## MalcevCompact -/
+
+/-! # Compactness and local contraction in a nilpotent group
+
+Local contraction of the square root rules out small subgroups.
+Compactness gives uniform smallness of commutators with any sufficiently
+small element. Thus central commutators vanish. Once the group is
+abelian, unique square roots and compactness imply triviality.
+-/
+
+section
+noncomputable section
+namespace NilBohr.Malcev
+
+open NilSystems.Components Function Subgroup Topology Filter
+open Set hiding center centralizer mem_center_iff mem_centralizer_iff
+open scoped commutatorElement Pointwise
+
+variable {G : Type} [Group G] [TopologicalSpace G] [IsTopologicalGroup G]
+  [T2Space G]
+
+omit [IsTopologicalGroup G] in
+theorem no_small (R : LocalRoots G) (x : G) (hx : ∀ n : ℕ, x^n ∈ R.U) : x = 1 := by
+  have he (m n : ℕ) : R.s^[n] ((x^m)^(2^n)) = x^m := by
+    induction n with
+    | zero => simp
+    | succ n ih =>
+      rw [pow_succ,pow_mul,pow_two,iterate_succ_apply]
+      have hu : (x^m)^(2^n) ∈ R.U := by rw [← pow_mul]; exact hx _
+      have hv : (x^m)^(2^n) * (x^m)^(2^n) ∈ R.U := by
+        rw [← pow_two,← pow_mul,← pow_mul]
+        exact hx _
+      rw [show R.s ((x^m)^(2^n) * (x^m)^(2^n)) = (x^m)^(2^n) from
+        R.inj (R.maps hv) hu (R.sq _ hv),ih]
+  by_contra hn
+  obtain ⟨n,h⟩ := (R.shrink {x}ᶜ (isClosed_singleton.isOpen_compl.mem_nhds
+    (show (1 : G) ≠ x from Ne.symm hn))).exists
+  have he' := he 1 n
+  rw [pow_one] at he'
+  exact h (hx (2^n)) he'
+
+omit [T2Space G] in
+theorem full [PreconnectedSpace G] (P : Subgroup G) (h : (P : Set G) ∈ 𝓝 (1 : G)) :
+    P = ⊤ := by
+  have ho := P.isOpen_of_mem_nhds h
+  have hc : IsClopen (P : Set G) := ⟨P.isClosed_of_isOpen ho,ho⟩
+  exact SetLike.coe_injective (hc.eq_univ ⟨1,P.one_mem⟩)
+
+variable [CompactSpace G] [ConnectedSpace G]
+
+omit [T2Space G] [ConnectedSpace G] in
+theorem uniform_comm (R : LocalRoots G) :
+    ∀ᶠ y in 𝓝 (1 : G), ∀ x : G, ⁅x,y⁆ ∈ R.U := by
+  have hc : Continuous (fun z : G × G => ⁅z.1,z.2⁆) := by
+    simp only [commutatorElement_def]
+    fun_prop
+  obtain ⟨A,B,_,hb,ha,h1,hab⟩ :=
+    generalized_tube_lemma isCompact_univ (isCompact_singleton (x := (1 : G)))
+      (R.ho.preimage hc) (by
+        rintro ⟨x,y⟩ ⟨_,(rfl : y = 1)⟩
+        change ⁅x,(1 : G)⁆ ∈ R.U
+        rw [commutatorElement_one_right]
+        exact R.h1)
+  filter_upwards [hb.mem_nhds (h1 rfl)] with y hy x
+  exact hab (show (x,y) ∈ A ×ˢ B from ⟨ha (mem_univ x),hy⟩)
+
+theorem compact_central (R : LocalRoots G) (z : G)
+    (hz : ∀ y : G, ⁅z,y⁆ ∈ center G) : z ∈ center G := by
+  let P := centralizer ({z} : Set G)
+  have he : P = ⊤ := by
+    apply full
+    filter_upwards [uniform_comm R] with y hy
+    have hc : Commute z ⁅z,y⁆ := mem_center_iff.mp (hz y) z
+    have h : ⁅z,y⁆ = 1 := no_small R _ fun n => by
+      rw [hc.commutatorElement_pow_left]
+      exact hy _
+    exact mem_centralizer_iff.mpr fun w hw => by
+      rw [show w = z from hw]
+      exact commutatorElement_eq_one_iff_mul_comm.mp h
+  apply mem_center_iff.mpr
+  intro y
+  have hy : y ∈ P := he.symm ▸ mem_top _
+  exact (mem_centralizer_iff.mp hy z rfl).symm
+
+theorem compact_comm [Group.IsNilpotent G] (R : LocalRoots G) (x y : G) : Commute x y := by
+  have hl (i : ℕ) : upperCentralSeries G i ≤ center G := by
+    induction i with
+    | zero => exact bot_le
+    | succ i ih =>
+      exact fun z hz => compact_central R z fun a => ih (mem_upperCentralSeries_succ_iff.mp hz a)
+  have h := hl (Group.nilpotencyClass G)
+  rw [upperCentralSeries_nilpotencyClass] at h
+  exact mem_center_iff.mp (h (mem_top y)) x
+
+theorem compact_trivial [Group.IsNilpotent G] (R : LocalRoots G)
+    (hi : Injective (fun x : G => x*x)) : Subsingleton G := by
+  let q : G →* G :=
+    { toFun := fun x => x*x
+      map_one' := one_mul _
+      map_mul' := fun x y => by
+        simp only [← pow_two]
+        exact (compact_comm R x y).mul_pow _ }
+  have hs : Surjective q := by
+    have e : q = (fun x : G => x ^ 2) := by funext x; exact (pow_two _).symm
+    rw [e]
+    apply power_surjective_local
+    exact mem_of_superset (R.ho.mem_nhds R.h1)
+      (fun x hx => ⟨R.s x,by simpa only [pow_two] using R.sq x hx⟩)
+  let r := (MulEquiv.ofBijective q ⟨hi,hs⟩).symm
+  have hu (x : G) (hx : x ∈ R.U) (n : ℕ) : r^[n] x = R.s^[n] x := by
+    induction n with
+    | zero => rfl
+    | succ n ih =>
+      rw [iterate_succ_apply',iterate_succ_apply' R.s,ih]
+      apply hi
+      exact (r.symm_apply_apply _).trans (R.sq _ (R.maps.iterate n hx)).symm
+  have ht (x : G) (hx : x ∈ R.U) : Tendsto (fun n : ℕ => r^[n] x) atTop (𝓝 1) := by
+    intro W hw
+    exact (R.shrink W hw).mono fun n hn => by
+      change r^[n] x ∈ W
+      rw [hu _ hx]
+      exact hn hx
+  let P : Subgroup G :=
+    { carrier := {x | Tendsto (fun n : ℕ => r^[n] x) atTop (𝓝 1)}
+      one_mem' := ht _ R.h1
+      mul_mem' := by
+        intro a b ha hb
+        have he (n : ℕ) : r^[n] (a*b) = r^[n] a * r^[n] b := by
+          induction n with
+          | zero => rfl
+          | succ n ih => simp only [iterate_succ_apply',ih,map_mul]
+        simpa only [he,one_mul,mem_ofPred_eq] using
+          (show Tendsto (fun n : ℕ => r^[n] a) atTop (𝓝 1) from ha).mul
+            (show Tendsto (fun n : ℕ => r^[n] b) atTop (𝓝 1) from hb)
+      inv_mem' := by
+        intro a ha
+        have he (n : ℕ) : r^[n] a⁻¹ = (r^[n] a)⁻¹ := by
+          induction n with
+          | zero => rfl
+          | succ n ih => simp only [iterate_succ_apply',ih,map_inv]
+        simpa only [he,inv_one,mem_ofPred_eq] using
+          (show Tendsto (fun n : ℕ => r^[n] a) atTop (𝓝 1) from ha).inv }
+  have htop : P = ⊤ := full P (mem_of_superset (R.ho.mem_nhds R.h1) (fun x hx => ht x hx))
+  have hall (x : G) : Tendsto (fun n : ℕ => r^[n] x) atTop (𝓝 1) :=
+    (show x ∈ P by rw [htop]; exact mem_top x)
+  have hc : Continuous q := continuous_id.mul continuous_id
+  have hr : Continuous r :=
+    (Continuous.homeoOfEquivCompactToT2 (show Continuous (MulEquiv.ofBijective q ⟨hi,hs⟩).toEquiv from hc)).symm.continuous
+  let V (n : ℕ) := r^[n] ⁻¹' R.U
+  have hcov : (univ : Set G) ⊆ ⋃ n : ℕ, V n := fun x _ =>
+    mem_iUnion.mpr ((hall x).eventually (R.ho.eventually_mem R.h1)).exists
+  obtain ⟨F,hF⟩ := isCompact_univ.elim_finite_subcover V
+    (fun n => R.ho.preimage (hr.iterate n)) hcov
+  have hu' (x : G) : x ∈ R.U := by
+    obtain ⟨y,rfl⟩ := (r.surjective.iterate (F.sup id)) x
+    obtain ⟨n,hn,hy⟩ := mem_iUnion₂.mp (hF (mem_univ y))
+    obtain ⟨m,hm⟩ := Nat.exists_eq_add_of_le (show n ≤ F.sup id from Finset.le_sup (f := id) hn)
+    rw [hm,add_comm,iterate_add_apply,hu _ hy]
+    exact R.maps.iterate m hy
+  exact ⟨fun x y => (no_small R x (fun _ => hu' _)).trans (no_small R y (fun _ => hu' _)).symm⟩
+
+end NilBohr.Malcev
+end
+end
+
+/-! ## LeibmanDefs -/
+
+/-! # Polynomial maps into a group, defined by successive discrete derivatives -/
+
+section
+namespace NilBohr.Malcev
+
+variable {A G : Type} [AddCommMonoid A] [Group G]
+
+def D (u : A) (f : A → G) : A → G := fun x => f (x+u) * (f x)⁻¹
+
+def Vanish : ℕ → (A → G) → Prop
+  | 0, f => ∀ x, f x = 1
+  | n+1, f => ∀ u : A, Vanish n (D u f)
+
+def Poly (f : A → G) : Prop := ∃ k, Vanish k f
+
+end NilBohr.Malcev
+end
+
+/-! ## RoundedProducts -/
+
+/-! # Products of rounded expressions near the arithmetic origin
+
+The product of two rounded expressions has a signed linear expansion
+on an arithmetic neighborhood. The omitted term is a product of two
+errors tending to zero. Integrality makes the expansion exact there.
+-/
+
+section
+noncomputable section
+namespace NilBohr.Arithmetic
+
+open Filter
+open scoped Topology
+
+def Germ (x : ℕ → ℝ) : Prop := ∃ y, Span y ∧ x =ᶠ[arithmeticFilter] y
+
+theorem Span.germ {x} (hx : Span x) : Germ x := ⟨x,hx,EventuallyEq.rfl⟩
+
+theorem Germ.add {x y} (hx : Germ x) (hy : Germ y) : Germ (fun d => x d + y d) := by
+  obtain ⟨z,hz,e⟩ := hx
+  obtain ⟨w,hw,f⟩ := hy
+  exact ⟨_,hz.add hw,e.add f⟩
+
+theorem Germ.neg {x} (hx : Germ x) : Germ (fun d => -x d) := by
+  obtain ⟨z,hz,e⟩ := hx
+  exact ⟨_,hz.neg,e.neg⟩
+
+theorem Germ.congr {x y} (h : Germ x) (e : y =ᶠ[arithmeticFilter] x) : Germ y := by
+  obtain ⟨z,hz,f⟩ := h
+  exact ⟨_,hz,e.trans f⟩
+
+theorem Germ.correctable {z} (h : Germ z) (a : ℝ) (w : ℕ) (hw : 0 < w) :
+    Correctable (fun d => a * (d : ℝ) ^ w * z d) := by
+  obtain ⟨x,hx,e⟩ := h
+  obtain ⟨y,hy,t⟩ := Correctable.monomial_mul_span a w hw hx
+  exact ⟨y,hy,t.congr' (by filter_upwards [e] with d hd; rw [hd])⟩
+
+def R (P : SpecialGP) (d : ℕ) : ℝ := round (P.eval d)
+
+theorem germ_of_small {x y : ℕ → ℝ} (hx : ∀ d, IsIntegralReal (x d)) (hy : Span y)
+    (ht : Tendsto (fun d => x d + y d) arithmeticFilter (𝓝 0)) : Germ x := by
+  refine ⟨_,hy.neg,?_⟩
+  filter_upwards [(Metric.tendsto_nhds.mp ht) 1 one_pos] with d hd
+  rw [Real.dist_eq, sub_zero] at hd
+  exact eq_neg_of_add_eq_zero_left (((hx d).add (hy.integral d)).eq_zero_of_abs_lt_one hd)
+
+theorem germ_mul_step (P Q : SpecialGP)
+    (h₁ : Correctable (fun d => P.eval d * R Q d))
+    (h₂ : Correctable (fun d => Q.eval d * R P d))
+    (h₃ : Correctable (fun d => P.eval d * Q.eval d)) :
+    Germ (fun d => R P d * R Q d) := by
+  obtain ⟨z,hz,ht⟩ := (h₁.add h₂).add h₃.neg
+  apply germ_of_small (y := z) (fun d => (IsIntegralReal.intCast _).mul (IsIntegralReal.intCast _)) hz
+  have h := ht.add ((special_residual P).mul (special_residual Q))
+  rw [zero_mul,add_zero] at h
+  apply h.congr
+  intro d
+  simp only [R]
+  ring
+
+def len : SpecialGP → ℕ
+  | .atom _ _ _ => 1
+  | .nest _ _ _ P => len P + 1
+
+theorem rounded_product (P Q : SpecialGP) : Germ (fun d => R P d * R Q d) := by
+  apply germ_mul_step
+  · cases P with
+    | atom a i hi => exact Correctable.monomial_mul_span a i hi (Span.rounded Q)
+    | nest a i hi U =>
+      simpa only [SpecialGP.eval,mul_assoc,R] using (rounded_product U Q).correctable a i hi
+  · cases Q with
+    | atom b j hj => exact Correctable.monomial_mul_span b j hj (Span.rounded P)
+    | nest b j hj V =>
+      simpa only [SpecialGP.eval,mul_assoc,R] using (rounded_product V P).correctable b j hj
+  · cases P with
+    | atom a i hi =>
+      cases Q with
+      | atom b j hj =>
+        convert Correctable.monomial_mul_span (a*b) (i+j) (by omega) Span.one using 1
+        funext d
+        simp only [SpecialGP.eval,pow_add]
+        ring
+      | nest b j hj V =>
+        convert Correctable.monomial_mul_span (a*b) (i+j) (by omega) (Span.rounded V) using 1
+        funext d
+        simp only [SpecialGP.eval,pow_add]
+        ring
+    | nest a i hi U =>
+      cases Q with
+      | atom b j hj =>
+        convert Correctable.monomial_mul_span (a*b) (i+j) (by omega) (Span.rounded U) using 1
+        funext d
+        simp only [SpecialGP.eval,pow_add]
+        ring
+      | nest b j hj V =>
+        convert (rounded_product U V).correctable (a*b) (i+j) (by omega) using 1
+        funext d
+        simp only [SpecialGP.eval,pow_add,R]
+        ring
+termination_by len P + len Q
+decreasing_by all_goals simp only [len]; all_goals omega
+
+theorem Span.mul_rounded {z} (hz : Span z) (P : SpecialGP) :
+    Germ (fun d => z d * R P d) := by
+  induction hz with
+  | zero => simpa only [zero_mul] using Span.zero.germ
+  | one => simpa only [one_mul,R] using (Span.rounded P).germ
+  | rounded Q => exact rounded_product Q P
+  | add _ _ ih ik => simpa only [add_mul] using ih.add ik
+  | neg _ ih => simpa only [neg_mul] using ih.neg
+
+theorem Span.mul {x y} (hx : Span x) (hy : Span y) : Germ (fun d => x d * y d) := by
+  induction hy with
+  | zero => simpa only [mul_zero] using Span.zero.germ
+  | one => simpa only [mul_one] using hx.germ
+  | rounded Q => exact hx.mul_rounded Q
+  | add _ _ ih ik => simpa only [mul_add] using ih.add ik
+  | neg _ ih => simpa only [mul_neg] using ih.neg
+
+theorem Germ.mul {x y} (hx : Germ x) (hy : Germ y) : Germ (fun d => x d * y d) := by
+  obtain ⟨a,ha,e⟩ := hx
+  obtain ⟨b,hb,f⟩ := hy
+  exact (ha.mul hb).congr (e.mul f)
+
+theorem Germ.polynomial {z} (h : Germ z) (p : Polynomial ℝ) (hp : p.eval 0 = 0) :
+    Correctable (fun d => p.eval (d : ℝ) * z d) := by
+  obtain ⟨x,hx,e⟩ := h
+  obtain ⟨y,hy,t⟩ := Correctable.polynomial_mul_span p hp hx
+  exact ⟨y,hy,t.congr' (by filter_upwards [e] with d hd; rw [hd])⟩
+
+end NilBohr.Arithmetic
+end
+end
+
+/-! ## TriangularEvaluation -/
+
+/-! # Evaluating triangular multiplication polynomials
+
+In an expression with two sets of variables, subtract the value at
+zero in the polynomial variables. The remainder is a sum of products
+of vanishing ordinary polynomials and integer-valued expressions.
+-/
+
+section
+noncomputable section
+
+namespace NilBohr.Arithmetic
+
+open Polynomial Filter
+open scoped Topology
+
+/-- A pair of sequences records an expression and its specialization
+at zero in the first set of variables. -/
+inductive Expansion : (ℕ → ℝ) → (ℕ → ℝ) → Prop where
+  | term (p : ℝ[X]) {z} (hz : Germ z) :
+      Expansion (fun d => p.eval (d : ℝ) * z d) (fun d => p.eval 0 * z d)
+  | add {f g u v} (hf : Expansion f u) (hg : Expansion g v) :
+      Expansion (fun d => f d + g d) (fun d => u d + v d)
+
+namespace Expansion
+
+variable {f g u v : ℕ → ℝ}
+
+theorem polynomial (p : ℝ[X]) :
+    Expansion (fun d : ℕ => p.eval (d : ℝ)) (fun _ => p.eval 0) := by
+  simpa only [mul_one] using term p Span.one.germ
+
+theorem integer (h : Germ f) : Expansion f f := by
+  simpa only [eval_one,one_mul] using term 1 h
+
+theorem mul (hf : Expansion f u) (hg : Expansion g v) :
+    Expansion (fun d => f d * g d) (fun d => u d * v d) := by
+  induction hg with
+  | term p hz =>
+    induction hf with
+    | term q hw =>
+      convert term (q*p) (hw.mul hz) using 1 <;> funext d <;> simp only [eval_mul] <;> ring
+    | add _ _ ih ik => simpa only [add_mul] using ih.add ik
+  | add _ _ ih ik => simpa only [mul_add] using ih.add ik
+
+theorem sub (h : Expansion f u) : Correctable (fun d => f d - u d) := by
+  induction h with
+  | term p hz =>
+    simpa only [eval_sub,eval_C,sub_mul] using
+      hz.polynomial (p - C (p.eval 0)) (by simp)
+  | add _ _ ih ik => simpa only [add_sub_add_comm] using ih.add ik
+
+theorem mv {ι : Type} (P : MvPolynomial ι ℝ) {a b : ℕ → ι → ℝ}
+    (h : ∀ i, Expansion (fun d => a d i) (fun d => b d i)) :
+    Expansion (fun d => MvPolynomial.eval (a d) P) (fun d => MvPolynomial.eval (b d) P) := by
+  induction P using MvPolynomial.induction_on with
+  | C c => simpa only [eval_C, MvPolynomial.eval_C] using polynomial (C c)
+  | add _ _ ih ik => simpa only [map_add] using ih.add ik
+  | mul_X _ i ih => simpa only [map_mul,MvPolynomial.eval_X] using ih.mul (h i)
+
+end Expansion
+
+/-- The correction can be chosen in the original integral span. -/
+theorem triangular_step {ι κ : Type} (P : MvPolynomial (ι ⊕ κ) ℝ)
+    (x : ℕ → ι → ℝ) (z : ℕ → κ → ℝ)
+    (hx : ∀ i, ∃ p : ℝ[X], ∀ d : ℕ, x d i = p.eval (d : ℝ))
+    (hz : ∀ j, Span (fun d => z d j)) :
+    Correctable (fun d => MvPolynomial.eval (Sum.elim (x d) (z d)) P -
+      MvPolynomial.eval (Sum.elim (x 0) (z d)) P) := by
+  apply Expansion.sub
+  apply Expansion.mv
+  rintro (i|j)
+  · obtain ⟨p,hp⟩ := hx i
+    simpa only [Sum.elim_inl,hp,Nat.cast_zero] using Expansion.polynomial p
+  · exact Expansion.integer (hz j).germ
+
+end NilBohr.Arithmetic
+end
+end
+
+/-! ## PolynomialCoordinates -/
+
+/-! # Polynomiality of orbits in triangular coordinates -/
+
+section
+noncomputable section
+
+namespace NilBohr.Malcev
+
+open Arithmetic NilSystems.Components Polynomial Filter Function
+open scoped Topology
+
+def Scalar (x : ℕ → ℝ) : Prop := ∃ p : ℝ[X], ∀ d : ℕ, x d = p.eval (d : ℝ)
+
+theorem Scalar.const (a : ℝ) : Scalar (fun _ => a) :=
+  ⟨C a,fun _ => eval_C.symm⟩
+
+theorem Scalar.add {x y} (hx : Scalar x) (hy : Scalar y) : Scalar (fun d => x d + y d) := by
+  obtain ⟨p,hp⟩ := hx
+  obtain ⟨q,hq⟩ := hy
+  exact ⟨p+q,by intro d; simp only [hp,hq,eval_add]⟩
+
+theorem Scalar.mul {x y} (hx : Scalar x) (hy : Scalar y) : Scalar (fun d => x d * y d) := by
+  obtain ⟨p,hp⟩ := hx
+  obtain ⟨q,hq⟩ := hy
+  exact ⟨p*q,by intro d; simp only [hp,hq,eval_mul]⟩
+
+theorem Scalar.mv {ι : Type} (P : MvPolynomial ι ℝ) (a : ℕ → ι → ℝ)
+    (h : ∀ i, Scalar (fun d => a d i)) : Scalar (fun d => MvPolynomial.eval (a d) P) := by
+  induction P using MvPolynomial.induction_on with
+  | C c => simpa only [MvPolynomial.eval_C] using const c
+  | add _ _ ih ik => simpa only [map_add] using ih.add ik
+  | mul_X _ i ih => simpa only [map_mul,MvPolynomial.eval_X] using ih.mul (h i)
+
+theorem sum_polynomial (p : ℝ[X]) :
+    Scalar (fun n => ∑ j ∈ Finset.range n, p.eval (j : ℝ)) := by
+  let b := fun i : ℕ => ((fwdDiff (1 : ℝ))^[i]) p.eval 0
+  have hz (i : ℕ) (hi : p.natDegree < i) : b i = 0 := by
+    exact congrFun (Polynomial.fwdDiff_iter_eq_zero_of_degree_lt hi (P := p)) 0
+  refine ⟨∑ i ∈ Finset.range (p.natDegree+1), descPochhammer ℝ (i+1) *
+    C ((↑(i+1).factorial : ℝ)⁻¹) * C (b i),fun n => ?_⟩
+  have h := sum_range_shift_eq_sum_fwdDiff_iter (1 : ℝ) p.eval 0 n
+  simp only [nsmul_eq_mul,mul_one,zero_add] at h
+  simp only [h,Polynomial.eval_finsetSum]
+  let F := fun i => (n.choose (i+1) : ℝ) * b i
+  have e : (∑ i ∈ Finset.range n, F i) = ∑ i ∈ Finset.range (p.natDegree+1), F i := by
+    rcases le_total n (p.natDegree+1) with hh|hh
+    · apply Finset.sum_subset (Finset.range_mono hh)
+      intro i _ hi
+      simp only [Finset.mem_range] at hi
+      simp only [F,Nat.choose_eq_zero_of_lt (show n < i+1 by omega),Nat.cast_zero,zero_mul]
+    · symm
+      apply Finset.sum_subset (Finset.range_mono hh)
+      intro i _ hi
+      simp only [Finset.mem_range] at hi
+      simp only [F,hz i (by omega),mul_zero]
+  refine e.trans (Finset.sum_congr rfl ?_)
+  intro i _
+  simp only [F,Nat.cast_choose_eq_descPochhammer_div,eval_mul,eval_C,div_eq_mul_inv]
+
+theorem Scalar.integrate {x : ℕ → ℝ} (h : Scalar (fun d => x (d+1) - x d)) :
+    Scalar x := by
+  obtain ⟨p,hp⟩ := h
+  have hsum := (sum_polynomial p).add (Scalar.const (x 0))
+  convert hsum using 1
+  funext n
+  simp only [← hp,Finset.sum_range_sub, sub_add_cancel]
+
+variable {G : Type} [Group G] {r : ℕ}
+
+abbrev Earlier (i : Fin r) := {j : Fin r // j < i}
+
+def initial (u : Fin r → ℝ) (i : Fin r) : Earlier i → ℝ := fun j => u j.val
+
+/-- A polynomial law for the group product in which the correction to
+the sum of the i-th coordinates depends only on preceding coordinates. -/
+structure Law (G : Type) [Group G] (r : ℕ) where
+  coord : G → Fin r → ℝ
+  zero : coord 1 = 0
+  P : ∀ i : Fin r, MvPolynomial (Earlier i ⊕ Earlier i) ℝ
+  product : ∀ a b : G, ∀ i, coord (a * b) i = coord a i + coord b i +
+    MvPolynomial.eval (Sum.elim (initial (coord a) i) (initial (coord b) i)) (P i)
+
+namespace Law
+
+theorem scalar (A : Law G r) {f : ℕ → G} (hf : PolynomialOrbit f) (i : Fin r) :
+    Scalar (fun d => A.coord (f d) i) := by
+  obtain ⟨k,hk⟩ := hf
+  induction k generalizing f i with
+  | zero =>
+    change ∀ n, f n = 1 at hk
+    simp only [hk]
+    exact Scalar.const _
+  | succ k ih =>
+    have hs (j : Fin r) := ih (f := diff f) j (fun n => by rw [← iterate_succ_apply]; exact hk n)
+    induction i using WellFoundedLT.induction with
+    | ind i hi =>
+      have hpoly := Scalar.mv (A.P i) (fun n => Sum.elim (initial (A.coord (diff f n)) i)
+        (initial (A.coord (f n)) i)) (by
+          rintro (j|j)
+          · exact hs j.val
+          · exact hi j.val j.property)
+      apply Scalar.integrate
+      convert (hs i).add hpoly using 1
+      funext d
+      have he := A.product (diff f d) (f d) i
+      rw [show diff f d * f d = f (d+1) by rw [diff,inv_mul_cancel_right]] at he
+      rw [he]
+      ring
+
+end Law
+end NilBohr.Malcev
+end
+end
+
+/-! ## MalcevParameters -/
+
+/-! # Evaluating polynomial maps with auxiliary integer parameters
+
+We retain a pair of evaluations. In both evaluations the integer
+parameters are identical, but in the second the time variable is zero.
+Finite differencing in the newest integer parameter proves stability of
+this comparison under adjoining another rounded expression.
+-/
+
+section
+noncomputable section
+namespace NilBohr.Malcev
+
+open Arithmetic Function Polynomial Multiplicative
+
+variable {A B G H : Type} [AddCommMonoid A] [AddCommMonoid B] [Group G] [Group H]
+
+theorem Vanish.map {f : A → G} {k : ℕ} (hf : Vanish k f) (p : G →* H) :
+    Vanish k (fun a => p (f a)) := by
+  induction k generalizing f with
+  | zero =>
+    intro a
+    exact (congrArg p (hf a)).trans (map_one _)
+  | succ k ih =>
+    intro u
+    unfold D
+    simpa only [D,map_mul,map_inv] using ih (hf u)
+
+theorem Poly.map {f : A → G} (hf : Poly f) (p : G →* H) :
+    Poly (fun a => p (f a)) := by
+  obtain ⟨k,hk⟩ := hf
+  exact ⟨k,hk.map p⟩
+
+theorem Vanish.comp {f : A → G} {k : ℕ} (hf : Vanish k f) (p : B →+ A) :
+    Vanish k (fun b => f (p b)) := by
+  induction k generalizing f with
+  | zero => exact fun b => hf _
+  | succ k ih =>
+    intro u
+    unfold D
+    simpa only [D,map_add] using ih (hf (p u))
+
+theorem Poly.comp {f : A → G} (hf : Poly f) (p : B →+ A) :
+    Poly (fun b => f (p b)) := by
+  obtain ⟨k,hk⟩ := hf
+  exact ⟨k,hk.comp p⟩
+
+theorem Poly.restrict {K : Subgroup G} {f : A → K} (hf : Poly (fun a => (f a : G))) :
+    Poly f := by
+  obtain ⟨k,h⟩ := hf
+  refine ⟨k,?_⟩
+  induction k generalizing f with
+  | zero => exact fun x => Subtype.ext (h x)
+  | succ k ih =>
+    intro u
+    exact ih (f := D u f) (h u)
+
+theorem Poly.smulZ (x : G) : Poly (fun n : ℤ => x ^ n) := by
+  refine ⟨2,fun u v n => ?_⟩
+  have e (m : ℤ) : D u (fun n : ℤ => x ^ n) m = x^u := by
+    simp only [D,add_comm m u,zpow_add,mul_inv_cancel_right]
+  rw [D,e,e,mul_inv_cancel]
+
+theorem Poly.real {f : ℕ → Multiplicative ℝ} (hf : Poly f) :
+    Scalar (fun n => (f n).toAdd) := by
+  obtain ⟨k,hk⟩ := hf
+  induction k generalizing f with
+  | zero =>
+    change ∀ n, f n = 1 at hk
+    simp only [hk]
+    exact Scalar.const _
+  | succ k ih =>
+    apply Scalar.integrate
+    simpa only [D,toAdd_mul,toAdd_inv,sub_eq_add_neg] using ih (f := D 1 f) (hk 1)
+
+/-- The specialization comparison to be maintained throughout the
+successive kernel construction. -/
+def Test (a b : ℕ → A) : Prop :=
+  ∀ F : A → Multiplicative ℝ, Poly F →
+    Expansion (fun n => (F (a n)).toAdd) (fun n => (F (b n)).toAdd)
+
+theorem initial_test : Test (fun n => n) (fun _ => (0 : ℕ)) := by
+  intro F hF
+  obtain ⟨p,hp⟩ := hF.real
+  simpa only [hp,Nat.cast_zero] using Expansion.polynomial p
+
+theorem antidifference (p : ℝ[X]) :
+    ∃ q : ℝ[X], q.eval 0 = 0 ∧ ∀ t : ℝ, q.eval (t+1) - q.eval t = p.eval t := by
+  obtain ⟨q,hq⟩ := sum_polynomial p
+  refine ⟨q,by simpa using (hq 0).symm,?_⟩
+  have e : q.comp (X+1) - q = p := by
+    apply Polynomial.eq_of_infinite_eval_eq
+    apply (Set.infinite_range_of_injective (Nat.cast_injective (R := ℝ))).mono
+    rintro _ ⟨n,rfl⟩
+    simp only [Set.mem_ofPred_eq,eval_sub,eval_comp,eval_add,eval_X,eval_one,
+      ← Nat.cast_succ,← hq,Finset.sum_range_succ,add_sub_cancel_left]
+  intro t
+  rw [← e]
+  simp only [eval_sub,eval_comp,eval_add,eval_X,eval_one]
+
+inductive Param (a b : ℕ → A) : (A → ℤ → ℝ) → Prop where
+  | term (f : A → ℝ) (hf : Expansion (fun d => f (a d)) (fun d => f (b d))) (p : ℝ[X]) :
+      Param a b (fun x t => f x * p.eval (t : ℝ))
+  | add {f g} (hf : Param a b f) (hg : Param a b g) :
+      Param a b (fun x t => f x t + g x t)
+
+namespace Param
+
+variable {a b : ℕ → A} {f : A → ℤ → ℝ}
+
+omit [AddCommMonoid A] in
+theorem primitive (h : Param a b f) :
+    ∃ g, Param a b g ∧ (∀ x, g x 0 = 0) ∧ ∀ x t, g x (t+1) - g x t = f x t := by
+  induction h with
+  | term u hu p =>
+    obtain ⟨q,h0,hq⟩ := antidifference p
+    exact ⟨_,term u hu q,by simp [h0],by intro x t; simp only [Int.cast_add,Int.cast_one,← mul_sub,hq]⟩
+  | add _ _ ih ik =>
+    obtain ⟨u,hu,h0,h1⟩ := ih
+    obtain ⟨v,hv,k0,k1⟩ := ik
+    exact ⟨_,hu.add hv,by simp [h0,k0],fun x t => by rw [add_sub_add_comm,h1,k1]⟩
+
+
+omit [AddCommMonoid A] in
+theorem constant {g : A → ℝ} (h : Expansion (fun n => g (a n)) (fun n => g (b n))) :
+    Param a b (fun x _ => g x) := by
+  simpa only [eval_one,mul_one] using term g h 1
+
+omit [AddCommMonoid A] in
+theorem step (h : Param a b (fun x t => f x (t+1) - f x t))
+    (h0 : Expansion (fun n => f (a n) 0) (fun n => f (b n) 0)) : Param a b f := by
+  obtain ⟨g,hg,hz,he⟩ := h.primitive
+  have eq (x : A) (t : ℤ) : f x t = f x 0 + g x t := by
+    induction t with
+    | zero => rw [hz,add_zero]
+    | succ n ih => linarith [he x n]
+    | pred n ih =>
+      have ht := he x (-(n : ℤ) - 1)
+      rw [sub_add_cancel] at ht
+      linarith
+  exact (show f = fun x t => f x 0 + g x t from funext fun x => funext (eq x)).symm ▸
+    (constant (g := fun x => f x 0) h0).add hg
+
+theorem of_vanish (ht : Test a b) {F : A × ℤ → Multiplicative ℝ} {k : ℕ}
+    (h : Vanish k F) : Param a b (fun x t => (F (x,t)).toAdd) := by
+  induction k generalizing F with
+  | zero =>
+    change ∀ x, F x = 1 at h
+    simp only [h,toAdd_one]
+    exact constant (g := fun _ => 0) (Expansion.integer Span.zero.germ)
+  | succ k ih =>
+    apply step
+    · simpa only [D,Prod.mk_add_mk,add_zero,toAdd_mul,toAdd_inv,sub_eq_add_neg] using
+        ih (F := D (0,1) F) (h (0,1))
+    · exact ht _ ((show Poly F from ⟨_,h⟩).comp (AddMonoidHom.inl A ℤ))
+
+omit [AddCommMonoid A] in
+theorem specialize (hf : Param a b f) (z : ℕ → ℤ) (hz : Germ (fun n => (z n : ℝ))) :
+    Expansion (fun n => f (a n) (z n)) (fun n => f (b n) (z n)) := by
+  induction hf with
+  | term u hu p =>
+    apply hu.mul
+    induction p using Polynomial.induction_on' with
+    | add p q hp hq => simpa only [eval_add] using hp.add hq
+    | monomial i c =>
+      have hh (j : ℕ) : Germ (fun n => (z n : ℝ)^j) := by
+        induction j with
+        | zero => simpa only [pow_zero] using Span.one.germ
+        | succ j ih => simpa only [pow_succ] using ih.mul hz
+      simpa only [eval_monomial,eval_C] using
+        (Expansion.polynomial (C c)).mul (Expansion.integer (hh i))
+  | add _ _ ih ik => exact ih.add ik
+
+end Param
+
+theorem Test.adjoin {a b : ℕ → A} (ht : Test a b) (z : ℕ → ℤ)
+    (hz : Germ (fun n => (z n : ℝ))) :
+    Test (fun n => (a n,z n)) (fun n => (b n,z n)) := by
+  rintro F ⟨k,hk⟩
+  exact (Param.of_vanish ht hk).specialize z hz
+
+end NilBohr.Malcev
+end
+end
+
+/-! ## HirschBound -/
+
+/-!
+# A bound on repeated kernels of maps to the infinite cyclic group
+
+A finite central series with cyclic factors gives a numerical bound.
+For a subgroup, count those factors in which it has nontrivial image
+after intersection with the upper end of the factor. Passing to the
+kernel of a nonzero map to the integers loses at least one such factor.
+-/
+
+section
+noncomputable section
+namespace NilBohr.Hirsch
+
+open Function Subgroup
+open scoped Classical
+
+/-- After at most `n` successive kernels of epimorphisms to the infinite
+cyclic group, one reaches a finite group or cannot continue. -/
+def Bound (G : Type) [Group G] : ℕ → Prop
+  | 0 => Finite G
+  | n+1 => ∀ p : G →* Multiplicative ℤ, Surjective p → Bound p.ker n
+
+theorem Bound.congr {G H : Type} [Group G] [Group H] {n : ℕ}
+    (h : Bound G n) (e : G ≃* H) : Bound H n := by
+  induction n generalizing G H with
+  | zero => exact e.toEquiv.finite_iff.mp h
+  | succ n ih =>
+    intro p hp
+    have hf := h (p.comp (e : G →* H)) (hp.comp e.surjective)
+    rw [MonoidHom.ker_comp_mulEquiv] at hf
+    exact ih hf (p.ker.equivMapOfInjective e.symm.toMonoidHom e.symm.injective).symm
+
+variable {G H : Type} [Group G] [Group H]
+
+abbrev Layers (G : Type) [Group G] := List (Subgroup G × Subgroup G)
+
+/-- A chain made by adjoining one generator modulo a normal subgroup. -/
+inductive Chain : Subgroup G → Layers G → Prop
+  | bot : Chain ⊥ []
+  | step {N : Subgroup G} {l : Layers G} (h : Chain N l) (hn : N.Normal) (x : G) :
+      Chain (zpowers x ⊔ N) ((N, zpowers x ⊔ N) :: l)
+
+def count (B : Subgroup G) : Layers G → ℕ
+  | [] => 0
+  | (N, K) :: l => count B l + if B ⊓ K ≤ N then 0 else 1
+
+theorem count_le {A B : Subgroup G} (h : A ≤ B) (l : Layers G) : count A l ≤ count B l := by
+  induction l with
+  | nil => exact le_rfl
+  | cons x l ih =>
+    obtain ⟨N,K⟩ := x
+    simp only [count]
+    have hh : B ⊓ K ≤ N → A ⊓ K ≤ N := fun e => (inf_le_inf_right _ h).trans e
+    split_ifs <;> first | omega | solve_by_elim
+
+theorem count_pos {A : Subgroup G} {l : Layers G} (h : Chain A l)
+    (B : Subgroup G) (y : G) (hy : y ∈ A) (hyB : y ∈ B) (hny : y ≠ 1) : 0 < count B l := by
+  induction h with
+  | bot => exact False.elim (hny (mem_bot.mp hy))
+  | @step N l h hn x ih =>
+    rw [count]
+    split
+    · rename_i he
+      exact ih (he ⟨hyB,hy⟩)
+    · omega
+
+/-- If a map vanishes below the current layer but is nonzero on this
+layer, its kernel misses the whole layer outside its lower end. -/
+theorem kernel_falls {N : Subgroup G} [N.Normal] (x : G) (f : H →* G)
+    (p : H →* Multiplicative ℤ) (hzero : ∀ y, f y ∈ N → p y = 1)
+    {y : H} (hy : f y ∈ zpowers x ⊔ N) (hpy : p y ≠ 1) :
+    p.ker.map f ⊓ (zpowers x ⊔ N) ≤ N := by
+  intro z hz
+  obtain ⟨⟨w,hw,rfl⟩,hfw⟩ := hz
+  obtain ⟨a,⟨r,rfl⟩,b,hb,he⟩ := mem_sup_of_normal_right.mp hy
+  obtain ⟨c,⟨s,rfl⟩,d,hd,hf⟩ := mem_sup_of_normal_right.mp hfw
+  by_cases hs : s = 0
+  · simpa only [← hf, hs, zpow_zero, one_mul] using hd
+  let q := QuotientGroup.mk' N
+  have qy : q (f y) = q x ^ r := by rw [← he,map_mul,map_zpow,show q b = 1 from
+    (QuotientGroup.eq_one_iff _).mpr hb, mul_one]
+  have qw : q (f w) = q x ^ s := by rw [← hf,map_mul,map_zpow,show q d = 1 from
+    (QuotientGroup.eq_one_iff _).mpr hd, mul_one]
+  have hN : f ((w ^ r)⁻¹ * y ^ s) ∈ N := by
+    apply (QuotientGroup.eq_one_iff _).mp
+    change q (f ((w ^ r)⁻¹ * y ^ s)) = 1
+    rw [map_mul,map_inv,map_zpow,map_zpow,map_mul,map_inv,map_zpow,map_zpow,
+      qy,qw,← zpow_mul,← zpow_mul,mul_comm r s,inv_mul_cancel]
+  have hz := hzero _ hN
+  rw [map_mul,map_inv,map_zpow,map_zpow,MonoidHom.mem_ker.mp hw,one_zpow,inv_one,one_mul] at hz
+  exact False.elim (hpy ((IsMulTorsionFree.zpow_eq_one_iff_left hs).mp hz))
+
+theorem count_strict {A : Subgroup G} {l : Layers G} (h : Chain A l) (f : H →* G) (hf : Injective f)
+    (p : H →* Multiplicative ℤ) (hex : ∃ y, f y ∈ A ∧ p y ≠ 1) :
+    count (p.ker.map f) l < count f.range l := by
+  induction h with
+  | bot =>
+    obtain ⟨y,hy,hpy⟩ := hex
+    -- Injectivity is used at the bottom of the series.
+    exact False.elim (hpy (by rw [show y = 1 from hf (by rw [map_one]; exact mem_bot.mp hy),
+      map_one]))
+  | @step N l h hn x ih =>
+    have hle : p.ker.map f ≤ f.range := fun _ ⟨w,_,hw⟩ => ⟨w,hw⟩
+    rw [count,count]
+    by_cases hh : ∃ y, f y ∈ N ∧ p y ≠ 1
+    · have hlt := ih hh
+      have hmono : f.range ⊓ (zpowers x ⊔ N) ≤ N → p.ker.map f ⊓ (zpowers x ⊔ N) ≤ N :=
+        fun he => (inf_le_inf_right _ hle).trans he
+      split_ifs <;> first | omega | solve_by_elim
+    · push Not at hh
+      obtain ⟨y,hy,hpy⟩ := hex
+      have hk := kernel_falls x f p hh hy hpy
+      have hnk : ¬f.range ⊓ (zpowers x ⊔ N) ≤ N :=
+        fun he => hpy (hh y (he ⟨⟨y,rfl⟩,hy⟩))
+      rw [ite_eq_left hk, ite_eq_right hnk]
+      exact Nat.lt_succ_of_le (count_le hle l)
+
+theorem bound_of_chain {l : Layers G} (h : Chain (⊤ : Subgroup G) l)
+    (f : H →* G) (hf : Injective f) {n : ℕ} (hc : count f.range l ≤ n) :
+    Bound H n := by
+  induction n generalizing H with
+  | zero =>
+    have hone (y : H) : y = 1 := by
+      apply hf
+      rw [map_one]
+      by_contra hh
+      exact (Nat.not_lt_of_le hc) (count_pos h _ (f y) (mem_top _) ⟨y,rfl⟩ hh)
+    have : Subsingleton H := ⟨fun y z => (hone y).trans (hone z).symm⟩
+    exact inferInstanceAs (Finite H)
+  | succ n ih =>
+    intro p hp
+    obtain ⟨y,hy⟩ := hp (Multiplicative.ofAdd (1 : ℤ))
+    have hpy : p y ≠ 1 := by rw [hy]; decide
+    have hlt := count_strict h f hf p ⟨y,mem_top _,hpy⟩
+    apply ih (f.comp p.ker.subtype) (hf.comp p.ker.subtype_injective)
+    rw [MonoidHom.range_comp, Subgroup.range_subtype]
+    omega
+
+end NilBohr.Hirsch
+end
+end
+
+/-! ## HirschChain -/
+
+/-!
+# Finite cyclic refinements for finitely generated nilpotent groups
+
+If finite sets S and T generate one layer and the whole group,
+respectively, the commutators [S,T] generate the next layer. To see
+this, kill both those commutators and the layer below. In the resulting
+quotient the image of S is central, as is the image of the current layer.
+-/
+
+section
+noncomputable section
+namespace NilBohr.Hirsch
+
+open Function Subgroup Malcev
+open scoped commutatorElement
+
+variable {G : Type} [Group G]
+
+theorem normal_between {i : ℕ} {B : Subgroup G} (h : L G (i+1) ≤ B)
+    (h' : B ≤ L G i) : B.Normal :=
+  commutator_top_right_le_iff.mp ((commutator_mono h' le_rfl).trans h)
+
+private theorem generates_next {i : ℕ} {S T : Set G}
+    (hS : closure S ⊔ L G (i+1) = L G i) (hT : closure T = ⊤) :
+    closure ((fun p : G × G => ⁅p.1,p.2⁆) '' (S ×ˢ T)) ⊔ L G (i+2) = L G (i+1) := by
+  let U := (fun p : G × G => ⁅p.1,p.2⁆) '' (S ×ˢ T)
+  let N := closure U ⊔ L G (i+2)
+  have hU : closure U ≤ L G (i+1) := by
+    apply (closure_le _).mpr
+    rintro _ ⟨⟨a,b⟩,⟨ha,_⟩,rfl⟩
+    have ha' : a ∈ L G i := (show closure S ≤ L G i from le_sup_left.trans hS.le)
+      (subset_closure ha)
+    exact commutator_mem_commutator ha' (mem_top b)
+  have hN : N ≤ L G (i+1) :=
+    sup_le hU ((⊤ : Subgroup G).lowerCentralSeries_antitone (Nat.le_succ _))
+  have : N.Normal := normal_between le_sup_right hN
+  let q := QuotientGroup.mk' N
+  have center_of {x : G} (h : ∀ t ∈ T, ⁅x,t⁆ ∈ N) : q x ∈ center (G ⧸ N) := by
+    have ht : closure (q '' T) = ⊤ := by
+      rw [← MonoidHom.map_closure, hT, Subgroup.map_top]
+      exact q.range_eq_top_of_surjective (QuotientGroup.mk'_surjective N)
+    rw [← centralizer_univ, ← coe_top, ← ht, centralizer_closure]
+    apply mem_centralizer_iff_commutator_eq_one'.mpr
+    rintro _ ⟨t,ht,rfl⟩
+    rw [← map_commutatorElement]
+    exact (QuotientGroup.eq_one_iff _).mpr (h _ ht)
+  have low : L G i ≤ (center (G ⧸ N)).comap q := by
+    rw [← hS]
+    apply sup_le
+    · apply (closure_le _).mpr
+      intro x hx
+      exact center_of fun t ht => (show closure U ≤ N from le_sup_left)
+        (subset_closure ⟨(x,t),⟨hx,ht⟩,rfl⟩)
+    · intro x hx
+      exact center_of fun t _ => (show L G (i+2) ≤ N from le_sup_right)
+        (commutator_mem_commutator hx (mem_top t))
+  refine le_antisymm hN (commutator_le.mpr ?_)
+  intro a ha b _
+  apply (QuotientGroup.eq_one_iff ⁅a,b⁆).mp
+  change q ⁅a,b⁆ = 1
+  rw [map_commutatorElement,commutatorElement_eq_one_iff_mul_comm]
+  have hqa : q a ∈ center (G ⧸ N) := low ha
+  exact (mem_center_iff.mp hqa (q b)).symm
+
+theorem layer_generators (G : Type) [Group G] [Group.FG G] (i : ℕ) :
+    ∃ S : Set G, S.Finite ∧ closure S ⊔ L G (i+1) = L G i := by
+  obtain ⟨T,hT,hf⟩ := Group.fg_iff.mp (inferInstance : Group.FG G)
+  induction i with
+  | zero => exact ⟨T,hf,by rw [hT,top_sup_eq]; rfl⟩
+  | succ i ih =>
+    obtain ⟨S,hs,hS⟩ := ih
+    exact ⟨_,(hs.prod hf).image _,generates_next hS hT⟩
+
+theorem refine_layer {i : ℕ} (hl : ∃ l, Chain (L G (i+1)) l)
+    (S : Set G) (hs : S.Finite) (hm : closure S ⊔ L G (i+1) ≤ L G i) :
+    ∃ l, Chain (closure S ⊔ L G (i+1)) l := by
+  induction S, hs using Set.Finite.induction_on with
+  | empty => simpa only [Subgroup.closure_empty,bot_sup_eq] using hl
+  | @insert x S _ _ ih =>
+    have he : closure (insert x S) ⊔ L G (i+1) =
+        zpowers x ⊔ (closure S ⊔ L G (i+1)) := by
+      rw [zpowers_eq_closure,← sup_assoc,← Subgroup.closure_union, Set.singleton_union]
+    rw [he] at hm ⊢
+    have hm' := le_trans le_sup_right hm
+    obtain ⟨l,hl⟩ := ih hm'
+    exact ⟨_,hl.step (normal_between le_sup_right hm') x⟩
+
+theorem cyclic_refinement (G : Type) [Group G] [Group.FG G] [Group.IsNilpotent G] :
+    ∃ l, Chain (⊤ : Subgroup G) l := by
+  obtain ⟨d,hd⟩ := nilpotent_iff_lowerCentralSeries.mp (inferInstance : Group.IsNilpotent G)
+  have go (k i : ℕ) (he : i + k = d) : ∃ l, Chain (L G i) l := by
+    induction k generalizing i with
+    | zero =>
+      have hi : L G i = ⊥ := by rw [show i = d by omega]; exact hd
+      rw [hi]
+      exact ⟨_,.bot⟩
+    | succ k ih =>
+      obtain ⟨S,hs,hS⟩ := layer_generators G i
+      have h' := refine_layer (ih (i+1) (by omega)) S hs hS.le
+      rwa [hS] at h'
+  exact go d 0 (zero_add d)
+
+/-- The length of any sequence of successive infinite cyclic quotients
+is bounded independently of the chosen epimorphisms. -/
+theorem bounded (Γ : Type) [Group Γ] [Group.FG Γ] [Group.IsNilpotent Γ] :
+    ∃ n : ℕ, Bound Γ n := by
+  obtain ⟨l,h⟩ := cyclic_refinement Γ
+  exact ⟨_,bound_of_chain h (MonoidHom.id Γ) injective_id le_rfl⟩
+
+end NilBohr.Hirsch
+end
+end
+
+/-! ## HirschSurjection -/
+
+/-!
+# Infinite cyclic quotients
+
+An elementary proof via induction on the cyclic series in the abelian
+case. For nilpotent groups we use induction after dividing by the center.
+When the center has finite index, transfer extends a nontrivial character
+of the center to the whole group.
+-/
+
+section
+noncomputable section
+namespace NilBohr.Hirsch
+
+open Function Subgroup
+
+variable {G H : Type} [Group G] [Group H]
+
+theorem of_nontrivial_map (f : G →* Multiplicative ℤ) {x : G} (hx : f x ≠ 1) :
+    ∃ p : G →* Multiplicative ℤ, Surjective p := by
+  have hne : f.range ≠ ⊥ := by
+    intro he
+    have h : f x ∈ f.range := ⟨x,rfl⟩
+    rw [he, mem_bot] at h
+    exact hx h
+  have : Infinite f.range := IsCyclic.infinite_of_ne_bot hne
+  obtain ⟨g,hg⟩ := isCyclic_iff_exists_zpowers_eq_top.mp (inferInstance : IsCyclic f.range)
+  let e := (intEquivOfZPowersEqTop g hg).symm
+  exact ⟨e.toMonoidHom.comp f.rangeRestrict, e.surjective.comp f.rangeRestrict_surjective⟩
+
+/-- A finite-index subgroup with an infinite cyclic quotient yields
+one for the parent group if the transfer is a positive power on it. -/
+theorem extend {N : Subgroup G} (f : G →* N) (n : ℕ) (hn : 0 < n)
+    (h : ∀ y : N, f (y : G) = y ^ n) (p : N →* Multiplicative ℤ) (hp : Surjective p) :
+    ∃ q : G →* Multiplicative ℤ, Surjective q := by
+  obtain ⟨y,hy⟩ := hp (Multiplicative.ofAdd (1 : ℤ))
+  refine of_nontrivial_map (p.comp f) (x := y.val) ?_
+  rw [MonoidHom.comp_apply,h,map_pow,hy]
+  exact fun he => (show Multiplicative.ofAdd (1 : ℤ) ≠ 1 by decide)
+    ((pow_eq_one_iff_left hn.ne').mp he)
+
+theorem of_cyclic_image (f : G →* H) {y : H} (hf : f.range = zpowers y)
+    [Infinite f.range] : ∃ p : G →* Multiplicative ℤ, Surjective p := by
+  have hcyc : IsCyclic f.range := by rw [hf]; infer_instance
+  obtain ⟨g,hg⟩ := isCyclic_iff_exists_zpowers_eq_top.mp hcyc
+  let e := (intEquivOfZPowersEqTop g hg).symm
+  exact ⟨e.toMonoidHom.comp f.rangeRestrict,e.surjective.comp f.rangeRestrict_surjective⟩
+
+private theorem abelian_chain {G : Type} [CommGroup G] {K : Subgroup G}
+    {l : Layers G} (h : Chain K l) (hi : Infinite K) :
+    ∃ p : K →* Multiplicative ℤ, Surjective p := by
+  induction h with
+  | bot => exact False.elim (not_finite (↥(⊥ : Subgroup G)))
+  | @step N l h hn x ih =>
+    let B := zpowers x ⊔ N
+    let q := QuotientGroup.mk' N
+    let f := q.comp B.subtype
+    have hr : f.range = zpowers (q x) := by
+      unfold f B
+      rw [MonoidHom.range_comp, Subgroup.range_subtype, Subgroup.map_sup,
+        MonoidHom.map_zpowers, (N.map_eq_bot_iff.mpr (show N ≤ q.ker from
+          fun y hy => (QuotientGroup.eq_one_iff _).mpr hy)), sup_bot_eq]
+    rcases finite_or_infinite f.range with hfin | hinf
+    · have hiN : Infinite N := by
+        apply (finite_or_infinite _).resolve_left
+        intro hf
+        have hker : Finite f.ker := by
+          let F : f.ker → N := fun z =>
+            ⟨z.val.val, (QuotientGroup.eq_one_iff _).mp z.property⟩
+          exact Finite.of_injective F (fun _ _ he =>
+            Subtype.ext (Subtype.ext (congrArg (fun t : N => (t : G)) he)))
+        have : Finite B := (MonoidHom.finite_iff_finite_ker_range f).mpr ⟨hker,hfin⟩
+        exact not_finite B
+      obtain ⟨p,hp⟩ := ih hiN
+      let n := Nat.card f.range
+      let g : B →* N := ((powMonoidHom n).comp B.subtype).codRestrict N (by
+        intro y
+        apply (QuotientGroup.eq_one_iff _).mp
+        change f (y ^ n) = 1
+        rw [map_pow]
+        exact congrArg Subtype.val (pow_card_eq_one' (x := f.rangeRestrict y)))
+      obtain ⟨y,hy⟩ := hp (Multiplicative.ofAdd (1 : ℤ))
+      let z : B := ⟨y.val, (show N ≤ B from le_sup_right) y.property⟩
+      refine of_nontrivial_map (p.comp g) (x := z) ?_
+      rw [MonoidHom.comp_apply,show g z = y ^ n from Subtype.ext rfl,map_pow,hy]
+      exact fun he => (show Multiplicative.ofAdd (1 : ℤ) ≠ 1 by decide)
+        ((pow_eq_one_iff_left (show n ≠ 0 from Nat.card_pos.ne')).mp he)
+    · exact of_cyclic_image f hr
+
+theorem abelian (G : Type) [CommGroup G] [Group.FG G] [Infinite G] :
+    ∃ p : G →* Multiplicative ℤ, Surjective p := by
+  obtain ⟨l,h⟩ := cyclic_refinement G
+  let e : G ≃* (⊤ : Subgroup G) := Subgroup.topEquiv.symm
+  obtain ⟨p,hp⟩ := abelian_chain h (e.toEquiv.infinite_iff.mp inferInstance)
+  exact ⟨p.comp e.toMonoidHom, hp.comp e.surjective⟩
+
+open scoped IsMulCommutative in
+theorem surjection (Γ : Type) [Group Γ] [Group.FG Γ] [Group.IsNilpotent Γ] [Infinite Γ] :
+    ∃ p : Γ →* Multiplicative ℤ, Function.Surjective p := by
+  apply Group.nilpotent_center_quotient_ind
+    (P := fun G _ _ => ∀ [Group.FG G] [Infinite G],
+      ∃ p : G →* Multiplicative ℤ, Surjective p) Γ
+  · intro G _ _ _ _
+    exact False.elim (not_finite G)
+  · intro G _ _ ih _ _
+    rcases finite_or_infinite (G ⧸ center G) with hfin | hinf
+    · have hidx : (center G).FiniteIndex := finiteIndex_of_finite_quotient
+      have hc : Infinite (center G) := by
+        apply (finite_or_infinite _).resolve_left
+        intro hh
+        have : Finite G := (finite_iff_finite_and_finiteIndex _).mpr ⟨hh,hidx⟩
+        exact not_finite G
+      obtain ⟨p,hp⟩ := abelian (center G)
+      exact extend (MonoidHom.transferCenterPow G) (center G).index index_pos
+        (fun y => Subtype.ext rfl) p hp
+    · obtain ⟨p,hp⟩ := ih
+      exact ⟨p.comp (QuotientGroup.mk' _), hp.comp (QuotientGroup.mk'_surjective _)⟩
+
+end NilBohr.Hirsch
+end
+end
+
+/-! ## ComponentsIncrements -/
+
+/-!
+# Bounded increments and the upper central series
+
+Write Zₙ for the n-th term of the upper central series. Suppose
+F has bounded increments on the left and is additive on the right by
+every element of Zₙ. Translating F on the right by h in Zₙ₊₁ and
+renormalizing at 1 preserves all existing right additivity laws,
+including their values. Indeed, F turns the conjugates h⁻ʲ a hʲ
+of each such element into a bounded affine sequence in j, by induction
+on the central level of a.
+-/
+
+section
+noncomputable section
+
+namespace NilBohr.NilSystems.Components.Increments
+
+open Subgroup
+open scoped commutatorElement
+
+variable {G : Type} [Group G]
+
+def Bound (F B : G → ℝ) := ∀ x y, |F (x * y) - F y| ≤ B x
+
+def Stable (F : G → ℝ) (a : G) := ∀ x, F (x * a) = F x + F a
+
+theorem Stable.mul {F : G → ℝ} {a b : G} (ha : Stable F a) (hb : Stable F b) :
+    Stable F (a*b) := by
+  intro x
+  rw [← mul_assoc,hb,ha,hb,add_assoc]
+
+abbrev Z (G : Type) [Group G] (k : ℕ) := upperCentralSeries G k
+
+theorem conj_stable {F : G → ℝ} {k : ℕ} (hz : ∀ b ∈ Z G k, Stable F b)
+    {a : G} (ha : Stable F a) {h : G} (hh : h ∈ Z G (k+1)) :
+    Stable F (h⁻¹ * a * h) := by
+  have hc : h⁻¹ * a * h * a⁻¹ ∈ Z G k := by
+    simpa only [commutatorElement_def,inv_inv] using
+      mem_upperCentralSeries_succ_iff.mp ((Z G _).inv_mem hh) a
+  simpa using (hz _ hc).mul ha
+
+theorem bounded_linear {a b C : ℝ} (h : ∀ j : ℕ, |(j : ℝ)*a + b| ≤ C) : a = 0 := by
+  by_contra ha
+  obtain ⟨j,hj⟩ := exists_nat_gt ((C+|b|)/|a|)
+  have hl := (div_lt_iff₀ (abs_pos.mpr ha)).mp hj
+  have hu := abs_sub ((j:ℝ)*a + b) b
+  rw [add_sub_cancel_right,abs_mul,Nat.abs_cast] at hu
+  linarith [h j]
+
+theorem conj_value_aux {F B : G → ℝ} (hb : Bound F B) {k : ℕ}
+    (hz : ∀ b ∈ Z G k, Stable F b) {h : G} (hh : h ∈ Z G (k+1))
+    (l : ℕ) (a : G) (ha : Stable F a) (hl : a ∈ Z G l) :
+    ∀ j : ℕ, F ((h^j)⁻¹ * a * h^j) = F a := by
+  induction l generalizing a with
+  | zero =>
+    have he : a = 1 := Subgroup.mem_bot.mp hl
+    simp [he]
+  | succ l ih =>
+    let c := h⁻¹ * a * h * a⁻¹
+    have hc : c ∈ Z G k := by
+      simpa only [commutatorElement_def,inv_inv] using
+        mem_upperCentralSeries_succ_iff.mp ((Z G _).inv_mem hh) a
+    have hlc : c ∈ Z G l := by
+      simpa only [c,commutatorElement_def,inv_inv,mul_inv_rev,mul_assoc] using
+        (Z G _).inv_mem (mem_upperCentralSeries_succ_iff.mp hl h⁻¹)
+    have hst (j : ℕ) := conj_stable hz ha ((Z G _).pow_mem hh j)
+    have he (j : ℕ) : F ((h^j)⁻¹ * a * h^j) = (j:ℝ)*F c + F a := by
+      induction j with
+      | zero => simp
+      | succ j hj =>
+        have hid : (h^(j+1))⁻¹ * a * h^(j+1) =
+            ((h^j)⁻¹ * c * h^j) * ((h^j)⁻¹ * a * h^j) := by
+          unfold c
+          rw [pow_succ',mul_inv_rev]
+          group
+        rw [hid,hst j,ih c (hz c hc) hlc j,hj,Nat.cast_succ]
+        ring
+    have hzero : F c = 0 := by
+      apply bounded_linear (b := F a) (C := B a)
+      intro j
+      have ht := hst j (h^j)
+      rw [← mul_assoc,mul_inv_cancel_left,he] at ht
+      have hi := hb a (h^j)
+      rwa [ht,add_sub_cancel_left] at hi
+    intro j
+    rw [he,hzero,mul_zero,zero_add]
+
+theorem shift_value [Group.IsNilpotent G] {F B : G → ℝ} (hb : Bound F B) {k : ℕ}
+    (hz : ∀ b ∈ Z G k, Stable F b) {h : G} (hh : h ∈ Z G (k+1))
+    {a : G} (ha : Stable F a) (x : G) :
+    F (x * a * h) = F (x * h) + F a := by
+  obtain ⟨l,hl⟩ := Group.IsNilpotent.nilpotent G
+  have he := conj_value_aux hb hz hh l a ha (by simp [Z,hl]) 1
+  rw [pow_one] at he
+  have hs := conj_stable hz ha hh (x*h)
+  rwa [he,← mul_assoc,← mul_assoc,mul_inv_cancel_right] at hs
+
+end NilBohr.NilSystems.Components.Increments
+end
+end
+
+/-! ## ComponentsMean -/
+
+/-!
+# Averaging bounded increments in a nilpotent group
+
+We work in the compact set of normalized functions with prescribed
+increment bounds. Averaging along h preserves the additivity laws
+already imposed and adds the law for h. Compactness passes from finite
+families of elements of Zₖ₊₁ to the entire next central level.
+-/
+
+section
+noncomputable section
+
+namespace NilBohr.NilSystems.Components.Increments
+
+open Subgroup Filter Set
+open scoped Topology
+
+variable {G : Type} [Group G]
+
+def Good (B : G → ℝ) (Γ : Subgroup G) (p : Γ → ℝ) (A : Set G) : Set (G → ℝ) :=
+  {F | Bound F B ∧ F 1 = 0 ∧ (∀ a : Γ, ∀ x, F (x*a.val) = F x + p a) ∧
+    ∀ a ∈ A, Stable F a}
+
+variable {B F : G → ℝ} {Γ : Subgroup G} {p : Γ → ℝ} {A : Set G}
+
+private theorem closed_all {X : Type} {ι : Sort*} [TopologicalSpace X] {P : X → ι → Prop}
+    (h : ∀ i, IsClosed {x | P x i}) : IsClosed {x | ∀ i, P x i} := by
+  rw [show {x | ∀ i, P x i} = ⋂ i, {x | P x i} by ext; simp]
+  exact isClosed_iInter h
+
+theorem closed_stable (a : G) : IsClosed {F : G → ℝ | Stable F a} :=
+  closed_all fun x => isClosed_eq (continuous_apply (x*a))
+    ((continuous_apply x).add (continuous_apply a))
+
+theorem compact_good (B : G → ℝ) (Γ : Subgroup G) (p : Γ → ℝ) (A : Set G) :
+    IsCompact (Good B Γ p A) := by
+  have hb : IsClosed {F : G → ℝ | Bound F B} :=
+    closed_all fun x => closed_all fun y => isClosed_le
+      (((continuous_apply (x*y)).sub (continuous_apply y)).abs) continuous_const
+  have hc : IsClosed (Good B Γ p A) :=
+    hb.inter ((isClosed_eq (continuous_apply 1) continuous_const).inter
+      ((closed_all fun a => closed_all fun x => isClosed_eq (continuous_apply (x*a.val))
+        ((continuous_apply x).add continuous_const)).inter
+        (closed_all fun a => closed_all fun _ => closed_stable a)))
+  apply (isCompact_pi_infinite (fun x => isCompact_Icc (a := -(B x)) (b := B x))).of_isClosed_subset hc
+  intro F hF x
+  have hx := hF.1 x 1
+  rw [mul_one,hF.2.1,sub_zero] at hx
+  exact abs_le.mp hx
+
+def delta (F : G → ℝ) (h : G) (i : ℕ) (x : G) := F (x * h^i) - F (h^i)
+
+def mean (F : G → ℝ) (h : G) (n : ℕ) (x : G) :=
+  (∑ i ∈ Finset.range n, delta F h i x) / n
+
+theorem bound_mean (hb : Bound F B) (h : G) {n : ℕ} (hn : 0 < n) :
+    Bound (mean F h n) B := by
+  intro x y
+  have hpos : (0:ℝ) < n := by positivity
+  rw [mean,mean,← sub_div,← Finset.sum_sub_distrib,abs_div,abs_of_pos hpos,
+    div_le_iff₀ hpos]
+  refine (Finset.abs_sum_le_sum_abs _ _).trans ?_
+  calc
+    _ ≤ ∑ _i ∈ Finset.range n, B x := by
+      apply Finset.sum_le_sum
+      intro i _
+      rw [delta,delta,sub_sub_sub_cancel_right,mul_assoc]
+      exact hb _ _
+    _ = B x * n := by simp [mul_comm]
+
+theorem mean_delta (F : G → ℝ) (h x : G) (n : ℕ) :
+    mean F h n (x*h) - mean F h n h - mean F h n x =
+      (delta F h n x - delta F h 0 x) / n := by
+  unfold mean
+  rw [← sub_div,← sub_div,← Finset.sum_sub_distrib]
+  have hd (i : ℕ) : delta F h i (x*h) - delta F h i h = delta F h (i+1) x := by
+    unfold delta
+    rw [pow_succ',mul_assoc,sub_sub_sub_cancel_right]
+  simp_rw [hd]
+  have he := (Finset.sum_range_succ (fun i => delta F h i x) n).symm.trans
+    (Finset.sum_range_succ' (fun i => delta F h i x) n)
+  congr 1
+  linarith
+
+theorem tendsto_delta (hb : Bound F B) (h x : G) :
+    Tendsto (fun n => mean F h n (x*h) - mean F h n h - mean F h n x) atTop (𝓝 0) := by
+  simp_rw [mean_delta]
+  have hl := tendsto_const_div_atTop_nhds_zero_nat (-(2*B x))
+  have hu := tendsto_const_div_atTop_nhds_zero_nat (2*B x)
+  have he (n : ℕ) : |delta F h n x - delta F h 0 x| ≤ 2*B x := by
+    rw [two_mul]
+    exact (abs_sub _ _).trans (add_le_add (hb x _) (hb x _))
+  exact tendsto_of_tendsto_of_tendsto_of_le_of_le hl hu
+    (fun n => div_le_div_of_nonneg_right (abs_le.mp (he n)).1 (by positivity))
+    (fun n => div_le_div_of_nonneg_right (abs_le.mp (he n)).2 (by positivity))
+
+variable [Group.IsNilpotent G]
+
+theorem mean_stable (hb : Bound F B) {k : ℕ} (hz : ∀ b ∈ Z G k, Stable F b)
+    {h : G} (hh : h ∈ Z G (k+1)) {a : G} (ha : Stable F a)
+    {n : ℕ} (hn : 0 < n) (x : G) :
+    mean F h n (x*a) = mean F h n x + F a := by
+  have hd (i : ℕ) : delta F h i (x*a) = delta F h i x + F a := by
+    unfold delta
+    rw [shift_value hb hz ((Z G _).pow_mem hh i) ha x]
+    ring
+  unfold mean
+  simp_rw [hd,Finset.sum_add_distrib,add_div]
+  have hne : (n:ℝ) ≠ 0 := by positivity
+  simp [hne]
+
+theorem mean_good (hf : F ∈ Good B Γ p A) {k : ℕ} (hz : (Z G k : Set G) ⊆ A)
+    {h : G} (hh : h ∈ Z G (k+1)) {n : ℕ} (hn : 0 < n) :
+    mean F h n ∈ Good B Γ p A := by
+  have hfix : ∀ b ∈ Z G k, Stable F b := fun b hb => hf.2.2.2 b (hz hb)
+  have hzero : mean F h n 1 = 0 := by simp [mean,delta]
+  refine ⟨bound_mean hf.1 h hn,hzero,?_,?_⟩
+  · intro a x
+    have he : F a.val = p a := by simpa [hf.2.1] using hf.2.2.1 a 1
+    have hs : Stable F a.val := by intro y; rw [he,hf.2.2.1 a]
+    rw [mean_stable hf.1 hfix hh hs hn x,he]
+  · intro a ha x
+    have he := mean_stable hf.1 hfix hh (hf.2.2.2 a ha) hn
+    have hval := he 1
+    rw [one_mul,hzero,zero_add] at hval
+    rw [he,hval]
+
+theorem add_one (hf : F ∈ Good B Γ p A) {k : ℕ} (hz : (Z G k : Set G) ⊆ A)
+    {h : G} (hh : h ∈ Z G (k+1)) :
+    (Good B Γ p (insert h A)).Nonempty := by
+  let L := Ultrafilter.of (atTop : Filter ℕ)
+  have hL : (L : Filter ℕ) ≤ atTop := Ultrafilter.of_le _
+  have he : ∀ᶠ n in (L : Filter ℕ), mean F h n ∈ Good B Γ p A :=
+    ((eventually_gt_atTop 0).filter_mono hL).mono fun _ hn => mean_good hf hz hh hn
+  obtain ⟨f,hf',ht⟩ := (compact_good B Γ p A).ultrafilter_le_nhds'
+    (L.map (mean F h)) he
+  have hc : Tendsto (mean F h) L (𝓝 f) := ht
+  have ha := tendsto_pi_nhds.mp hc
+  refine ⟨f,hf'.1,hf'.2.1,hf'.2.2.1,?_⟩
+  intro a ha'
+  rcases ha' with rfl|ha'
+  · intro x
+    have hl := tendsto_nhds_unique (((ha (x*a)).sub (ha a)).sub (ha x))
+      ((tendsto_delta hf.1 a x).mono_left hL)
+    linarith
+  · exact hf'.2.2.2 _ ha'
+
+theorem add_level {k : ℕ} (hf : (Good B Γ p (Z G k)).Nonempty) :
+    (Good B Γ p (Z G (k+1))).Nonempty := by
+  classical
+  let H := Z G (k+1)
+  have hfin (s : Finset H) :
+      (Good B Γ p ((Z G k : Set G) ∪ (Subtype.val '' (s : Set H)))).Nonempty := by
+    induction s using Finset.induction_on with
+    | empty => simpa using hf
+    | @insert h s _ ih =>
+      rw [Finset.coe_insert,image_insert_eq,union_insert]
+      obtain ⟨f,hf⟩ := ih
+      exact add_one hf subset_union_left h.property
+  obtain ⟨f,hf',hs⟩ := (compact_good B Γ p (Z G k)).inter_iInter_nonempty
+    (fun a : H => {f | Stable f a.val}) (fun a => closed_stable _) (by
+      intro s
+      obtain ⟨f,hb,h1,hp,ha⟩ := hfin s
+      refine ⟨f,⟨hb,h1,hp,fun a h => ha a (Or.inl h)⟩,?_⟩
+      exact mem_iInter₂.mpr fun a h => ha _ (Or.inr ⟨a,h,rfl⟩))
+  exact ⟨f,hf'.1,hf'.2.1,hf'.2.2.1,fun a h => mem_iInter.mp hs (⟨a,h⟩ : H)⟩
+
+theorem additive (hf : Bound F B) (h1 : F 1 = 0)
+    (hp : ∀ a : Γ, ∀ x, F (x*a.val) = F x + p a) :
+    ∃ f : G → ℝ, (∀ x, |f x| ≤ B x) ∧ (∀ x y, f (x*y) = f x + f y) ∧ ∀ a : Γ, f a.val = p a := by
+  have h (k : ℕ) : (Good B Γ p (Z G k)).Nonempty := by
+    induction k with
+    | zero =>
+      refine ⟨F,hf,h1,hp,?_⟩
+      intro a ha x
+      rw [show a = 1 from mem_bot.mp ha,mul_one,h1,add_zero]
+    | succ _ ih => exact add_level ih
+  obtain ⟨k,hk⟩ := Group.IsNilpotent.nilpotent G
+  obtain ⟨f,hb,h0,hval,ha⟩ := h k
+  refine ⟨f,?_,fun x y => ha y (by simp [Z,hk]) x,?_⟩
+  · intro x
+    simpa [h0] using hb x 1
+  · intro a
+    simpa [h0] using hval a 1
+
+end NilBohr.NilSystems.Components.Increments
+end
+end
+
+/-! ## ComponentsExtension -/
+
+/-!
+# Extending homomorphisms of uniform lattices to the real line
+
+A section with relatively compact image gives an equivariant function
+on the group, with bounded increments uniformly over compact sets.
+The nilpotent averaging argument then produces an additive extension
+with the same bounds. Local boundedness implies continuity.
+-/
+
+section
+noncomputable section
+
+namespace NilBohr.NilSystems.Components
+
+open Set Filter Function
+open scoped Topology Pointwise
+
+variable {G : Type} [Group G] [TopologicalSpace G] [IsTopologicalGroup G]
+
+namespace Increments
+
+theorem cont_of_bdd (f : G →* Multiplicative ℝ) {K : Set G} (hk : K ∈ 𝓝 (1 : G))
+    (C : ℝ) (hb : ∀ x ∈ K, |(f x).toAdd| ≤ C) : Continuous f := by
+  apply continuous_of_tendsto_nhds_one f
+  change Tendsto (fun x => (f x).toAdd) (𝓝 1) (𝓝 0)
+  apply Metric.tendsto_nhds.mpr
+  intro ε he
+  obtain ⟨n,hn⟩ := exists_nat_gt (C/ε)
+  have hu := (div_lt_iff₀ he).mp hn
+  have hc : Continuous (fun x : G => x^n) := continuous_id.pow n
+  have hp : ∀ᶠ x in 𝓝 (1 : G), x^n ∈ K :=
+    hc.continuousAt (by simpa using hk)
+  filter_upwards [hp] with x hx
+  rw [Real.dist_eq,sub_zero]
+  have hl := hb _ hx
+  rw [map_pow,toAdd_pow,nsmul_eq_mul,abs_mul,Nat.abs_cast] at hl
+  by_contra! h
+  exact (not_lt_of_ge (mul_le_mul_of_nonneg_left h (Nat.cast_nonneg n))) (hl.trans_lt hu)
+
+variable [T2Space G] (Γ : Subgroup G) [DiscreteTopology Γ]
+
+theorem bounded_section {K : Set G} (hk : IsCompact K) (p : Γ → ℝ)
+    (hp : ∀ a b, p (a*b) = p a + p b) (a : G → Γ)
+    (ha : ∀ x : G, x*(a x).val⁻¹ ∈ K) (D : Set G) (hd : IsCompact D) :
+    ∃ C : ℝ, ∀ x ∈ D, ∀ y : G, |p (a (x*y)) - p (a y)| ≤ C := by
+  let E := K⁻¹ * (D*K)
+  have he : IsCompact E := hk.inv.mul (hd.mul hk)
+  have hi : IsDiscrete (Γ : Set G) := ⟨inferInstanceAs (DiscreteTopology Γ)⟩
+  have hf : (E ∩ (Γ : Set G)).Finite :=
+    (he.inter_right Subgroup.isClosed_of_discreteTopology).finite (hi.mono inter_subset_right)
+  let S := (Subtype.val : Γ → G) ⁻¹' (E ∩ (Γ : Set G))
+  have hs : S.Finite := hf.preimage Subtype.val_injective.injOn
+  obtain ⟨C,hc⟩ := (hs.image (fun b => |p b|)).bddAbove
+  refine ⟨C,?_⟩
+  intro x hx y
+  let b := a (x*y) * (a y)⁻¹
+  have hb : b ∈ S := by
+    refine ⟨?_,b.property⟩
+    have he' : b.val = (x*y * (a (x*y)).val⁻¹)⁻¹ * (x * (y*(a y).val⁻¹)) := by
+      change (a (x*y)).val * (a y).val⁻¹ = _
+      group
+    rw [he']
+    exact mul_mem_mul (inv_mem_inv.mpr (ha _)) (mul_mem_mul hx (ha _))
+  have hx' : p b = p (a (x*y)) - p (a y) := by
+    have he' := hp b (a y)
+    rw [show b*a y = a (x*y) from inv_mul_cancel_right _ _] at he'
+    exact eq_sub_of_add_eq he'.symm
+  exact hc ⟨b,hb,congrArg abs hx'⟩
+
+omit [IsTopologicalGroup G] [T2Space G] [DiscreteTopology Γ] in
+theorem section_coords {K : Set G}
+    (hcov : ∀ x : G, ∃ u ∈ interior K, ∃ b ∈ Γ, u * b = x) :
+    ∃ a : G → Γ, (∀ x : G, x*(a x).val⁻¹ ∈ K) ∧
+      ∀ b : Γ, ∀ x, a (x*b.val) = a x * b := by
+  have he (q : G ⧸ Γ) : ∃ u ∈ K, (u : G ⧸ Γ) = q := by
+    obtain ⟨x,rfl⟩ := QuotientGroup.mk_surjective q
+    obtain ⟨u,hu,b,hb,rfl⟩ := hcov x
+    exact ⟨u,interior_subset hu,QuotientGroup.eq.mpr (by rw [inv_mul_cancel_left]; exact hb)⟩
+  choose u hu he using he
+  let a (x : G) : Γ := ⟨(u (x : G ⧸ Γ))⁻¹ * x,QuotientGroup.eq.mp (he _)⟩
+  refine ⟨a,?_,?_⟩
+  · intro x
+    change x * ((u (x : G ⧸ Γ))⁻¹ * x)⁻¹ ∈ K
+    rw [mul_inv_rev,inv_inv,mul_inv_cancel_left]
+    exact hu _
+  · intro b x
+    have hq : (x : G ⧸ Γ) = (↑(x*b.val) : G ⧸ Γ) :=
+      QuotientGroup.eq.mpr (by rw [inv_mul_cancel_left]; exact b.property)
+    apply Subtype.ext
+    change (u (↑(x*b.val) : G ⧸ Γ))⁻¹ * (x*b.val) = ((u (x : G ⧸ Γ))⁻¹*x) * b.val
+    rw [← hq,mul_assoc]
+
+end Increments
+
+open Increments
+
+/-- Extend a homomorphism of a uniform lattice into the additive
+integers to a continuous real homomorphism of the whole nilpotent
+group. The construction works without connectedness. -/
+theorem extend_lattice [T2Space G] [LocallyCompactSpace G] [Group.IsNilpotent G]
+    (Γ : Subgroup G) [DiscreteTopology Γ] [CompactSpace (G ⧸ Γ)] (p : Γ →* Multiplicative ℤ) :
+    ∃ f : G →* Multiplicative ℝ, Continuous f ∧ ∀ a : Γ, (f a.val).toAdd = ((p a).toAdd : ℝ) := by
+  classical
+  let q (a : Γ) := ((p a).toAdd : ℝ)
+  have hq (a b : Γ) : q (a*b) = q a + q b := by
+    simp [q]
+  obtain ⟨K,hk,h1,hcov⟩ := covering_set Γ
+  obtain ⟨a,ha,he⟩ := section_coords Γ hcov
+  let F (x : G) := q (a x) - q (a 1)
+  have h0 : F 1 = 0 := sub_self _
+  have hF (b : Γ) (x : G) : F (x*b.val) = F x + q b := by
+    unfold F
+    rw [he,hq]
+    ring
+  obtain ⟨C,hc⟩ := bounded_section Γ hk q hq a ha K hk
+  choose B hb using fun x : G =>
+    bounded_section Γ hk q hq a ha {x} isCompact_singleton
+  let D (x : G) := if x ∈ K then C else B x
+  have hd : Bound F D := by
+    intro x y
+    unfold F D
+    rw [sub_sub_sub_cancel_right]
+    split
+    · exact hc x ‹_› y
+    · exact hb x x rfl y
+  obtain ⟨f,hb',hf,he'⟩ := additive hd h0 hF
+  have hzero : f 1 = 0 := by
+    have hi := hf 1 1
+    rw [mul_one] at hi
+    linarith
+  let g : G →* Multiplicative ℝ :=
+    { toFun := fun x => Multiplicative.ofAdd (f x)
+      map_one' := by rw [hzero]; rfl
+      map_mul' := fun x y => by rw [hf]; rfl }
+  refine ⟨g,cont_of_bdd g (mem_interior_iff_mem_nhds.mp h1) C ?_,he'⟩
+  intro x hx
+  exact (hb' x).trans (le_of_eq (ite_eq_left hx))
+
+end NilBohr.NilSystems.Components
+end
+end
+
+/-! ## ComponentsKernel -/
+
+/-!
+# Splitting off a real coordinate from a nilpotent lattice
+
+A nonzero continuous real homomorphism admits a continuous homomorphic
+section: it is nonzero on some small one-parameter subgroup, then we
+rescale the latter. The kernel inherits the contracting square root and
+is connected as a retract. On the lattice, integrality bounds the number
+of translates needed for a compact system of representatives.
+-/
+
+section
+noncomputable section
+
+namespace NilBohr.NilSystems.Components
+
+open Set Filter Function Topology
+open scoped Topology Pointwise
+
+variable {G : Type} [Group G] [TopologicalSpace G] [IsTopologicalGroup G]
+    {f : G →* Multiplicative ℝ}
+
+namespace Split
+
+theorem flow_section [ConnectedSpace G] [LocallyCompactSpace G] [T2Space G]
+    (hf : Continuous f) (hne : ∃ a, f a ≠ 1) (R : LocalRoots G) :
+    ∃ σ : Multiplicative ℝ →* G, Continuous σ ∧ ∀ t, f (σ t) = t := by
+  obtain ⟨W,hw,hw'⟩ := R.one_parameter
+  have hex : ∃ x ∈ W, f x ≠ 1 := by
+    by_contra! h
+    have ho : IsOpen (f.ker : Set G) := f.ker.isOpen_of_mem_nhds (g := 1)
+      (mem_of_superset hw h)
+    have hc : IsClopen (f.ker : Set G) := ⟨f.ker.isClosed_of_isOpen ho,ho⟩
+    have ht := hc.eq_univ ⟨1,f.ker.one_mem⟩
+    obtain ⟨x,hx⟩ := hne
+    exact hx (show x ∈ (f.ker : Set G) by rw [ht]; trivial)
+  obtain ⟨x,hx,hn⟩ := hex
+  obtain ⟨φ,hφ,he⟩ := hw' x hx
+  let q : ℝ →+ ℝ :=
+    { toFun := fun t => (f (φ (Multiplicative.ofAdd t))).toAdd
+      map_zero' := by simp
+      map_add' := fun t u => by simp }
+  have hq : Continuous q := hf.comp hφ
+  have hq1 : q 1 ≠ 0 := by
+    change (f (φ (Multiplicative.ofAdd 1))).toAdd ≠ 0
+    rw [he]
+    exact hn
+  let d : Multiplicative ℝ →* Multiplicative ℝ :=
+    { toFun := fun t => Multiplicative.ofAdd (t.toAdd / q 1)
+      map_one' := by simp
+      map_mul' := fun t u => by simp [add_div] }
+  have hd : Continuous d := (continuous_id : Continuous (id : ℝ → ℝ)).div_const _
+  refine ⟨φ.comp d,hφ.comp hd,?_⟩
+  intro t
+  have hs := map_real_smul q hq (t.toAdd / q 1) 1
+  rw [smul_eq_mul,mul_one,smul_eq_mul,div_mul_cancel₀ _ hq1] at hs
+  exact hs
+
+variable {σ : Multiplicative ℝ →* G}
+
+def project (hs : ∀ t, f (σ t) = t) (x : G) : f.ker :=
+  ⟨(σ (f x))⁻¹ * x, by rw [MonoidHom.mem_ker,map_mul,map_inv,hs,inv_mul_cancel]⟩
+
+omit [TopologicalSpace G] [IsTopologicalGroup G] in
+theorem project_id (hs : ∀ t, f (σ t) = t) (x : f.ker) : project hs x.val = x := by
+  apply Subtype.ext
+  change (σ (f x.val))⁻¹ * x.val = x.val
+  rw [show f x.val = 1 from x.property,map_one,inv_one,one_mul]
+
+theorem project_cont (hf : Continuous f) (hc : Continuous σ) (hs : ∀ t, f (σ t) = t) :
+    Continuous (project hs) :=
+  ((hc.comp hf).inv.mul continuous_id).subtype_mk _
+
+theorem kernel_roots (hf : Continuous f) (hc : Continuous σ) (hs : ∀ t, f (σ t) = t)
+    (R : LocalRoots G) : Nonempty (LocalRoots f.ker) := by
+  let U := (Subtype.val : f.ker → G) ⁻¹' R.U
+  let s (x : f.ker) := project hs (R.s x.val)
+  have he (x : f.ker) (hx : x ∈ U) : (s x).val = R.s x.val := by
+    have hmem : R.s x.val ∈ f.ker := by
+      have h := congrArg f (R.sq _ hx)
+      rw [map_mul,show f x.val = 1 from x.property] at h
+      have h' := congrArg Multiplicative.toAdd h
+      rw [toAdd_mul,toAdd_one] at h'
+      change (f (R.s x.val)).toAdd = 0
+      linarith
+    exact congrArg Subtype.val (project_id hs ⟨_,hmem⟩)
+  have hm : MapsTo s U U := by
+    intro x hx
+    change (s x).val ∈ R.U
+    rw [he x hx]
+    exact R.maps hx
+  have hi (x : f.ker) (hx : x ∈ U) (n : ℕ) : (s^[n] x).val = R.s^[n] x.val := by
+    induction n with
+    | zero => rfl
+    | succ n ih => rw [iterate_succ_apply',iterate_succ_apply',he _ (hm.iterate n hx),ih]
+  refine ⟨{
+    U := U
+    s := s
+    ho := R.ho.preimage continuous_subtype_val
+    h1 := R.h1
+    cont := (project_cont hf hc hs).comp_continuousOn
+      (R.cont.comp continuous_subtype_val.continuousOn (fun _ hx => hx))
+    maps := hm
+    sq := ?_
+    inj := ?_
+    shrink := ?_
+  }⟩
+  · intro x hx
+    apply Subtype.ext
+    change (s x).val * (s x).val = x.val
+    rw [he _ hx,R.sq _ hx]
+  · intro x hx y hy he
+    exact Subtype.ext (R.inj hx hy (congrArg Subtype.val he))
+  · intro V hv
+    obtain ⟨W,hw,hv'⟩ := (mem_nhds_subtype _ _ _).mp hv
+    filter_upwards [R.shrink W hw] with n hn
+    intro x hx
+    apply hv'
+    change (s^[n] x).val ∈ W
+    rw [hi _ hx]
+    exact hn hx
+
+variable {Γ : Subgroup G} {p : Γ →* Multiplicative ℤ}
+
+omit [TopologicalSpace G] [IsTopologicalGroup G] in
+theorem kernel_equiv (he : ∀ a : Γ, (f a.val).toAdd = ((p a).toAdd : ℝ)) :
+    Nonempty (p.ker ≃* Γ.subgroupOf f.ker) := by
+  have hm (a : Γ) : a ∈ p.ker ↔ a.val ∈ f.ker := by
+    change (p a).toAdd = 0 ↔ (f a.val).toAdd = 0
+    rw [he,Int.cast_eq_zero]
+  refine ⟨{
+    toFun := fun a => ⟨⟨a.val.val,(hm a.val).mp a.property⟩,a.val.property⟩
+    invFun := fun a => ⟨⟨a.val.val,a.property⟩,(hm _).mpr a.val.property⟩
+    left_inv := fun _ => rfl
+    right_inv := fun _ => rfl
+    map_mul' := fun _ _ => rfl
+  }⟩
+
+theorem compact_kernel [LocallyCompactSpace G] [CompactSpace (G ⧸ Γ)]
+    (hp : Surjective p) (hf : Continuous f) (he : ∀ a : Γ, (f a.val).toAdd = ((p a).toAdd : ℝ))
+    (hc : Continuous σ) (hs : ∀ t, f (σ t) = t) :
+    CompactSpace (f.ker ⧸ Γ.subgroupOf f.ker) := by
+  obtain ⟨K,hk,_,hcov⟩ := covering_set Γ
+  have hcont : Continuous (fun x : G => |(f x).toAdd|) := (show Continuous
+    (fun x : G => (f x).toAdd) from hf).abs
+  obtain ⟨C,hC⟩ := hk.bddAbove_image hcont.continuousOn
+  choose g hg using (fun i : ℤ => hp (Multiplicative.ofAdd i))
+  let S := Icc (-⌈C⌉) ⌈C⌉
+  let D := (fun i => (g i).val) '' S
+  have hd : IsCompact D := ((Set.finite_Icc _ _).image _).isCompact
+  let q : f.ker → f.ker ⧸ Γ.subgroupOf f.ker := QuotientGroup.mk
+  have hfull : (q ∘ project hs) '' (K*D) = univ := by
+    apply eq_univ_of_forall
+    intro y
+    obtain ⟨x,rfl⟩ := QuotientGroup.mk_surjective y
+    obtain ⟨u,hu,b,hb,hx⟩ := hcov x.val
+    let a : Γ := ⟨b,hb⟩
+    let i := (p a).toAdd
+    have heq : (f u).toAdd + (i : ℝ) = 0 := by
+      rw [show (i : ℝ) = (f b).toAdd from (he a).symm,← toAdd_mul,← map_mul,hx]
+      exact congrArg Multiplicative.toAdd (show f x.val = 1 from x.property)
+    have hi : i ∈ S := by
+      have hle : |(f u).toAdd| ≤ C := hC ⟨u,interior_subset hu,rfl⟩
+      have hl := abs_le.mp (hle.trans (Int.le_ceil C))
+      constructor
+      · exact_mod_cast (show -((⌈C⌉ : ℤ) : ℝ) ≤ (i:ℝ) by linarith)
+      · exact_mod_cast (show (i:ℝ) ≤ ((⌈C⌉ : ℤ) : ℝ) by linarith)
+    have hm : u * (g i).val ∈ f.ker := by
+      change (f (u * (g i).val)).toAdd = 0
+      rw [map_mul,toAdd_mul,he,hg]
+      exact heq
+    let z : f.ker := ⟨u * (g i).val,hm⟩
+    refine ⟨z.val,mul_mem_mul (interior_subset hu) (show (g i).val ∈ D from ⟨i,hi,rfl⟩),?_⟩
+    rw [comp_apply,project_id]
+    apply QuotientGroup.eq.mpr
+    change (u * (g i).val)⁻¹ * x.val ∈ Γ
+    rw [← hx,mul_inv_rev,mul_assoc,inv_mul_cancel_left]
+    exact Γ.mul_mem (Γ.inv_mem (g i).property) hb
+  rw [← isCompact_univ_iff,← hfull]
+  exact (hk.mul hd).image (QuotientGroup.continuous_mk.comp (project_cont hf hc hs))
+
+end Split
+
+open Split
+
+theorem kernel [ConnectedSpace G] [LocallyCompactSpace G] [T2Space G]
+    (Γ : Subgroup G) [CompactSpace (G ⧸ Γ)] (p : Γ →* Multiplicative ℤ) (hp : Surjective p)
+    (f : G →* Multiplicative ℝ) (hf : Continuous f) (he : ∀ a : Γ, (f a.val).toAdd = ((p a).toAdd : ℝ))
+    (R : LocalRoots G) :
+    ∃ σ : Multiplicative ℝ →* G, Continuous σ ∧ (∀ t, f (σ t) = t) ∧ ConnectedSpace f.ker ∧
+      LocallyCompactSpace f.ker ∧ CompactSpace (f.ker ⧸ Γ.subgroupOf f.ker) ∧
+      Nonempty (LocalRoots f.ker) ∧ Nonempty (p.ker ≃* Γ.subgroupOf f.ker) := by
+  obtain ⟨a,ha⟩ := hp (Multiplicative.ofAdd 1)
+  have hn : f a.val ≠ 1 := by
+    change (f a.val).toAdd ≠ 0
+    rw [he,ha]
+    simp
+  obtain ⟨σ,hc,hs⟩ := flow_section hf ⟨a.val,hn⟩ R
+  have hsur : Surjective (project hs) := fun x => ⟨x.val,project_id hs x⟩
+  have hclosed : IsClosed (f.ker : Set G) := isClosed_eq hf continuous_const
+  exact ⟨σ,hc,hs,hsur.connectedSpace (project_cont hf hc hs),hclosed.locallyCompactSpace,
+    compact_kernel hp hf he hc hs,kernel_roots hf hc hs R,kernel_equiv he⟩
+
+end NilBohr.NilSystems.Components
+end
+end
+
+/-! ## ComponentsGlobal -/
+
+/-!
+# Global one-parameter subgroups
+
+Say that x admits small roots when each neighborhood of 1 contains
+a 2ⁿ-th root of x for all sufficiently large n. This property passes
+to quotients. For the reverse step, the last lower central subgroup
+is generated by commutators [z,g] with g small, as g ↦ [z,g] is a
+homomorphism and the group is connected. Their small roots can also
+be chosen central. This lets us lift small roots through the last
+lower central subgroup without requiring it to be closed.
+-/
+
+section
+noncomputable section
+
+namespace NilBohr.NilSystems.Components.LocalRoots
+
+open Filter Function Subgroup
+open Set hiding center mem_center_iff
+open scoped Topology Pointwise commutatorElement
+
+variable {G : Type} [Group G] [TopologicalSpace G]
+
+def Small (x : G) : Prop :=
+  ∀ V ∈ 𝓝 (1 : G), ∀ᶠ n : ℕ in atTop, ∃ a ∈ V, a^(2^n) = x
+
+def Central (x : G) : Prop :=
+  ∀ V ∈ 𝓝 (1 : G), ∀ᶠ n : ℕ in atTop, ∃ a ∈ V, a ∈ center G ∧ a^(2^n) = x
+
+theorem small_one : Small (1 : G) := by
+  intro V hv
+  exact Eventually.of_forall fun _ => ⟨1,mem_of_mem_nhds hv,one_pow _⟩
+
+variable [IsTopologicalGroup G]
+
+theorem Small.pow {x : G} (hx : Small x) (k : ℕ) : Small (x^k) := by
+  intro V hv
+  have he : (fun a : G => a^k) ⁻¹' V ∈ 𝓝 (1 : G) :=
+    (continuous_id.pow k).continuousAt (by simpa using hv)
+  filter_upwards [hx _ he] with n hn
+  obtain ⟨a,ha,he⟩ := hn
+  exact ⟨a^k,ha,by rw [← pow_mul,Nat.mul_comm,pow_mul,he]⟩
+
+theorem Small.mul_central {x y : G} (hx : Small x) (hy : Central y) : Small (x*y) := by
+  intro V hv
+  obtain ⟨U,ho,h1,hs⟩ := exists_open_nhds_one_mul_subset hv
+  filter_upwards [hx _ (ho.mem_nhds h1),hy _ (ho.mem_nhds h1)] with n ha hb
+  obtain ⟨a,ha,he⟩ := ha
+  obtain ⟨b,hb,hc,hf⟩ := hb
+  exact ⟨a*b,hs (mul_mem_mul ha hb),by
+    rw [(show Commute a b from mem_center_iff.mp hc a).mul_pow,he,hf]⟩
+
+def centralRoots (G : Type) [Group G] [TopologicalSpace G] [IsTopologicalGroup G] : Subgroup G where
+  carrier := {x | Central x}
+  one_mem' := by
+    intro V hv
+    exact Eventually.of_forall fun _ => ⟨1,mem_of_mem_nhds hv,one_mem _,one_pow _⟩
+  mul_mem' := by
+    intro x y hx hy V hv
+    obtain ⟨U,ho,h1,hs⟩ := exists_open_nhds_one_mul_subset hv
+    filter_upwards [hx _ (ho.mem_nhds h1),hy _ (ho.mem_nhds h1)] with n ha hb
+    obtain ⟨a,ha,hc,he⟩ := ha
+    obtain ⟨b,hb,hd,hf⟩ := hb
+    exact ⟨a*b,hs (mul_mem_mul ha hb),mul_mem hc hd,by
+      rw [(show Commute a b from mem_center_iff.mp hd a).mul_pow,he,hf]⟩
+  inv_mem' := by
+    intro x hx V hv
+    have hu : (fun a : G => a⁻¹) ⁻¹' V ∈ 𝓝 (1 : G) := continuous_inv.continuousAt (by rwa [inv_one])
+    filter_upwards [hx _ hu] with n ha
+    obtain ⟨a,ha,hc,he⟩ := ha
+    exact ⟨a⁻¹,ha,inv_mem hc,by rw [inv_pow,he]⟩
+
+variable [ConnectedSpace G]
+
+theorem small_to_central (h : ∀ᶠ x in 𝓝 (1 : G), Small x)
+    (q : G →* G) (hc : Continuous q) (hz : ∀ x, q x ∈ center G) :
+    ∀ x : G, Central (q x) := by
+  let P := (centralRoots G).comap q
+  have ho : IsOpen (P : Set G) := by
+    apply P.isOpen_of_mem_nhds (g := 1)
+    apply mem_of_superset h
+    intro x hx V hv
+    have hu : q ⁻¹' V ∈ 𝓝 (1 : G) := hc.continuousAt (by rwa [map_one])
+    filter_upwards [hx _ hu] with n ha
+    obtain ⟨a,ha,he⟩ := ha
+    exact ⟨q a,ha,hz a,by rw [← map_pow,he]⟩
+  have hc' : IsClopen (P : Set G) := ⟨P.isClosed_of_isOpen ho,ho⟩
+  intro x
+  exact show x ∈ (P : Set G) by rw [hc'.eq_univ ⟨1,P.one_mem⟩]; trivial
+
+abbrev Lower (G : Type) [Group G] (n : ℕ) := (⊤ : Subgroup G).lowerCentralSeries n
+
+theorem last_central (h : ∀ᶠ x in 𝓝 (1 : G), Small x)
+    (n : ℕ) (he : Lower G (n+1) = ⊥) : Lower G n ≤ centralRoots G := by
+  have hz (a : G) (ha : a ∈ Lower G n) : a ∈ center G := by
+    apply mem_center_iff.mpr
+    intro b
+    have hmem : ⁅a,b⁆ ∈ Lower G (n+1) := commutator_mem_commutator ha (mem_top b)
+    rw [he,Subgroup.mem_bot] at hmem
+    exact (commutatorElement_eq_one_iff_commute.mp hmem).symm
+  cases n with
+  | zero =>
+    exact fun a _ => small_to_central h (MonoidHom.id G) continuous_id (fun b => hz b (mem_top _)) a
+  | succ n =>
+    apply commutator_le.mpr
+    intro a ha b _
+    have hc (y : G) : ⁅a,y⁆ ∈ center G := hz _ (commutator_mem_commutator ha (mem_top y))
+    let q : G →* G :=
+      { toFun := fun y => ⁅a,y⁆
+        map_one' := by simp [commutatorElement_def]
+        map_mul' := fun y z => by
+          rw [commutatorElement_mul_right_eq_mul_conj,mul_assoc _ y,
+            mem_center_iff.mp (hc z) y,← mul_assoc,mul_inv_cancel_right] }
+    have hq : Continuous q := by
+      change Continuous (fun y => a*y*a⁻¹*y⁻¹)
+      exact ((continuous_const.mul continuous_id).mul continuous_const).mul continuous_inv
+    exact small_to_central h q hq hc b
+
+omit [ConnectedSpace G] in
+theorem descend (h : ∀ᶠ x in 𝓝 (1 : G), Small x) (N : Subgroup G) [N.Normal] :
+    ∀ᶠ x in 𝓝 (1 : G ⧸ N), Small x := by
+  let q := QuotientGroup.mk' N
+  have ho : IsOpenMap q := QuotientGroup.isOpenMap_coe
+  have hc : Continuous q := QuotientGroup.continuous_mk
+  have hi : q '' {x : G | Small x} ∈ 𝓝 (1 : G ⧸ N) := by
+    rw [← map_one q]
+    exact ho.image_mem_nhds h
+  filter_upwards [hi] with x hx
+  obtain ⟨x,hx,rfl⟩ := hx
+  intro V hv
+  have hu : q ⁻¹' V ∈ 𝓝 (1 : G) := hc.continuousAt (by rwa [map_one])
+  filter_upwards [hx _ hu] with n hn
+  obtain ⟨a,ha,he⟩ := hn
+  exact ⟨q a,ha,by rw [← map_pow,he]⟩
+
+omit [ConnectedSpace G] in
+theorem ascend (h : ∀ᶠ x in 𝓝 (1 : G), Small x) (N : Subgroup G) [N.Normal]
+    (hc : N ≤ centralRoots G) (hall : ∀ x : G ⧸ N, Small x) (x : G) : Small x := by
+  let q := QuotientGroup.mk' N
+  have ho : IsOpenMap q := QuotientGroup.isOpenMap_coe
+  have hi : q '' {x : G | Small x} ∈ 𝓝 (1 : G ⧸ N) := by
+    rw [← map_one q]
+    exact ho.image_mem_nhds h
+  obtain ⟨n,y,⟨a,ha,rfl⟩,he⟩ := (hall (q x) _ hi).exists
+  rw [← map_pow] at he
+  have hn := hc (QuotientGroup.eq.mp he)
+  have hs := ((show Small a from ha).pow (2^n)).mul_central hn
+  rwa [mul_inv_cancel_left] at hs
+
+theorem small_global (h : ∀ᶠ x in 𝓝 (1 : G), Small x) (n : ℕ)
+    (he : Lower G n = ⊥) : ∀ x : G, Small x := by
+  induction n generalizing G with
+  | zero =>
+    intro x
+    have hx : x ∈ Lower G 0 := mem_top x
+    rw [he,Subgroup.mem_bot] at hx
+    rw [hx]
+    exact small_one
+  | succ n ih =>
+    let N := Lower G n
+    have hq : Lower (G ⧸ N) n = ⊥ := by
+      let q := QuotientGroup.mk' N
+      have hs : Surjective q := QuotientGroup.mk'_surjective _
+      have hm := (⊤ : Subgroup G).map_lowerCentralSeries q n
+      rw [Subgroup.map_top,MonoidHom.range_eq_top.mpr hs] at hm
+      rw [Lower,← hm,Subgroup.map_eq_bot_iff]
+      intro x hx
+      exact (QuotientGroup.eq_one_iff _).mpr hx
+    let : ConnectedSpace (G ⧸ N) := (QuotientGroup.mk'_surjective N).connectedSpace
+      QuotientGroup.continuous_mk
+    exact ascend h N (last_central h n he) (ih (descend h N) hq)
+
+/-- Every element of a connected nilpotent group with contracting local
+square roots lies on a continuous one-parameter subgroup. -/
+theorem global_one_parameter [Group.IsNilpotent G] [LocallyCompactSpace G] [T2Space G]
+    (R : LocalRoots G) (x : G) :
+    ∃ φ : Multiplicative ℝ →* G, Continuous φ ∧ φ (Multiplicative.ofAdd 1) = x := by
+  have h : ∀ᶠ y in 𝓝 (1 : G), Small y := by
+    filter_upwards [R.ho.mem_nhds R.h1] with y hy
+    intro V hv
+    filter_upwards [R.shrink _ hv] with n hn
+    exact ⟨_,hn hy,R.pow_roots hy n 0⟩
+  obtain ⟨m,hm⟩ := nilpotent_iff_lowerCentralSeries.mp (inferInstance : Group.IsNilpotent G)
+  obtain ⟨W,hw,hp⟩ := R.one_parameter
+  obtain ⟨k,y,hy,hx⟩ := (small_global h m hm x W hw).exists
+  obtain ⟨ψ,hψ,hy'⟩ := hp y hy
+  let q : Multiplicative ℝ →* Multiplicative ℝ :=
+    { toFun := fun t => t^(2^k)
+      map_one' := one_pow _
+      map_mul' := fun _ _ => mul_pow _ _ _ }
+  have hc : Continuous q := continuous_id.pow _
+  refine ⟨ψ.comp q,hψ.comp hc,?_⟩
+  change ψ ((Multiplicative.ofAdd 1)^(2^k)) = x
+  rw [map_pow,hy',hx]
+
+end NilBohr.NilSystems.Components.LocalRoots
+end
+end
+
+/-! ## ComponentsAdapted -/
+
+/-! # A lattice-compatible homomorphic section of a real coordinate -/
+
+section
+noncomputable section
+
+namespace NilBohr.NilSystems.Components
+
+open Function Split
+
+variable {G : Type} [Group G] [TopologicalSpace G] [IsTopologicalGroup G]
+
+/-- Lift a real coordinate along the one-parameter subgroup of a
+lattice element over 1. The coordinate of this lift is the identity,
+since a continuous additive endomorphism of the reals is linear. -/
+theorem adapted [ConnectedSpace G] [LocallyCompactSpace G] [T2Space G] [Group.IsNilpotent G]
+    (Γ : Subgroup G) [CompactSpace (G ⧸ Γ)] (p : Γ →* Multiplicative ℤ) (hp : Surjective p)
+    (f : G →* Multiplicative ℝ) (hf : Continuous f) (he : ∀ a : Γ, (f a.val).toAdd = ((p a).toAdd : ℝ))
+    (R : LocalRoots G) :
+    ∃ σ : Multiplicative ℝ →* G, Continuous σ ∧ (∀ t, f (σ t) = t) ∧ ConnectedSpace f.ker ∧
+      LocallyCompactSpace f.ker ∧ CompactSpace (f.ker ⧸ Γ.subgroupOf f.ker) ∧
+      Nonempty (LocalRoots f.ker) ∧ Nonempty (p.ker ≃* Γ.subgroupOf f.ker) ∧
+      σ (Multiplicative.ofAdd 1) ∈ Γ := by
+  obtain ⟨a,ha⟩ := hp (Multiplicative.ofAdd 1)
+  obtain ⟨σ,hc,hσ⟩ := R.global_one_parameter a.val
+  let q : ℝ →+ ℝ :=
+    { toFun := fun t => (f (σ (Multiplicative.ofAdd t))).toAdd
+      map_zero' := by simp
+      map_add' := fun t u => by simp }
+  have hq : Continuous q := hf.comp hc
+  have h1 : q 1 = 1 := by
+    change (f (σ (Multiplicative.ofAdd 1))).toAdd = 1
+    rw [hσ,he,ha]
+    simp
+  have hs (t : Multiplicative ℝ) : f (σ t) = t := by
+    have hl := map_real_smul q hq t.toAdd 1
+    rw [smul_eq_mul,mul_one,smul_eq_mul,h1,mul_one] at hl
+    exact hl
+  have hsur : Surjective (project hs) := fun x => ⟨x.val,project_id hs x⟩
+  have hclosed : IsClosed (f.ker : Set G) := isClosed_eq hf continuous_const
+  exact ⟨σ,hc,hs,hsur.connectedSpace (project_cont hf hc hs),hclosed.locallyCompactSpace,
+    compact_kernel hp hf he hc hs,kernel_roots hf hc hs R,kernel_equiv he,hσ.symm ▸ a.property⟩
+
+end NilBohr.NilSystems.Components
+end
+end
+
+/-! ## LeibmanFiltration -/
+
+/-!
+# A filtration for discrete derivatives in a nilpotent group
+
+Give each generator a nonnegative index. Products take the smaller
+index, and commutators add indices. Each difference raises the index
+if this holds on the generators. A cutoff follows directly from
+nilpotence, since a commutator of index above twice a cutoff has
+one entry above that cutoff.
+-/
+
+section
+namespace NilBohr.Malcev.Leibman
+
+open Subgroup
+open scoped commutatorElement
+
+variable {A G : Type} [AddCommMonoid A] [Group G]
+variable {S : ℕ → (A → G) → Prop} {i j : ℕ} {f g : A → G}
+
+/-- The descending filtration generated by the indexed families `S`. -/
+inductive Level (S : ℕ → (A → G) → Prop) : ℕ → (A → G) → Prop
+  | gen {i : ℕ} {f : A → G} : S i f → Level S i f
+  | unit (i : ℕ) : Level S i 1
+  | mul {i : ℕ} {f g : A → G} : Level S i f → Level S i g → Level S i (f * g)
+  | inv {i : ℕ} {f : A → G} : Level S i f → Level S i (f⁻¹)
+  | lower {i j : ℕ} {f : A → G} : Level S i f → j ≤ i → Level S j f
+  | comm {i j : ℕ} {f g : A → G} : Level S i f → Level S j g → Level S (i+j) ⁅f,g⁆
+
+omit [AddCommMonoid A] in
+theorem Level.conjugate (hf : Level S i f) (hg : Level S j g) :
+    Level S j (f * g * f⁻¹) := by
+  have h := ((hf.comm hg).lower (Nat.le_add_left j i)).mul hg
+  rwa [commutatorElement_def,inv_mul_cancel_right] at h
+
+theorem D_mul (u : A) (f g : A → G) :
+    D u (f*g) = D u f * (f * D u g * f⁻¹) := by
+  funext x
+  simp [D,mul_assoc]
+
+theorem D_inv (u : A) (f : A → G) :
+    D u (f⁻¹) = f⁻¹ * (D u f)⁻¹ * (f⁻¹)⁻¹ := by
+  funext x
+  simp [D]
+
+/-- The derivative of a commutator is a product of four terms. In
+each one a differentiated entry contributes one extra index. -/
+theorem D_comm (u : A) (f g : A → G) :
+    D u ⁅f,g⁆ =
+      ⁅D u f * f,D u g⁆ * (D u g * ⁅D u f,⁅f,g⁆⁆ * (D u g)⁻¹) *
+      ⁅D u g,⁅f,g⁆⁆ * ((⁅f,g⁆ * D u g) * ⁅D u f,g⁆ * (⁅f,g⁆ * D u g)⁻¹) := by
+  let a := D u f
+  let b := D u g
+  have he : D u ⁅f,g⁆ = ⁅a*f,b*g⁆ * ⁅f,g⁆⁻¹ := by
+    funext x
+    simp [D,a,b,commutatorElement_def]
+  rw [he,commutatorElement_mul_right_eq_mul_conj,commutatorElement_mul_left_eq_conj_mul a f g]
+  change ⁅a*f,b⁆ * b * (a * ⁅f,g⁆ * a⁻¹ * ⁅a,g⁆) * b⁻¹ * ⁅f,g⁆⁻¹ =
+    ⁅a*f,b⁆ * (b * ⁅a,⁅f,g⁆⁆ * b⁻¹) * ⁅b,⁅f,g⁆⁆ *
+      ((⁅f,g⁆ * b) * ⁅a,g⁆ * (⁅f,g⁆ * b)⁻¹)
+  rw [commutatorElement_def a ⁅f,g⁆,commutatorElement_def b ⁅f,g⁆]
+  group
+
+theorem Level.diff (hf : Level S i f) (u : A)
+    (hs : ∀ i f, S i f → Level S (i+1) (D u f)) : Level S (i+1) (D u f) := by
+  induction hf with
+  | gen h => exact hs _ _ h
+  | unit i =>
+    rw [show D u (1 : A → G) = 1 by funext x; simp [D]]
+    exact .unit _
+  | mul hf _ ihf ihg =>
+    rw [D_mul]
+    exact ihf.mul (hf.conjugate ihg)
+  | inv hf ih =>
+    rw [D_inv]
+    exact hf.inv.conjugate ih.inv
+  | lower _ he ih => exact ih.lower (Nat.succ_le_succ he)
+  | @comm i j f g hf hg ihf ihg =>
+    rw [D_comm]
+    refine Level.mul (Level.mul (Level.mul ?_ ?_) ?_) ?_
+    · exact (((ihf.lower (Nat.le_succ _)).mul hf).comm ihg).lower (by omega)
+    · exact ihg.conjugate ((ihf.comm (hf.comm hg)).lower (by omega))
+    · exact (ihg.comm (hf.comm hg)).lower (by omega)
+    · have hbase := ((hf.comm hg).lower (Nat.zero_le _)).mul (ihg.lower (Nat.zero_le _))
+      exact hbase.conjugate ((ihf.comm hg).lower (by omega))
+
+omit [AddCommMonoid A] in
+theorem level_deep (d : ℕ) (hd : ∀ i f, S i f → i ≤ d) (m : ℕ) :
+    ∀ i f, Level S i f → 2 ^ m * d < i → ∀ x, f x ∈ L G m := by
+  have step (r : ℕ) (h : ∀ i f, Level S i f → 2 ^ r * d < i → ∀ x, f x ∈ L G r) :
+      ∀ i f, Level S i f → 2 ^ (r+1) * d < i → ∀ x, f x ∈ L G (r+1) := by
+    intro i f hf
+    induction hf with
+    | @gen i f hg =>
+      have hle : d ≤ 2 ^ (r+1) * d := Nat.le_mul_of_pos_left d (by positivity)
+      intro hl
+      exact False.elim ((hd _ _ hg).not_gt (hle.trans_lt hl))
+    | unit => exact fun _ _ => one_mem _
+    | mul _ _ ihf ihg => exact fun hl x => mul_mem (ihf hl x) (ihg hl x)
+    | inv _ ih => exact fun hl x => inv_mem (ih hl x)
+    | lower _ he ih => exact fun hl => ih (hl.trans_le he)
+    | @comm i j f g hf hg _ _ =>
+      intro hl x
+      rw [pow_succ',mul_assoc] at hl
+      change ⁅f x,g x⁆ ∈ L G (r+1)
+      by_cases hi : 2 ^ r * d < i
+      · exact commutator_mem_commutator (h i f hf hi x) (mem_top _)
+      · have hj : 2 ^ r * d < j := by omega
+        rw [show L G (r+1) = ⁅(⊤ : Subgroup G),L G r⁆ from commutator_comm _ _]
+        exact commutator_mem_commutator (mem_top _) (h j g hg hj x)
+  induction m with
+  | zero => exact fun _ _ _ _ _ => mem_top _
+  | succ r ih => exact step r ih
+
+theorem level_poly [Group.IsNilpotent G] (d : ℕ) (hd : ∀ i f, S i f → i ≤ d)
+    (hs : ∀ u i f, S i f → Level S (i+1) (D u f)) (hf : Level S i f) : Poly f := by
+  obtain ⟨m,hm⟩ := nilpotent_iff_lowerCentralSeries.mp (inferInstance : Group.IsNilpotent G)
+  have go (k : ℕ) : ∀ i f, Level S i f → 2 ^ m * d < i + k → Vanish k f := by
+    induction k with
+    | zero =>
+      intro i f hf hi x
+      have hx := level_deep d hd m i f hf hi x
+      exact mem_bot.mp (hm ▸ (show f x ∈ (⊤ : Subgroup G).lowerCentralSeries m from hx))
+    | succ k ih =>
+      intro i f hf hi u
+      exact ih (i+1) _ (hf.diff u (hs u)) (by omega)
+  exact ⟨2 ^ m * d + 1,go _ _ _ hf (by omega)⟩
+
+end NilBohr.Malcev.Leibman
+end
+
+/-! ## Leibman -/
+
+/-!
+# Leibman's group property for polynomial maps
+
+For a common difference bound `d`, take as generators at index `i`
+the maps killed by `d-i` differences. Products and inverses at index
+zero then vanish after a bounded number of differences. The same proof
+for sequences starts with translates of unit-step differences.
+-/
+
+section
+namespace NilBohr.Malcev
+
+open Leibman
+open NilSystems.Components
+
+variable {A G : Type} [AddCommMonoid A] [Group G]
+
+namespace Leibman
+
+theorem vanish_one (k : ℕ) : Vanish k (1 : A → G) := by
+  induction k with
+  | zero => exact fun _ => rfl
+  | succ k ih =>
+    intro u
+    rw [show D u (1 : A → G) = 1 by funext x; simp [D]]
+    exact ih
+
+theorem vanish_mono {k l : ℕ} {f : A → G} (h : Vanish k f) (hle : k ≤ l) :
+    Vanish l f := by
+  induction k generalizing l f with
+  | zero =>
+    rw [show f = 1 from funext h]
+    exact vanish_one _
+  | succ k ih =>
+    cases l with
+    | zero => omega
+    | succ l => exact fun u => ih (h u) (by omega)
+
+def generators (d i : ℕ) (f : A → G) : Prop := i ≤ d ∧ Vanish (d-i) f
+
+theorem of_level [Group.IsNilpotent G] {d : ℕ} {f : A → G}
+    (hf : Level (generators d) 0 f) : Poly f := by
+  apply level_poly d (fun _ _ h => h.1) _ hf
+  rintro u i g ⟨hi,hg⟩
+  rcases hi.eq_or_lt with hi | hi
+  · rw [hi,Nat.sub_self] at hg
+    rw [show g = 1 from funext hg,show D u (1 : A → G) = 1 by funext x; simp [D]]
+    exact .unit _
+  · have he : d - i = d - (i+1) + 1 := by omega
+    rw [he] at hg
+    exact .gen ⟨hi,hg u⟩
+
+theorem at_zero {d : ℕ} {f : A → G} (hf : Vanish d f) : Level (generators d) 0 f :=
+  .gen ⟨Nat.zero_le _,hf⟩
+
+end Leibman
+
+theorem Poly.mul [Group.IsNilpotent G] {f g : A → G} (hf : Poly f) (hg : Poly g) :
+    Poly (f * g) := by
+  obtain ⟨i,hi⟩ := hf
+  obtain ⟨j,hj⟩ := hg
+  exact of_level ((at_zero (vanish_mono hi (Nat.le_add_right i j))).mul
+    (at_zero (vanish_mono hj (Nat.le_add_left j i))))
+
+theorem Poly.inv [Group.IsNilpotent G] {f : A → G} (hf : Poly f) : Poly (f⁻¹) := by
+  obtain ⟨i,hi⟩ := hf
+  exact of_level (at_zero hi).inv
+
+/-- For natural sequences the unit step suffices. All translates of the
+same unit-step derivative have the same index. An arbitrary difference
+telescopes into a product of translates of the next derivative. -/
+theorem poly_nat [Group.IsNilpotent G] {f : ℕ → G} (hf : PolynomialOrbit f) : Poly f := by
+  obtain ⟨d,hd⟩ := hf
+  let S : ℕ → (ℕ → G) → Prop :=
+    fun i g => i ≤ d ∧ ∃ b : ℕ, g = fun n => diff^[i] f (n+b)
+  have hf0 : Level S 0 f := .gen ⟨Nat.zero_le _,0,rfl⟩
+  apply level_poly d (fun _ _ h => h.1) _ hf0
+  rintro u i g ⟨hi,b,rfl⟩
+  rcases hi.eq_or_lt with hi | hi
+  · subst i
+    rw [show D u (fun n => diff^[d] f (n+b)) = 1 by funext x; simp [D,hd]]
+    exact .unit _
+  · induction u with
+    | zero =>
+      rw [show D 0 (fun n => diff^[i] f (n+b)) = 1 by funext x; simp [D]]
+      exact .unit _
+    | succ u ih =>
+      have he : D (u+1) (fun n => diff^[i] f (n+b)) =
+          (fun n => diff^[i+1] f (n+(u+b))) * D u (fun n => diff^[i] f (n+b)) := by
+        funext x
+        simp only [D,Pi.mul_apply,Function.iterate_succ_apply',diff]
+        rw [show x + (u+1) + b = x + (u+b) + 1 by omega,
+          show x + u + b = x + (u+b) by omega, mul_assoc, inv_mul_cancel_left]
+      rw [he]
+      exact Level.mul (.gen ⟨hi,u+b,rfl⟩) ih
+
+end NilBohr.Malcev
+end
+
+/-! ## MalcevInduction -/
+
+/-! # Arithmetic recurrence by induction on successive cyclic quotients
+
+The induction takes a polynomial map F and two evaluations a, b.
+The evaluation at b is identically the group identity. After correcting
+the first coordinate by an integer z we replace F(x) with
+
+  σ(f(F(x) σ(z)))⁻¹ F(x) σ(z).
+
+This is a polynomial map into the kernel, in the independent arguments
+x and z. At x = b it is the identity for every z. This allows the next
+induction step even though the integer correction z itself is rounded.
+-/
+
+section
+noncomputable section
+namespace NilBohr.Malcev
+
+open Arithmetic NilSystems.Components Function Filter Set Multiplicative
+open scoped Topology Pointwise
+
+variable {A G : Type} [AddCommMonoid A] [Group G]
+
+theorem adjust (a b : ℕ → A) (ht : Test a b) (F : A → G)
+    (hf : Poly F) (hb : ∀ n, F (b n) = 1) (f : G →* Multiplicative ℝ) :
+    ∃ z : ℕ → ℤ, Germ (fun n => (z n : ℝ)) ∧
+      Tendsto (fun n => (f (F (a n))).toAdd + (z n : ℝ)) arithmeticFilter (𝓝 0) := by
+  have h := (ht _ (hf.map f)).sub
+  simp only [hb,map_one,toAdd_one,sub_zero] at h
+  obtain ⟨v,hv,hw⟩ := h
+  choose z hz using hv.integral
+  rw [show v = fun n => (z n : ℝ) from funext fun n => (hz n).symm] at hw hv
+  exact ⟨z,hv.germ,hw⟩
+
+variable {f : G →* Multiplicative ℝ} {σ : Multiplicative ℝ →* G}
+
+def advance (hs : ∀ t, f (σ t) = t) (F : A → G) (u : A × ℤ) : f.ker :=
+  Split.project hs (F u.1 * (σ (ofAdd 1))^u.2)
+
+theorem proj_poly [Group.IsNilpotent G] (hs : ∀ t, f (σ t) = t) {F : A → G}
+    (hf : Poly F) : Poly (fun x => Split.project hs (F x)) :=
+  Poly.restrict (((hf.map f).map σ).inv.mul hf)
+
+theorem advance_poly [Group.IsNilpotent G] (hs : ∀ t, f (σ t) = t)
+    {F : A → G} (hf : Poly F) : Poly (advance hs F) :=
+  proj_poly hs ((hf.comp (AddMonoidHom.fst A ℤ)).mul
+    ((Poly.smulZ (σ (ofAdd 1))).comp (AddMonoidHom.snd A ℤ)))
+
+omit [AddCommMonoid A] in
+theorem advance_one (hs : ∀ t, f (σ t) = t) (F : A → G) (x : A) (hx : F x = 1) (n : ℤ) :
+    advance hs F (x,n) = 1 := by
+  apply Subtype.ext
+  change (σ (f (F x * σ (ofAdd 1) ^ n)))⁻¹ * (F x * σ (ofAdd 1) ^ n) = 1
+  rw [hx,one_mul,← map_zpow,hs,inv_mul_cancel]
+
+omit [AddCommMonoid A] in
+theorem decompose (hs : ∀ t, f (σ t) = t) (F : A → G) (x : A) (n : ℤ) :
+    σ (ofAdd ((f (F x)).toAdd + (n : ℝ))) * (advance hs F (x,n) : G) =
+      F x * σ (ofAdd 1) ^ n := by
+  have he : f (F x * σ (ofAdd 1) ^ n) = ofAdd ((f (F x)).toAdd + (n : ℝ)) := by
+    rw [map_mul,map_zpow,hs]
+    apply Multiplicative.toAdd.injective
+    simp
+  rw [← he]
+  exact mul_inv_cancel_left _ _
+
+variable [TopologicalSpace G] [IsTopologicalGroup G] [T2Space G]
+  [LocallyCompactSpace G] [Group.IsNilpotent G] [ConnectedSpace G]
+  (Γ : Subgroup G) [DiscreteTopology Γ] [CompactSpace (G ⧸ Γ)]
+
+omit [Group.IsNilpotent G] [ConnectedSpace G] [T2Space G] [DiscreteTopology Γ] in
+theorem compact_finite [Finite Γ] : CompactSpace G := by
+  obtain ⟨K,hk,_,hcov⟩ := covering_set Γ
+  rw [← isCompact_univ_iff]
+  have hh : K * (Γ : Set G) = univ := by
+    apply eq_univ_of_forall
+    intro x
+    obtain ⟨v,hv,a,ha,rfl⟩ := hcov x
+    exact ⟨v,interior_subset hv,a,ha,rfl⟩
+  rw [← hh]
+  exact hk.mul (Set.toFinite _).isCompact
+
+def Lifted (Γ : Subgroup G) : Prop :=
+  ∀ (B : Type) [AddCommMonoid B] (a b : ℕ → B), Test a b →
+    ∀ (F : B → G), Poly F → (∀ n, F (b n) = 1) →
+      ∃ γ : ℕ → G, (∀ n, γ n ∈ Γ) ∧
+        Tendsto (fun n => F (a n) * γ n) arithmeticFilter (𝓝 1)
+
+omit [T2Space G] [ConnectedSpace G] [LocallyCompactSpace G] [DiscreteTopology Γ]
+    [CompactSpace (G ⧸ Γ)] in
+theorem lift_kernel (hs : ∀ t, f (σ t) = t) (hc : Continuous σ) (hl : σ (ofAdd 1) ∈ Γ)
+    (ih : Lifted (Γ.subgroupOf f.ker)) : Lifted Γ := by
+  intro B _ a b ht F hF hb
+  obtain ⟨z,hz,he⟩ := adjust a b ht F hF hb f
+  obtain ⟨γ,hγ,hu⟩ := ih _ _ _ (ht.adjoin z hz) (advance hs F) (advance_poly hs hF)
+    (fun n => advance_one hs F (b n) (hb n) (z n))
+  refine ⟨fun n => σ (ofAdd 1) ^ z n * (γ n).val,
+    fun n => Γ.mul_mem (Γ.zpow_mem hl _) (hγ n),?_⟩
+  have hv : Tendsto (fun n => σ (ofAdd ((f (F (a n))).toAdd + (z n : ℝ))))
+      arithmeticFilter (𝓝 (1 : G)) := by
+    have hm : Tendsto (fun n => ofAdd ((f (F (a n))).toAdd + (z n : ℝ)))
+        arithmeticFilter (𝓝 (1 : Multiplicative ℝ)) := he
+    exact (hc.tendsto' _ _ (map_one σ)).comp hm
+  have hw := (continuous_subtype_val.tendsto (1 : f.ker)).comp hu
+  have hprod := hv.mul hw
+  rw [Subgroup.coe_one,mul_one] at hprod
+  apply hprod.congr
+  intro n
+  change σ (ofAdd _) * ((advance hs F (a n,z n) * γ n : f.ker) : G) = _
+  rw [Subgroup.coe_mul,← mul_assoc,decompose hs,mul_assoc]
+
+theorem lift_induction (R : LocalRoots G) (hi : Injective (fun x : G => x*x))
+    (n : ℕ) (hn : Hirsch.Bound Γ n) : Lifted Γ := by
+  induction n generalizing G with
+  | zero =>
+    have : Finite Γ := hn
+    let : CompactSpace G := compact_finite Γ
+    have : Subsingleton G := compact_trivial R hi
+    intro B _ a b ht F hF hb
+    exact ⟨fun _ => 1,fun _ => Γ.one_mem,
+      tendsto_const_nhds.congr (fun _ => Subsingleton.elim _ _)⟩
+  | succ n ih =>
+    rcases finite_or_infinite Γ with hfin|hinf
+    · let : CompactSpace G := compact_finite Γ
+      have : Subsingleton G := compact_trivial R hi
+      intro B _ a b ht F hF hb
+      exact ⟨fun _ => 1,fun _ => Γ.one_mem,
+        tendsto_const_nhds.congr (fun _ => Subsingleton.elim _ _)⟩
+    let : Group.FG Γ := (Group.fg_iff_subgroup_fg Γ).mpr (lattice_fg Γ)
+    obtain ⟨p,hp⟩ := Hirsch.surjection Γ
+    obtain ⟨q,hq,he⟩ := extend_lattice Γ p
+    obtain ⟨s,hc,hs,_,_,_,⟨S⟩,⟨e⟩,hl⟩ := adapted Γ p hp q hq he R
+    let : DiscreteTopology (Γ.subgroupOf q.ker) := discrete_restriction _ _
+    have hi' : Injective (fun x : q.ker => x*x) := fun x y h =>
+      Subtype.ext (hi (congrArg Subtype.val h))
+    exact lift_kernel Γ hs hc hl (ih _ S hi' ((hn p hp).congr e))
+
+theorem lifted (R : LocalRoots G) (hi : Injective (fun x : G => x*x)) : Lifted Γ := by
+  let : Group.FG Γ := (Group.fg_iff_subgroup_fg Γ).mpr (lattice_fg Γ)
+  obtain ⟨n,hn⟩ := Hirsch.bounded Γ
+  exact lift_induction Γ R hi n hn
+
+end NilBohr.Malcev
+end
+end
+
+/-! ## MalcevSmooth -/
+
+/-! # Smoothness of continuous polynomial maps to the real line
+
+Taking a discrete primitive along a line gives an ordinary polynomial
+in its parameter, with smooth coefficients in the base point, for the
+increment of the function.  Comparing two integer grids and using
+continuity extends this formula to all real parameters.  We add the
+increments along a basis to recover the original function.
+-/
+
+section
+noncomputable section
+namespace NilBohr.Malcev
+
+open Polynomial Multiplicative
+open scoped ContDiff
+
+variable {E : Type} [NormedAddCommGroup E] [NormedSpace ℝ E]
+
+inductive SmoothParam : (E → ℝ → ℝ) → Prop where
+  | term (f : E → ℝ) (hf : ContDiff ℝ ∞ f) (p : ℝ[X]) :
+      SmoothParam (fun x t => f x * p.eval t)
+  | add {f g} (hf : SmoothParam f) (hg : SmoothParam g) :
+      SmoothParam (fun x t => f x t + g x t)
+
+namespace SmoothParam
+
+variable {f : E → ℝ → ℝ}
+
+theorem primitive (h : SmoothParam f) :
+    ∃ g, SmoothParam g ∧ (∀ x, g x 0 = 0) ∧ ∀ x t, g x (t+1) - g x t = f x t := by
+  induction h with
+  | term u hu p =>
+    obtain ⟨q,h0,hq⟩ := antidifference p
+    exact ⟨_,term u hu q,by simp [h0],by intro x t; simp only [← mul_sub,hq]⟩
+  | add _ _ ih ik =>
+    obtain ⟨u,hu,h0,h1⟩ := ih
+    obtain ⟨v,hv,k0,k1⟩ := ik
+    exact ⟨_,hu.add hv,by simp [h0,k0],fun x t => by rw [add_sub_add_comm,h1,k1]⟩
+
+theorem slice (h : SmoothParam f) (x : E) : ∃ p : ℝ[X], ∀ t, f x t = p.eval t := by
+  induction h with
+  | term u hu p => exact ⟨C (u x) * p, by simp⟩
+  | add _ _ ih ik =>
+    obtain ⟨p,hp⟩ := ih
+    obtain ⟨q,hq⟩ := ik
+    exact ⟨p+q,by simp [hp,hq]⟩
+
+theorem smooth (h : SmoothParam f) : ContDiff ℝ ∞ (fun z : E × ℝ => f z.1 z.2) := by
+  induction h with
+  | term u hu p =>
+    apply (hu.comp contDiff_fst).mul
+    induction p using Polynomial.induction_on' with
+    | add p q hp hq => simpa only [eval_add] using hp.add hq
+    | monomial i c =>
+      simp only [eval_monomial]
+      exact contDiff_const.mul (contDiff_snd.pow i)
+  | add _ _ ih ik => exact ih.add ik
+
+theorem constant {g : E → ℝ} (h : ContDiff ℝ ∞ g) :
+    SmoothParam (fun x _ => g x) := by
+  simpa only [eval_one,mul_one] using term g h 1
+
+/-- Extend polynomial identities from all integral grids to every real line. -/
+theorem grid {F : E → ℝ} (hc : Continuous F)
+    (hint : ∀ v : E, ∃ Q, SmoothParam Q ∧
+      ∀ (x : E) (z : ℤ), F (x+(z:ℝ) • v) - F x = Q x z) (v : E) :
+    SmoothParam (fun x t => F (x+t • v) - F x) := by
+  obtain ⟨Q,hQ,hq⟩ := hint v
+  suffices (fun x t => F (x+t • v) - F x) = Q by rw [this]; exact hQ
+  funext x
+  obtain ⟨p,hp⟩ := hQ.slice x
+  rw [show Q x = fun t => p.eval t from funext hp]
+  apply Rat.denseRange_cast.equalizer _ p.continuous
+  · funext q
+    let d : ℝ := q.den
+    have hd : d ≠ 0 := by unfold d; exact_mod_cast q.den_ne_zero
+    obtain ⟨U,hU,hu⟩ := hint (d⁻¹ • v)
+    obtain ⟨r,hr⟩ := hU.slice x
+    have eq : p = r.comp (C d * X) := by
+      apply Polynomial.eq_of_infinite_eval_eq
+      apply (Set.infinite_range_of_injective (Int.cast_injective (α := ℝ))).mono
+      rintro _ ⟨z,rfl⟩
+      simp only [Set.mem_ofPred_eq,eval_comp,eval_mul,eval_C,eval_X,← hp,← hr,← hq]
+      have hz := hu x ((q.den : ℤ) * z)
+      rw [Int.cast_mul, Int.cast_natCast, smul_smul,
+        show (q.den : ℝ) * z * d⁻¹ = z by change d * z * d⁻¹ = _; field_simp] at hz
+      exact hz
+    change F (x+(q:ℝ) • v) - F x = p.eval (q:ℝ)
+    rw [eq,eval_comp,eval_mul,eval_C,eval_X,← hr,Rat.cast_def,
+      show d * ((q.num : ℝ) / q.den) = q.num by change d * (_ / d) = _; field_simp,
+      ← hu, smul_smul, div_eq_mul_inv]
+  · exact (hc.comp (continuous_const.add (continuous_id.smul continuous_const))).sub continuous_const
+
+end SmoothParam
+
+
+variable [FiniteDimensional ℝ E]
+
+theorem smooth_of_increments {F : E → ℝ}
+    (h : ∀ v : E, SmoothParam (fun x t => F (x+t • v) - F x)) :
+    ContDiff ℝ ∞ F := by
+  let b := Module.finBasis ℝ E
+  let L : Fin (Module.finrank ℝ E) → E →ₗ[ℝ] E := fun i => (b.coord i).smulRight (b i)
+  have hs (s : Finset (Fin (Module.finrank ℝ E))) :
+      ContDiff ℝ ∞ (fun x => F ((∑ i ∈ s, L i) x)) := by
+    induction s using Finset.induction_on with
+    | empty =>
+      simp only [Finset.sum_empty,LinearMap.zero_apply]
+      exact contDiff_const
+    | @insert i s hi ih =>
+      have h1 : ContDiff ℝ ∞ (fun x => (∑ j ∈ s, L j) x) :=
+        (∑ j ∈ s, L j).toContinuousLinearMap.contDiff
+      have h2 : ContDiff ℝ ∞ (fun x => (b.coord i) x) :=
+        (b.coord i).toContinuousLinearMap.contDiff
+      have ht := ((h (b i)).smooth.comp (h1.prodMk h2)).add ih
+      rw [Finset.sum_insert hi, add_comm]
+      simpa only [Function.comp_apply, sub_add_cancel, LinearMap.add_apply, L,
+        LinearMap.smulRight_apply] using ht
+  simpa only [L,LinearMap.sum_apply,LinearMap.smulRight_apply,Module.Basis.coord_apply,
+    Module.Basis.sum_repr] using hs Finset.univ
+
+theorem Vanish.smooth_lines {f : E → Multiplicative ℝ} {k : ℕ} (h : Vanish k f)
+    (hc : Continuous f) :
+    (ContDiff ℝ ∞ (fun x => (f x).toAdd)) ∧
+    ∀ v : E, SmoothParam (fun x t => (f (x + t • v)).toAdd) := by
+  induction k generalizing f with
+  | zero =>
+    change ∀ x, f x = 1 at h
+    simp only [h,toAdd_one]
+    exact ⟨contDiff_const,fun _ => SmoothParam.constant contDiff_const⟩
+  | succ k ih =>
+    let F := fun x => (f x).toAdd
+    have hint (v : E) : ∃ Q, SmoothParam Q ∧
+        ∀ (x : E) (z : ℤ), F (x+(z:ℝ) • v) - F x = Q x z := by
+      have hD : Continuous (D v f) :=
+        (hc.comp (continuous_id.add continuous_const)).mul hc.inv
+      obtain ⟨Q,hQ,hz,hq⟩ := ((ih (h v) hD).2 v).primitive
+      refine ⟨Q,hQ,?_⟩
+      intro x z
+      have he (y : ℤ) : Q x ↑(y+1) - Q x y =
+          F (x+((y+1:ℤ):ℝ) • v) - F (x+(y:ℝ) • v) := by
+        simp only [Int.cast_add,Int.cast_one,add_smul,one_smul,← add_assoc,hq,D,
+          toAdd_mul,toAdd_inv,F,sub_eq_add_neg]
+      induction z with
+      | zero => simp [hz]
+      | succ n ht => linarith [he n]
+      | pred n ht =>
+        have hy := he (-(n : ℤ) - 1)
+        rw [sub_add_cancel] at hy
+        linarith
+    have hp := SmoothParam.grid (F := F) (continuous_toAdd.comp hc) hint
+    have hs := smooth_of_increments hp
+    exact ⟨hs,fun v => by
+      simpa only [sub_add_cancel,F] using (hp v).add (SmoothParam.constant hs)⟩
+
+theorem Poly.smooth {f : E → Multiplicative ℝ} (hf : Poly f) (hc : Continuous f) :
+    ContDiff ℝ ∞ (fun x => (f x).toAdd) := by
+  obtain ⟨_,h⟩ := hf
+  exact (h.smooth_lines hc).1
+
+end NilBohr.Malcev
+end
+end
+
+/-! ## MalcevCoordinates -/
+
+/-! # Global Malcev coordinates by induction on the lattice -/
+
+section
+noncomputable section
+namespace NilBohr.Malcev
+
+open NilSystems.Components Function Multiplicative
+open scoped ContDiff
+
+def Coordinates (G : Type) [Group G] [TopologicalSpace G] : Prop :=
+  ∃ (E : Type) (_ : NormedAddCommGroup E) (_ : NormedSpace ℝ E) (_ : FiniteDimensional ℝ E)
+    (e : G ≃ₜ E), Poly e.symm ∧
+      ∀ (F : Type) [NormedAddCommGroup F] [NormedSpace ℝ F] [FiniteDimensional ℝ F]
+        (f : F → G), Continuous f → Poly f → ContDiff ℝ ∞ (e ∘ f)
+
+variable {G : Type} [Group G] [TopologicalSpace G]
+
+theorem Coordinates.trivial [Subsingleton G] : Coordinates G := by
+  let E := Fin 0 → ℝ
+  let e : G ≃ₜ E :=
+    { toFun := fun _ => 0
+      invFun := fun _ => 1
+      left_inv := fun _ => Subsingleton.elim _ _
+      right_inv := fun _ => Subsingleton.elim _ _
+      continuous_toFun := continuous_const
+      continuous_invFun := continuous_const }
+  exact ⟨E, inferInstance, inferInstance, inferInstance, e,
+    ⟨0,fun _ => rfl⟩,fun _ _ _ _ _ _ _ => contDiff_const⟩
+
+variable [IsTopologicalGroup G] [Group.IsNilpotent G]
+
+theorem Coordinates.extend {q : G →* Multiplicative ℝ} {σ : Multiplicative ℝ →* G}
+    (hq : Continuous q) (hc : Continuous σ) (hs : ∀ t, q (σ t) = t)
+    (ih : Coordinates q.ker) : Coordinates G := by
+  obtain ⟨E,_,_,_,e,he,hf⟩ := ih
+  let b : G ≃ₜ ℝ × E :=
+    { toFun := fun x => ((q x).toAdd,e (Split.project hs x))
+      invFun := fun t => σ (ofAdd t.1) * (e.symm t.2).val
+      left_inv := fun x => by
+        simp only [ofAdd_toAdd,e.symm_apply_apply,Split.project,mul_inv_cancel_left]
+      right_inv := by
+        rintro ⟨t,x⟩
+        have ht : q (σ (ofAdd t) * (e.symm x).val) = ofAdd t := by
+          rw [map_mul,hs,show q (e.symm x).val = 1 from (e.symm x).property,mul_one]
+        refine Prod.ext (congrArg toAdd ht) ?_
+        have hp : Split.project hs (σ (ofAdd t) * (e.symm x).val) = e.symm x := by
+          apply Subtype.ext
+          simp only [Split.project,ht,inv_mul_cancel_left]
+        exact (congrArg e hp).trans (e.apply_symm_apply x)
+      continuous_toFun := (continuous_toAdd.comp hq).prodMk
+        (e.continuous.comp (Split.project_cont hq hc hs))
+      continuous_invFun := (hc.comp (continuous_ofAdd.comp continuous_fst)).mul
+        (continuous_subtype_val.comp (e.symm.continuous.comp continuous_snd)) }
+  refine ⟨ℝ × E, inferInstance, inferInstance, inferInstance, b, ?_, ?_⟩
+  · have h : Poly (ofAdd : ℝ → Multiplicative ℝ) := by
+      refine ⟨2,fun u v t => ?_⟩
+      apply toAdd.injective
+      simp only [D,toAdd_mul,toAdd_inv,toAdd_ofAdd,toAdd_one]
+      abel
+    exact ((h.map σ).comp (AddMonoidHom.fst ℝ E)).mul
+      ((he.map q.ker.subtype).comp (AddMonoidHom.snd ℝ E))
+  · intro F _ _ _ f h1 h2
+    exact ((h2.map q).smooth (hq.comp h1)).prodMk
+      (hf F _ ((Split.project_cont hq hc hs).comp h1) (proj_poly hs h2))
+
+variable [T2Space G] [LocallyCompactSpace G] [ConnectedSpace G]
+  (Γ : Subgroup G) [DiscreteTopology Γ] [CompactSpace (G ⧸ Γ)]
+
+theorem coordinates_induction (R : LocalRoots G) (hi : Injective (fun x : G => x*x))
+    (n : ℕ) (hn : Hirsch.Bound Γ n) : Coordinates G := by
+  induction n generalizing G with
+  | zero =>
+    have : Finite Γ := hn
+    let : CompactSpace G := compact_finite Γ
+    have : Subsingleton G := compact_trivial R hi
+    exact Coordinates.trivial
+  | succ n ih =>
+    rcases finite_or_infinite Γ with hfin|hinf
+    · let : CompactSpace G := compact_finite Γ
+      have : Subsingleton G := compact_trivial R hi
+      exact Coordinates.trivial
+    let : Group.FG Γ := (Group.fg_iff_subgroup_fg Γ).mpr (lattice_fg Γ)
+    obtain ⟨p,hp⟩ := Hirsch.surjection Γ
+    obtain ⟨q,hq,he⟩ := extend_lattice Γ p
+    obtain ⟨s,hc,hs,_,_,_,⟨S⟩,⟨e⟩,_⟩ := adapted Γ p hp q hq he R
+    let : DiscreteTopology (Γ.subgroupOf q.ker) := discrete_restriction _ _
+    have hi' : Injective (fun x : q.ker => x*x) := fun x y h =>
+      Subtype.ext (hi (congrArg Subtype.val h))
+    exact Coordinates.extend hq hc hs (ih _ S hi' ((hn p hp).congr e))
+
+include Γ in
+theorem has_coordinates (R : LocalRoots G) (hi : Injective (fun x : G => x*x)) :
+    ∃ (E : Type) (_ : NormedAddCommGroup E) (_ : NormedSpace ℝ E) (_ : FiniteDimensional ℝ E)
+      (e : G ≃ₜ E), ContDiff ℝ ∞ (fun x : E × E => e (e.symm x.1 * e.symm x.2)) ∧
+      ContDiff ℝ ∞ (fun x : E => e (e.symm x)⁻¹) ∧
+      ∀ c : G →* G, Continuous c → ContDiff ℝ ∞ (fun x => e (c (e.symm x))) := by
+  let : Group.FG Γ := (Group.fg_iff_subgroup_fg Γ).mpr (lattice_fg Γ)
+  obtain ⟨n,hn⟩ := Hirsch.bounded Γ
+  obtain ⟨E,_,_,_,e,he,hf⟩ := coordinates_induction Γ R hi n hn
+  refine ⟨E, inferInstance, inferInstance, inferInstance, e, ?_, ?_, ?_⟩
+  · exact hf (E × E) (fun x => e.symm x.1 * e.symm x.2)
+      ((e.symm.continuous.comp continuous_fst).mul (e.symm.continuous.comp continuous_snd))
+      ((he.comp (AddMonoidHom.fst E E)).mul (he.comp (AddMonoidHom.snd E E)))
+  · exact hf E _ e.symm.continuous.inv he.inv
+  · exact fun c hc => hf E _ (hc.comp e.symm.continuous) (he.map c)
+
+end NilBohr.Malcev
+end
+end
+
+/-! ## MalcevLie -/
+
+/-! # Lie groups from local charts on an open subgroup
+
+A locally homeomorphic homomorphism supplies coordinates near the
+identity. Translating gives charts everywhere, even on the other
+components. Smooth lifts of the ambient conjugations suffice for
+multiplication and inversion to be smooth in these charts.
+-/
+
+section
+noncomputable section
+namespace NilBohr.Malcev
+
+open scoped ContDiff Manifold Topology
+
+variable {G H E : Type} [Group G] [TopologicalSpace G] [IsTopologicalGroup G]
+    [Group H] [TopologicalSpace H] [NormedAddCommGroup E] [NormedSpace ℝ E]
+
+omit [Group G] [IsTopologicalGroup G] in
+private theorem contDiffAt_of_lift {F : Type} [NormedAddCommGroup F] [NormedSpace ℝ F]
+    (u : OpenPartialHomeomorph G E) {φ : F → G} {ψ : F → E} {x : F}
+    (hd : ContDiff ℝ ∞ ψ) (h : ∀ t, φ t = u.symm (ψ t)) (hx : ψ x ∈ u.target) :
+    ContDiffAt ℝ ∞ (fun t => u (φ t)) x := by
+  apply hd.contDiffAt.congr_of_eventuallyEq
+  filter_upwards [hd.continuous.continuousAt.preimage_mem_nhds (u.open_target.mem_nhds hx)]
+    with t ht
+  rw [h, u.right_inv ht]
+
+theorem lie_of_open (p : H →* G) (hp : IsLocalHomeomorph p) (e : H ≃ₜ E)
+    (hm : ContDiff ℝ ∞ (fun x : E × E => e (e.symm x.1 * e.symm x.2)))
+    (hi : ContDiff ℝ ∞ (fun x : E => e (e.symm x)⁻¹))
+    (hc : ∀ g : G, ∃ c : H →* H, (∀ x, p (c x) = g * p x * g⁻¹) ∧
+      ContDiff ℝ ∞ (fun x => e (c (e.symm x)))) :
+    ∃ _ : ChartedSpace E G, LieGroup 𝓘(ℝ, E) ∞ G := by
+  have hp' (a : G) : IsLocalHomeomorph (fun x : E => a * p (e.symm x)) :=
+    (Homeomorph.mulLeft a).isLocalHomeomorph.comp (hp.comp e.symm.isLocalHomeomorph)
+  let u (a : G) := (hp' a).localInverseAt (e 1)
+  have hu (a : G) (x : E) : (u a).symm x = a * p (e.symm x) :=
+    congrFun ((hp' a).localInverseAt_symm _) x
+  have ht (a : G) : e 1 ∈ (u a).target := (hp' a).self_mem_localInverseAt_target
+  have hs (a : G) : a ∈ (u a).source := by
+    simpa only [hu,e.symm_apply_apply,map_one,mul_one] using (u a).map_target (ht a)
+  have h0 (a : G) : u a a = e 1 := by
+    simpa only [hu,e.symm_apply_apply,map_one,mul_one] using (u a).right_inv (ht a)
+  let charts : ChartedSpace E G :=
+    { atlas := Set.range u
+      chartAt := u
+      mem_chart_source := hs
+      chart_mem_atlas := fun a => ⟨a,rfl⟩ }
+  refine ⟨charts,?_⟩
+  have manif : IsManifold 𝓘(ℝ, E) ∞ G := by
+    apply isManifold_of_contDiffOn
+    rintro _ _ ⟨a,rfl⟩ ⟨b,rfl⟩ x hx
+    have hx' : (u a).symm x ∈ (u b).source := hx.1.2
+    let z := u b ((u a).symm x)
+    let w := e.symm z * (e.symm x)⁻¹
+    have hw : b * p w = a := by
+      have hz := (u b).left_inv hx'
+      change (u b).symm z = _ at hz
+      rw [hu,hu] at hz
+      unfold w
+      rw [map_mul, map_inv, ← mul_assoc, hz, mul_inv_cancel_right]
+    have hd : ContDiff ℝ ∞ (fun t : E => e (w * e.symm t)) := by
+      have h' : ContDiff ℝ ∞ (fun t : E => e (e.symm (e w) * e.symm t)) :=
+        hm.comp ((contDiff_const (c := e w)).prodMk (contDiff_id (E := E)))
+      simpa only [e.symm_apply_apply] using h'
+    apply ContDiffAt.contDiffWithinAt
+    change ContDiffAt ℝ ∞ (fun t => u b ((u a).symm t)) x
+    refine contDiffAt_of_lift (u b) hd ?_ ?_
+    · intro t
+      rw [hu,hu,e.symm_apply_apply,map_mul,← mul_assoc,hw]
+    · simpa only [w,inv_mul_cancel_right,e.apply_symm_apply] using (u b).map_source hx'
+  have prod : ContMDiffMul 𝓘(ℝ, E) ∞ G := by
+    constructor
+    rintro ⟨a,b⟩
+    refine contMDiffAt_iff.mpr ⟨continuous_mul.continuousAt, ?_⟩
+    apply ContDiffAt.contDiffWithinAt
+    change ContDiffAt ℝ ∞ (fun t : E × E => u (a*b) ((u a).symm t.1 * (u b).symm t.2))
+      (u a a, u b b)
+    obtain ⟨c,hc',hcD⟩ := hc b⁻¹
+    have hd : ContDiff ℝ ∞ (fun t : E × E => e (c (e.symm t.1) * e.symm t.2)) := by
+      have h' : ContDiff ℝ ∞ (fun t : E × E => e (e.symm (e (c (e.symm t.1))) * e.symm t.2)) :=
+        hm.comp ((hcD.comp (contDiff_fst (F := E))).prodMk contDiff_snd)
+      simpa only [e.symm_apply_apply] using h'
+    refine contDiffAt_of_lift (u (a*b)) hd ?_ ?_
+    · intro t
+      rw [hu,hu,hu,e.symm_apply_apply,map_mul,hc',inv_inv]
+      group
+    · simpa only [h0,e.symm_apply_apply,map_one,mul_one] using ht (a*b)
+  constructor
+  intro a
+  refine contMDiffAt_iff.mpr ⟨continuous_inv.continuousAt, ?_⟩
+  apply ContDiffAt.contDiffWithinAt
+  change ContDiffAt ℝ ∞ (fun t => u a⁻¹ ((u a).symm t)⁻¹) (u a a)
+  obtain ⟨c,hc',hcD⟩ := hc a
+  have hd : ContDiff ℝ ∞ (fun t : E => e (c (e.symm t)⁻¹)) := by
+    have h' : ContDiff ℝ ∞ (fun t : E => e (c (e.symm (e (e.symm t)⁻¹)))) := hcD.comp hi
+    simpa only [e.symm_apply_apply] using h'
+  refine contDiffAt_of_lift (u a⁻¹) hd ?_ ?_
+  · intro t
+    rw [hu,hu,e.symm_apply_apply,hc',map_inv]
+    group
+  · simpa only [h0,e.symm_apply_apply,inv_one,map_one] using ht a⁻¹
+
+end NilBohr.Malcev
+end
+end
+
+/-! ## ComponentsRecognize -/
+
+/-!
+# Lie recognition from a contracting local square root and a lattice
+
+Work on the path cover of the identity component. A contracting local
+square root lifts there, and its global uniqueness follows by lifting
+loops. A cocompact discrete subgroup gives Euclidean coordinates with
+smooth product, inversion and continuous endomorphisms. Every conjugation
+in the original group lifts to a continuous endomorphism of the cover.
+Consequently the local chart at the identity defines a Lie structure on
+the entire group, even when the group is disconnected.
+-/
+
+section
+noncomputable section
+
+namespace NilBohr.NilSystems.Components
+
+open Filter Function Set Topology TopologicalSpace PathCover
+open scoped Topology Manifold ContDiff unitInterval
+
+variable {G H : Type} [Group G] [TopologicalSpace G] [Group H] [TopologicalSpace H]
+
+theorem LocalRoots.restrict [LocallyCompactSpace G] [T2Space G] (R : LocalRoots G)
+    (V : Set G) (hv : V ∈ 𝓝 (1 : G)) : ∃ S : LocalRoots G, S.U ⊆ V := by
+  obtain ⟨K,hk,_,hu,hs,hm⟩ := R.trap V hv
+  exact ⟨{
+    U := interior K
+    s := R.s
+    ho := isOpen_interior
+    h1 := mem_interior_iff_mem_nhds.mpr hk
+    cont := R.cont.mono (interior_subset.trans hu)
+    maps := fun _ hx => hm (interior_subset hx)
+    sq := fun _ hx => R.sq _ (hu (interior_subset hx))
+    inj := R.inj.mono (interior_subset.trans hu)
+    shrink := fun W hw => (R.shrink W hw).mono fun _ hn _ hx => hn (hu (interior_subset hx))
+  },interior_subset.trans hs⟩
+
+namespace PathCover
+
+variable [IsTopologicalGroup H]
+
+/-- Lift an endomorphism to the cover by composing it with paths. -/
+theorem lift_endo (u : H →* H) (hu : Continuous u) :
+    ∃ c : Cover H →* Cover H, Continuous c ∧ ∀ x, π H (c x) = u (π H x) := by
+  let U : C(H,H) := ⟨u,hu⟩
+  let a : paths H →* paths H :=
+    { toFun := fun f => ⟨U.comp f.val,show u (f.val 0) = 1 by
+        rw [show f.val 0 = 1 from f.property,map_one]⟩
+      map_one' := Subtype.ext (ContinuousMap.ext (fun _ => map_one u))
+      map_mul' := fun f g => Subtype.ext (ContinuousMap.ext fun t => map_mul u (f.val t) (g.val t)) }
+  have ha : Continuous a := by
+    have hc : Continuous (fun f : paths H => U.comp f.val) := by
+      apply ContinuousMap.continuous_of_continuous_uncurry
+      exact hu.comp (continuous_eval.comp ((continuous_subtype_val.comp continuous_fst).prodMk
+        continuous_snd))
+    exact hc.subtype_mk _
+  let b := (QuotientGroup.mk' (nullLoops H)).comp a
+  have hb : nullLoops H ≤ b.ker := by
+    rintro x ⟨F,h0,h1,ht,ht'⟩
+    apply (QuotientGroup.eq_one_iff _).mpr
+    refine ⟨U.comp F,?_,?_,?_,?_⟩
+    · intro t
+      exact congrArg u (h0 t)
+    · intro t
+      exact (congrArg u (h1 t)).trans (map_one u)
+    · intro t
+      exact (congrArg u (ht t)).trans (map_one u)
+    · intro t
+      exact (congrArg u (ht' t)).trans (map_one u)
+  let c := QuotientGroup.lift _ b hb
+  have hc : Continuous c := (QuotientGroup.isQuotientMap_mk _).continuous_iff.mpr
+    (QuotientGroup.continuous_mk.comp ha)
+  refine ⟨c,hc,?_⟩
+  intro x
+  obtain ⟨x,rfl⟩ := QuotientGroup.mk_surjective x
+  rfl
+
+end PathCover
+
+variable [IsTopologicalGroup G]
+
+theorem lift_conj (H : Subgroup G) [H.Normal] (g : G) :
+    ∃ c : Cover H →* Cover H, Continuous c ∧
+      ∀ x, (π H (c x)).val = g * (π H x).val * g⁻¹ := by
+  let u : H →* H :=
+    { toFun := fun x => ⟨g*x.val*g⁻¹,Subgroup.Normal.conj_mem _ x.property g⟩
+      map_one' := Subtype.ext (by simp)
+      map_mul' := fun x y => Subtype.ext (by
+        change g * (x.val*y.val) * g⁻¹ = (g * x.val * g⁻¹) * (g * y.val * g⁻¹)
+        group) }
+  have hc : Continuous u :=
+    ((continuous_const.mul continuous_subtype_val).mul continuous_const).subtype_mk _
+  obtain ⟨c,hc,he⟩ := lift_endo u hc
+  exact ⟨c,hc,fun x => congrArg Subtype.val (he x)⟩
+
+/-- Construct a real Lie structure with the given topology. The initial
+chart need only be topological. -/
+theorem recognize [T2Space G] [Group.IsNilpotent G]
+    (E : Type) [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
+    [ChartedSpace E G] (Γ : Subgroup G) [DiscreteTopology Γ] [CompactSpace (G ⧸ Γ)]
+    (R : LocalRoots G) :
+    ∃ (F : Type) (_ : NormedAddCommGroup F) (_ : NormedSpace ℝ F) (_ : FiniteDimensional ℝ F)
+      (_ : ChartedSpace F G), LieGroup 𝓘(ℝ, F) ∞ G := by
+  let : ProperSpace E := FiniteDimensional.proper ℝ E
+  let : LocallyCompactSpace G := ChartedSpace.locallyCompactSpace E G
+  let H := Subgroup.connectedComponentOfOne G
+  have ho : IsOpen (H : Set G) := component_open E
+  let : H.Normal := component_normal
+  let : ConnectedSpace H := component_connected
+  let : ChartedSpace E H := inferInstanceAs (ChartedSpace E (⟨H,ho⟩ : Opens G))
+  let : LocallyCompactSpace H := ChartedSpace.locallyCompactSpace E H
+  let : LocallyPathConnectedSpace H := ChartedSpace.locallyPathConnectedSpace E H
+  let : PathConnectedSpace H := PathConnectedSpace.of_locallyPathConnectedSpace
+  let Δ := Γ.subgroupOf H
+  let : DiscreteTopology Δ := discrete_restriction H Γ
+  let : CompactSpace (H ⧸ Δ) := compact_restriction H Γ ho
+  have h : SmallPaths H := chart_paths E
+  let : T2Space (Cover H) := hausdorff h
+  let : LocallyCompactSpace (Cover H) := locally_compact h
+  let : Group.IsNilpotent (Cover H) := nilpotent h
+  let : DiscreteTopology (Δ.comap (π H)) := discrete_comap _ _ (π_local h)
+  let : CompactSpace (Cover H ⧸ Δ.comap (π H)) :=
+    compact_comap Δ _ (π_cont H) (π_open h) (π_onto H)
+  let p := H.subtype.comp (π H)
+  have hi' : IsLocalHomeomorph H.subtype := ho.isOpenEmbedding_subtypeVal.isLocalHomeomorph
+  have hp : IsLocalHomeomorph p := hi'.comp (π_local h)
+  obtain ⟨S⟩ := lift_roots p hp R.restrict
+  have hi := Malcev.global_inj (contract_cover h) S
+  obtain ⟨F,_,_,_,e,hm,hv,hc⟩ := Malcev.has_coordinates (Δ.comap (π H)) S hi
+  refine ⟨F,inferInstance,inferInstance,inferInstance,Malcev.lie_of_open p hp e hm hv ?_⟩
+  intro g
+  obtain ⟨c,hc',he⟩ := lift_conj H g
+  exact ⟨c,he,hc c hc'⟩
+
+end NilBohr.NilSystems.Components
+end
+end
+
+/-! ## HKMRecognition -/
+
+/-!
+# Recognition of a Lie tower as a nilsystem
+
+The topological group of translations has a Euclidean chart and
+contracting local square roots by induction through its local central
+extensions. Its lattice then gives the required compatible Lie structure.
+-/
+
+section
+
+namespace NilBohr.HKM
+
+open Set Function Face Topology Filter TopologicalSpace Motions NilSystems
+open NilSystems.Components
+open scoped ContDiff Manifold
+
+private noncomputable def trivialRoots : LocalRoots PUnit.{1} where
+  U := univ
+  s := id
+  ho := isOpen_univ
+  h1 := trivial
+  cont := continuousOn_id
+  maps := mapsTo_id _
+  sq := fun _ _ => rfl
+  inj := fun _ _ _ _ _ => Subsingleton.elim _ _
+  shrink := fun _ hV => Eventually.of_forall fun n x _ =>
+    (Subsingleton.elim (1 : PUnit.{1}) (id^[n] x)) ▸ mem_of_mem_nhds hV
+
+variable {X : Type} [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X] [Nonempty X]
+    {d : ℕ} {T : X ≃ₜ X} {H : FiniteOrder T d}
+
+theorem Motions.base_extension {ι : Type} [Fintype ι] (L : LocalChart (FiberGroup H) ι)
+    (hd : d = 1) : LocalExtension L (1 : Motions H →* PUnit.{1}) (central H) := by
+  refine ⟨continuous_const,fun _ _ => isOpen_discrete _,central_cont H,central_inj H,
+    fun _ => rfl,central_comm,Eventually.of_forall (fun g _ => base_central H hd g),?_⟩
+  exact ⟨fun _ => 1,rfl,univ,univ_mem,continuousOn_const,fun _ _ => rfl⟩
+
+theorem LieTower.local_data (h : LieTower H) :
+    ∃ (E : Type) (_ : NormedAddCommGroup E) (_ : NormedSpace ℝ E) (_ : FiniteDimensional ℝ E)
+      (_ : ChartedSpace E (Motions H)), Nonempty (LocalRoots (Motions H)) := by
+  induction h with
+  | base h hd =>
+    obtain ⟨ι,_,⟨L⟩⟩ := h
+    have e := base_extension L hd
+    let B := Fin 0 → ℝ
+    let : ChartedSpace B PUnit.{1} := (Homeomorph.homeomorphOfUnique B PUnit.{1}).chartedSpace
+    obtain ⟨c⟩ := e.chart B
+    exact ⟨B × (ι → ℝ),inferInstance,inferInstance,inferInstance,c,e.local_roots trivialRoots⟩
+  | @step X Y _ _ _ _ _ _ _ _ T R π d m H J P h _ _ ih =>
+    obtain ⟨ι,_,⟨L⟩⟩ := h
+    obtain ⟨E,_,_,_,_,⟨r⟩⟩ := ih
+    let : ProperSpace E := FiniteDimensional.proper ℝ E
+    let : LocallyCompactSpace (Motions J) := ChartedSpace.locallyCompactSpace E _
+    have e := P.extension J L
+    obtain ⟨c⟩ := e.chart E
+    exact ⟨E × (ι → ℝ),inferInstance,inferInstance,inferInstance,c,e.local_roots r⟩
+
+theorem LieTower.isNil (h : LieTower H) : IsNil X T := by
+  let x := Classical.arbitrary X
+  let Γ := LocalMotion.stabilizer H x
+  have hM := h.local_motion
+  let : DiscreteTopology Γ := hM.discrete_stabilizer x
+  let e := (hM.homeomorphic x).homeomorph (LocalMotion.evaluate H x)
+  let : CompactSpace (Motions H ⧸ Γ) := e.symm.compactSpace
+  obtain ⟨E,_,_,_,_,⟨R⟩⟩ := h.local_data
+  obtain ⟨F,_,_,_,_,_⟩ := NilSystems.Components.recognize E Γ R
+  let N : Nilrotation := {
+    G := Motions H
+    E := F
+    Γ := Γ
+    g := time H
+  }
+  refine ⟨N,e.symm,?_⟩
+  intro y
+  obtain ⟨q,rfl⟩ := e.surjective y
+  obtain ⟨g,rfl⟩ := QuotientGroup.mk_surjective q
+  rw [e.symm_apply_apply]
+  apply e.injective
+  rw [e.apply_symm_apply]
+  rfl
+
+end NilBohr.HKM
+end
+
+/-! ## HKMPresentation -/
+
+/-!
+# Assembling a sequence of Lie tower factors
+
+At stage n refine the preceding factor so that every fiber has diameter
+at most 1/(n+1). The resulting maps separate points, and nested compact
+fibers realize every compatible sequence. The one-point system can be
+used to start the construction at any positive order.
+-/
+
+section
+noncomputable section
+namespace NilBohr.HKM
+
+open Function Set TopologicalSpace Face ProLimits NilSystems
+
+variable {X : Type} [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X] [Nonempty X]
+    {T : X ≃ₜ X} {d : ℕ}
+
+private structure Level (T : X ≃ₜ X) (d : ℕ) where
+  stage : Stage
+  [nonempty : Nonempty stage.X]
+  p : X → stage.X
+  J : FiniteOrder stage.T d
+  map : FactorMap T stage.T p
+  tower : LieTower J
+
+private abbrev singleMap : PUnit.{1} ≃ₜ PUnit.{1} := Homeomorph.refl _
+
+private theorem singleOrder (d : ℕ) (hd : 0 < d) : FiniteOrder singleMap d where
+  minimal := by
+    rintro x U _ ⟨y,hy⟩
+    exact ⟨1,one_pos,(Subsingleton.elim y (singleMap^[1] x)) ▸ hy⟩
+  order := fun _ _ _ => Subsingleton.elim _ _
+  pos := hd
+
+private theorem singleTower (d : ℕ) (hd : 0 < d) : LieTower (singleOrder d hd) := by
+  have hsf (d : ℕ) (hd : 0 < d) : LieFiber (singleOrder d hd) := by
+    let A := FiberGroup (singleOrder d hd)
+    let : Subsingleton A := ⟨fun x y => Additive.toMul.injective
+      (Vertical.ext (fun z => Subsingleton.elim _ _))⟩
+    let : Unique A := uniqueOfSubsingleton 0
+    let e := Homeomorph.homeomorphOfUnique (Fin 0 → ℝ) A
+    refine ⟨Fin 0,inferInstance,⟨0,continuous_const,e.toOpenPartialHomeomorph,
+      mem_univ _,funext fun _ => Subsingleton.elim _ _⟩⟩
+  induction d with
+  | zero => omega
+  | succ d ih =>
+    have hs := hsf (d+1) hd
+    by_cases hz : d = 0
+    · exact LieTower.base hs (by omega)
+    have h : 0 < d := by omega
+    have ht := ih h
+    have hf : TopFactor (singleOrder (d+1) hd) singleMap id := by
+      refine ⟨⟨continuous_id,surjective_id,fun _ => rfl⟩,?_⟩
+      intro x y
+      refine ⟨fun _ => ?_,fun _ => Subsingleton.elim _ _⟩
+      have he : cut (d+1) x y = fun _ => x := funext fun _ => Subsingleton.elim _ _
+      rw [Face.Rel,he]
+      exact constant_Q _ _
+    exact LieTower.step hf hs rfl ht
+
+omit [Nonempty X] in
+theorem presentation (_H : FiniteOrder T d)
+    (init : ∃ (Y : Type) (_ : TopologicalSpace Y) (_ : CompactSpace Y) (_ : MetrizableSpace Y)
+      (_ : Nonempty Y) (R : Y ≃ₜ Y) (π : X → Y) (J : FiniteOrder R d),
+      FactorMap T R π ∧ LieTower J)
+    (step : ∀ (Y : Type) [TopologicalSpace Y] [CompactSpace Y] [MetrizableSpace Y] [Nonempty Y]
+      (R : Y ≃ₜ Y) (π : X → Y) (J : FiniteOrder R d), FactorMap T R π → LieTower J →
+      ∀ U : Set (X × X), IsOpen U → (∀ x, (x,x) ∈ U) →
+      ∃ (Z : Type) (_ : TopologicalSpace Z) (_ : CompactSpace Z) (_ : MetrizableSpace Z)
+        (_ : Nonempty Z) (S : Z ≃ₜ Z) (p : X → Z) (K : FiniteOrder S d),
+        FactorMap T S p ∧ LieTower K ∧ ∀ x y, p x = p y → π x = π y ∧ (x,y) ∈ U) :
+    IsPro IsNil X T := by
+  let : MetricSpace X := metrizableSpaceMetric X
+  obtain ⟨Y,_,_,_,_,R,π,J,hπ,hJ⟩ := init
+  let D : Level T d := ⟨⟨Y,R⟩,π,J,hπ,hJ⟩
+  have refineLevel (n : ℕ) (A : Level T d) :
+      ∃ B : Level T d, ∀ x y, B.p x = B.p y →
+        A.p x = A.p y ∧ dist x y < 1 / ((n : ℝ)+1) := by
+    let U := {z : X × X | dist z.1 z.2 < 1 / ((n : ℝ)+1)}
+    have ho : IsOpen U := isOpen_lt (continuous_fst.dist continuous_snd) continuous_const
+    have hu (x : X) : (x,x) ∈ U := by
+      change dist x x < _
+      rw [dist_self]
+      positivity
+    let : Nonempty A.stage.X := A.nonempty
+    obtain ⟨Z,_,_,_,_,S,p,K,hp,hK,hh⟩ := step _ _ A.p A.J A.map A.tower U ho hu
+    exact ⟨⟨⟨Z,S⟩,p,K,hp,hK⟩,hh⟩
+  choose next hn using refineLevel
+  let A : ℕ → Level T d := Nat.rec D next
+  have hr (i : ℕ) := hn i (A i)
+  choose b hb using fun i => (A (i+1)).map.descend (A i).map (fun x y h => (hr i x y h).1)
+  have hc (i : ℕ) (x : X) : b i ((A (i+1)).p x) = (A i).p x := (congrFun (hb i).2 x).symm
+  refine ⟨{
+    stage := fun i => (A i).stage
+    belongs := fun i => by
+      let : Nonempty (A i).stage.X := (A i).nonempty
+      exact (A i).tower.isNil
+    bond := b
+    bondCont := fun i => (hb i).1.cont
+    bondOnto := fun i => (hb i).1.onto
+    bondComm := fun i => (hb i).1.intertwine
+    p := fun i => (A i).p
+    cont := fun i => (A i).map.cont
+    comm := fun i => (A i).map.intertwine
+    compat := hc
+    separate := ?_
+    realize := ?_
+  }⟩
+  · intro x y hxy
+    by_contra hne
+    obtain ⟨n,hlt⟩ := exists_nat_one_div_lt (dist_pos.mpr hne)
+    exact (lt_asymm hlt (hr n x y (hxy (n+1))).2)
+  · intro z hz
+    let F (i : ℕ) := {x : X | (A i).p x = z i}
+    have cl (i) : IsClosed (F i) := isClosed_eq (A i).map.cont continuous_const
+    have down (i) : F (i+1) ⊆ F i := by
+      intro x hx
+      exact (hc i x).symm.trans ((congrArg (b i) hx).trans (hz i))
+    obtain ⟨x,hx⟩ := IsCompact.nonempty_iInter_of_sequence_nonempty_isCompact_isClosed
+      F down (fun i => (A i).map.onto (z i)) (cl 0).isCompact cl
+    exact ⟨x,mem_iInter.mp hx⟩
+
+theorem presentation_of_step (H : FiniteOrder T d)
+    (step : ∀ (Y : Type) [TopologicalSpace Y] [CompactSpace Y] [MetrizableSpace Y] [Nonempty Y]
+      (R : Y ≃ₜ Y) (π : X → Y) (J : FiniteOrder R d), FactorMap T R π → LieTower J →
+      ∀ U : Set (X × X), IsOpen U → (∀ x, (x,x) ∈ U) →
+      ∃ (Z : Type) (_ : TopologicalSpace Z) (_ : CompactSpace Z) (_ : MetrizableSpace Z)
+        (_ : Nonempty Z) (S : Z ≃ₜ Z) (p : X → Z) (K : FiniteOrder S d),
+        FactorMap T S p ∧ LieTower K ∧ ∀ x y, p x = p y → π x = π y ∧ (x,y) ∈ U) :
+    IsPro IsNil X T := by
+  apply presentation H _ step
+  exact ⟨PUnit.{1},inferInstance,inferInstance,inferInstance,inferInstance,singleMap,
+    fun _ => PUnit.unit,singleOrder d H.pos,⟨continuous_const,fun _ =>
+      ⟨Classical.arbitrary X,Subsingleton.elim _ _⟩,fun _ => rfl⟩,singleTower d H.pos⟩
+
+end NilBohr.HKM
+end
+end
+
+/-! ## HKMFinite -/
+
+/-!
+# Finite-order minimal systems are inverse limits of nilsystems
+
+We make the structure groups Lie one at a time, starting at the top.
+Each step is a quotient by an arbitrarily small compact group of motions
+centralizing time. Compatibility keeps a previously constructed Lie tower
+as a factor throughout this procedure.
+-/
+
+section
+noncomputable section
+namespace NilBohr.HKM
+
+open Set Function FiberRecurrence Face Topology Filter TopologicalSpace Motions ProLimits NilSystems
+
+/-- The first k structure groups, counting down from the top, are Lie. -/
+inductive PartialTower : ∀ {X : Type} [TopologicalSpace X] [CompactSpace X]
+    [MetrizableSpace X] [Nonempty X] {T : X ≃ₜ X} {d : ℕ}, FiniteOrder T d → ℕ → Prop
+  | zero {X : Type} [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X] [Nonempty X]
+      {T : X ≃ₜ X} {d : ℕ} {H : FiniteOrder T d} : PartialTower H 0
+  | base {X : Type} [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X] [Nonempty X]
+      {T : X ≃ₜ X} {d : ℕ} {H : FiniteOrder T d}
+      {k : ℕ} (h : LieFiber H) (he : d = 1) : PartialTower H (k+1)
+  | step {X Y : Type} [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X] [Nonempty X]
+      [TopologicalSpace Y] [CompactSpace Y] [MetrizableSpace Y] [Nonempty Y]
+      {T : X ≃ₜ X} {R : Y ≃ₜ Y} {π : X → Y} {d m : ℕ}
+      {H : FiniteOrder T d} {J : FiniteOrder R m}
+      {k : ℕ} (P : TopFactor H R π) (h : LieFiber H) (he : m+1 = d) (t : PartialTower J k) :
+        PartialTower H (k+1)
+
+
+variable {X Y : Type} [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X] [Nonempty X]
+  [TopologicalSpace Y] [CompactSpace Y] [MetrizableSpace Y] [Nonempty Y]
+  {T : X ≃ₜ X} {R : Y ≃ₜ Y} {π : X → Y} {d m k : ℕ} {H : FiniteOrder T d}
+
+theorem PartialTower.tower (h : PartialTower H k) (hk : d ≤ k) : LieTower H := by
+  induction h with
+  | @zero _ _ _ _ _ _ _ J => exact False.elim ((Nat.not_le.mpr J.pos) hk)
+  | base h he => exact .base h he
+  | step P h he _ ih => exact .step P h he (ih (by omega))
+
+def Improve (H : FiniteOrder T d) (k : ℕ) : Prop :=
+  ∀ W ∈ 𝓝 (1 : Motions H), ∃ B : Subgroup (Motions H), IsCompact (B : Set (Motions H)) ∧
+    (B : Set (Motions H)) ⊆ W ∧ (∀ g ∈ B, g * time H = time H * g) ∧
+    ∃ (Z : Type) (_ : TopologicalSpace Z) (_ : CompactSpace Z) (_ : MetrizableSpace Z)
+      (_ : Nonempty Z) (S : Z ≃ₜ Z) (p : X → Z) (K : FiniteOrder S d), FactorMap T S p ∧
+      (∀ x y, p x = p y ↔ ∃ g ∈ B, g x = y) ∧ PartialTower K (k+1)
+
+theorem improve_zero (H : FiniteOrder T d) : Improve H 0 := by
+  intro W hw
+  let : MetrizableSpace (FiberGroup H) := fiber_metric H
+  let c := fun a : FiberGroup H => central H (Multiplicative.ofAdd a)
+  have hcont : Continuous c := central_cont H
+  have hw' : c ⁻¹' W ∈ 𝓝 (0 : FiberGroup H) := hcont.continuousAt.preimage_mem_nhds
+    (show W ∈ 𝓝 (central H 1) by rwa [map_one])
+  obtain ⟨ι,_,χ,hc,hχ⟩ := small_characters _ hw' separate_point
+  let D : Subgroup (Multiplicative (FiberGroup H)) :=
+    { carrier := {a | a.toAdd ∈ χ.ker}
+      one_mem' := χ.ker.zero_mem
+      mul_mem' := fun ha hb => χ.ker.add_mem ha hb
+      inv_mem' := fun ha => χ.ker.neg_mem ha }
+  let B := D.map (central H)
+  have hD : IsCompact (D : Set (Multiplicative (FiberGroup H))) :=
+    (isClosed_eq hc (continuous_const (y := 0))).isCompact
+  have hB : IsCompact (B : Set (Motions H)) := hD.image (central_cont H)
+  have ht : ∀ g ∈ B, g * time H = time H * g := by
+    rintro _ ⟨a,_,rfl⟩
+    exact central_comm _ _
+  have hs : (B : Set (Motions H)) ⊆ W := by
+    rintro _ ⟨a,ha,rfl⟩
+    exact hχ a.toAdd ha
+  obtain ⟨Y,t,l,r,n,R,F,hf,hker⟩ := quotient_motions H B hB ht
+  have hk : ∀ x y, F x = F y ↔ ∃ a ∈ χ.ker, act a x = y := by
+    intro x y
+    rw [hker]
+    constructor
+    · rintro ⟨_,⟨a,ha,rfl⟩,he⟩
+      exact ⟨a.toAdd,ha,he⟩
+    · rintro ⟨a,ha,he⟩
+      exact ⟨_,⟨Multiplicative.ofAdd a,ha,rfl⟩,he⟩
+  obtain ⟨J,hJ⟩ := vertical_quotient H hf χ.ker hk χ hc rfl
+  refine ⟨B,hB,hs,ht,Y,t,l,r,n,R,F,J,hf,hker,?_⟩
+  by_cases he : d = 1
+  · exact .base hJ he
+  have hp := J.pos
+  obtain ⟨Z,_,_,_,_,S,p,P,K⟩ := top_factor J (d-1) (by omega) (by omega)
+  exact .step P hJ (by omega) (.zero (H := K))
+
+omit [Nonempty Y] in
+theorem improve_step (P : TopFactor H R π) (h : LieFiber H) (he : m+1=d)
+    (J : FiniteOrder R m) (ih : Improve J k) : Improve H (k+1) := by
+  intro W hw
+  obtain ⟨U,hu,hl⟩ := P.carry J h W hw
+  obtain ⟨B,hb,hs,ht,Y',_,_,_,_,R',b,J',hb',hkerb,hn⟩ := ih U hu
+  obtain ⟨C,hc,hw',ht',hmap,honto,hinj⟩ := hl B hb hs ht
+  obtain ⟨X',t',c',l',n',T',a,ha,hkera⟩ := quotient_motions H C hc ht'
+  let H' := factor_order H ha
+  have hbp : FactorMap T R' (b ∘ π) := ⟨hb'.cont.comp P.cont,hb'.onto.comp P.onto,
+    fun x => (congrArg b (P.intertwine x)).trans (hb'.intertwine _)⟩
+  obtain ⟨π',hp,hsq⟩ := ha.descend hbp (by
+    intro x y hxy
+    obtain ⟨g,hg,rfl⟩ := (hkera x y).mp hxy
+    exact (hkerb _ _).mpr ⟨_,hmap g hg,P.project_apply J g x⟩)
+  have hi : ∀ x y, π x = π y → a x = a y → x = y := by
+    intro x y hπ hxy
+    obtain ⟨g,hg,rfl⟩ := (hkera x y).mp hxy
+    have eg := free_of_commute _ (ht _ (hmap g hg)) (π x) ((P.project_apply J g x).trans hπ.symm)
+    rw [hinj g hg eg]
+    rfl
+  have hlift : ∀ x y, b (π x) = b (π y) → ∃ z, a z = a x ∧ π z = π y := by
+    intro x y hxy
+    obtain ⟨g,hg,heq⟩ := (hkerb _ _).mp hxy
+    obtain ⟨q,hq,rfl⟩ := honto g hg
+    exact ⟨q x, ((hkera _ _).mpr ⟨q,hq,rfl⟩).symm, (P.project_apply J q x).symm.trans heq⟩
+  obtain ⟨hf,hP⟩ := horizontal_quotient H P h J' he H' ha hb' hp
+    (fun x => (congrFun hsq x).symm) hi hlift
+  exact ⟨C,hc,hw',ht',X',t',c',l',n',T',a,H',ha,hkera,.step hP hf he hn⟩
+
+theorem PartialTower.improve (h : PartialTower H k) : Improve H k := by
+  induction h with
+  | zero => exact improve_zero _
+  | @base X _ _ _ _ T d J k h he =>
+    intro W hw
+    refine ⟨⊥,isCompact_singleton, singleton_subset_iff.mpr (mem_of_mem_nhds hw), ?_,
+      X,‹_›,‹_›,‹_›,‹_›,T,id,J,⟨continuous_id, surjective_id,fun _ => rfl⟩,?_,.base h he⟩
+    · rintro g (hg : g = 1)
+      rw [hg,one_mul,mul_one]
+    · intro x y
+      constructor
+      · intro hxy
+        exact ⟨1,rfl,hxy⟩
+      · rintro ⟨g,(hg : g = 1),rfl⟩
+        rw [hg]
+        rfl
+  | step P h he _ ih => exact improve_step P h he _ ih
+
+/-- Each refinement retains the given factor and keeps the kernel in U. -/
+theorem refine_tower (H : FiniteOrder T d) (k : ℕ) (J : FiniteOrder R m)
+    (hp : FactorMap T R π) (hj : LieTower J) (U : Set (X × X))
+    (hu : IsOpen U) (hd : ∀ x, (x,x) ∈ U) :
+    ∃ (Z : Type) (_ : TopologicalSpace Z) (_ : CompactSpace Z) (_ : MetrizableSpace Z)
+      (_ : Nonempty Z) (S : Z ≃ₜ Z) (p : X → Z) (K : FiniteOrder S d),
+      FactorMap T S p ∧ PartialTower K k ∧ ∀ x y, p x = p y → π x = π y ∧ (x,y) ∈ U := by
+  induction k with
+  | zero =>
+    refine ⟨X,‹_›,‹_›,‹_›,‹_›,T,id,H,⟨continuous_id,surjective_id,fun _ => rfl⟩,.zero,?_⟩
+    intro x y hxy
+    change x = y at hxy
+    subst y
+    exact ⟨rfl, hd x⟩
+  | succ k ih =>
+    obtain ⟨Z,_,_,_,_,S,p,K,hp',hn,hgood⟩ := ih
+    obtain ⟨f,hf,he⟩ := hp'.descend hp (fun x y h => (hgood x y h).1)
+    obtain ⟨V,hv,hv',hsub⟩ := push_control hp' U hu (fun x y h => (hgood x y h).2)
+    obtain ⟨W,hw,hdiag⟩ := control K V hv hv'
+    obtain ⟨W',hw',hfix⟩ := hj.compatibility K hf
+    obtain ⟨B,_,hB,_,Z',t,c,l,n,S',b,K',hb,hker,hnew⟩ := hn.improve _ (inter_mem hw hw')
+    have hc : FactorMap T S' (b ∘ p) := ⟨hb.cont.comp hp'.cont,hb.onto.comp hp'.onto,
+      fun x => (congrArg b (hp'.intertwine x)).trans (hb.intertwine _)⟩
+    refine ⟨Z',t,c,l,n,S',b ∘ p,K',hc,hnew,?_⟩
+    intro x y h
+    obtain ⟨g,hg,hgxy⟩ := (hker (p x) (p y)).mp h
+    constructor
+    · rw [he,comp_apply,comp_apply,← hgxy]
+      exact (hfix g (fun i => (hB (B.pow_mem hg i)).2) (p x)).symm
+    · apply hsub
+      rw [← hgxy]
+      exact hdiag g (hB hg).1 (p x)
+
+/-- The finite-order implication of the Host–Kra–Maass structure theorem. -/
+theorem finite_order : FiniteOrderInput IsNil := by
+  rintro X _ _ _ _ T hm ⟨n,hn,h⟩
+  cases n with
+  | zero => omega
+  | succ d =>
+    let H : FiniteOrder T d := ⟨hm,h,by omega⟩
+    apply presentation_of_step H
+    intro Y _ _ _ _ R π J hp hj U hu hd
+    obtain ⟨Z,t,c,l,n,S,p,K,hp',ht,hu'⟩ := refine_tower H d J hp hj U hu hd
+    exact ⟨Z,t,c,l,n,S,p,K,hp',ht.tower le_rfl,hu'⟩
+
+end NilBohr.HKM
+end
+end
+
+/-! ## PolySeparation -/
+
+/-!
+# Separation of minimal arithmetic systems by nilfactors
+
+The Hales-Jewett argument turns finite sums into binary largeness of the
+hitting times of any neighborhood of the target. In an arithmetic system,
+the coloring theorem then forces the two points to coincide. Thus the
+higher regional proximal relation on a minimal arithmetic system is
+diagonal. If nilfactors detect non-proximal pairs, they separate all its
+points. Only common refinements of pairs of factors on such systems are
+needed for the inverse-limit conclusion.
+-/
+
+section
+noncomputable section
+
+namespace NilBohr.PolySeparation
+
+open Set Function TopologicalSpace TopologicalReturnTimes TestFactor
+open ProLimits NilSystems SizeSequences
+
+variable {X : Type} [TopologicalSpace X] {T : X ≃ₜ X} {x y : X}
+
+theorem large_visits (h : FiniteSumsTo T x y) {U : Set X} (ho : IsOpen U) (hy : y ∈ U) :
+    TwoLarge (returnTimes T x U) := by
+  intro k _ c
+  obtain ⟨d,hd,hx,a,hc⟩ := h.colored U ho hy (fun t => c (t+1)) k
+  refine ⟨a+1,d,Nat.succ_pos _,hd,⟨hd,hx⟩,?_⟩
+  intro j hj
+  rw [show a + 1 + j*d = a + j*d + 1 by omega]
+  exact hc _ hj.le
+
+theorem eq_of_finite_sums [T2Space X] (ha : ArithmeticSystem X T)
+    (h : FiniteSumsTo T x y) : x = y := by
+  by_contra hne
+  obtain ⟨U,V,ho,hv,hx,hy,hdis⟩ := t2_separation hne
+  have hc := mem_closure_of_nilBohrRecurrent_returnTimes T x (ha x) V
+    (Theorems.twoLarge_nilBohrRecurrent (large_visits h hv hy))
+  obtain ⟨z,hzu,hzv⟩ := mem_closure_iff.mp hc U ho hx
+  exact Set.disjoint_left.mp hdis hzu hzv
+
+theorem eq_of_regional [CompactSpace X] [T2Space X] (ha : ArithmeticSystem X T)
+    (hm : ForwardMinimal T) (h : RegionallyProximalAllOrders T x y) : x = y :=
+  eq_of_finite_sums ha ((h.facePair hm).finiteSumsTo hm)
+
+def Refinable : Prop :=
+  ∀ (X : Type) [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X] [Nonempty X]
+    (T : X ≃ₜ X), ForwardMinimal T → ArithmeticSystem X T →
+      ∀ A B : TestFactor IsNil T, ∃ C, Refines C A ∧ Refines C B
+
+theorem refinable_of_common (h : CommonRefinements IsNil) : Refinable :=
+  fun X _ _ _ _ T hm _ => (h X T hm).2
+
+variable [CompactSpace X] [MetrizableSpace X] [Nonempty X]
+
+theorem eq_of_same (h : CubeSeparation IsNil)
+    (ha : ArithmeticSystem X T) (hm : ForwardMinimal T) (he : Same IsNil T x y) : x = y :=
+  eq_of_finite_sums ha (h X T hm x y he)
+
+/-- A nontrivial arithmetic system already has a nilfactor whenever the
+separation implication holds. -/
+theorem exists_factor (h : CubeSeparation IsNil)
+    (ha : ArithmeticSystem X T) (hm : ForwardMinimal T) (he : x ≠ y) :
+    Nonempty (TestFactor IsNil T) := by
+  by_contra hn
+  exact he (eq_of_same h ha hm fun A => (hn ⟨A⟩).elim)
+
+/-- The projections of a countable refining family present the original
+system as an inverse limit. No class membership of a general joining is
+required here. -/
+theorem pro_of_separated (h : CubeSeparation IsNil) (href : Refinable)
+    (ha : ArithmeticSystem X T) (hm : ForwardMinimal T)
+    (hfac : Nonempty (TestFactor IsNil T)) : IsPro IsNil X T := by
+  obtain ⟨D⟩ := hfac
+  obtain ⟨A,hA,hs⟩ := chain D (href X T hm ha)
+  obtain ⟨P⟩ := tower A hA
+  have ht := projectMap A
+  refine ⟨{
+    stage := P.stage
+    belongs := P.belongs
+    bond := P.bond
+    bondCont := P.bondCont
+    bondOnto := P.bondOnto
+    bondComm := P.bondComm
+    p := fun i => P.p i ∘ project A
+    cont := fun i => (P.cont i).comp ht.cont
+    comm := fun i x => (congrArg (P.p i) (ht.intertwine x)).trans (P.comm i _)
+    compat := fun i x => P.compat i _
+    separate := ?_
+    realize := ?_
+  }⟩
+  · intro x y hxy
+    have he : project A x = project A y := P.separate _ _ hxy
+    exact eq_of_same h ha hm (hs x y (fun i => congrFun (congrArg Subtype.val he) i))
+  · intro f hf
+    obtain ⟨z,hz⟩ := P.realize f hf
+    obtain ⟨x,rfl⟩ := ht.onto z
+    exact ⟨x,hz⟩
+
+/-- A nontrivial return test is available from the arithmetic model of
+the half-integer frequency. Hence there is at least one minimal nilfactor. -/
+theorem nontrivial_model (h : CubeSeparation IsNil) :
+    ∃ (Y : Type) (_ : TopologicalSpace Y) (_ : CompactSpace Y) (_ : MetrizableSpace Y)
+      (_ : Nonempty Y) (R : Y ≃ₜ Y), IsNil Y R ∧ ForwardMinimal R := by
+  let P : Fin 1 → SpecialGP := fun _ => .atom (1/2) 1 one_pos
+  obtain ⟨Y,_,_,_,_,R,ha,hm,u,U,_,hu,hs⟩ :=
+    ReverseModels.point_models arithmetic_orbit_input 1 one_pos P (1/2) (by norm_num)
+  have hne : u ≠ R u := by
+    intro he
+    have hv : (1 : ℕ) ∈ returnTimes R u U := ⟨one_pos, by simpa only
+      [iterate_one, ← he] using hu⟩
+    have hx := (hs hv).2 0
+    norm_num [P, SpecialGP.eval, integerDistance, round_eq] at hx
+  obtain ⟨A⟩ := exists_factor h ha hm hne
+  exact ⟨A.stage.X,inferInstance,inferInstance,inferInstance,⟨A.p u⟩,A.stage.T,
+    A.belongs,A.map.minimal hm⟩
+
+variable {S : Set ℕ}
+
+theorem arithmetic_of_point (h : CubeSeparation IsNil) (href : Refinable)
+    (hr : Pointwise (IsPro IsNil) S) : NilBohrRecurrent S := by
+  apply (arithmetic_pointwise_iff S).mpr
+  intro X _ _ _ _ T ha hm x U ho hx
+  by_cases he : x = T x
+  · obtain ⟨Y,_,_,_,_,R,hR,hmR⟩ := nontrivial_model h
+    obtain ⟨d,hd,hpos,_⟩ := hr Y R (isPro_of_mem hR) hmR
+      Classical.ofNonempty univ isOpen_univ (mem_univ _)
+    have hfix : Function.IsFixedPt T x := he.symm
+    exact ⟨d,hd,hpos,by rwa [(hfix.iterate d).eq]⟩
+  exact hr X T (pro_of_separated h href ha hm (exists_factor h ha hm he)) hm x U ho hx
+
+theorem arithmetic_of_multiple_returns (h : CubeSeparation IsNil) (href : Refinable)
+    (hr : Multiple (IsPro IsNil) S) : NilBohrRecurrent S := by
+  apply (arithmetic_multiple_iff S).mpr
+  intro X _ _ _ _ T ha hm U ho hne ℓ hℓ
+  obtain ⟨x,hx⟩ := hne
+  by_cases he : x = T x
+  · obtain ⟨Y,_,_,_,_,R,hR,hmR⟩ := nontrivial_model h
+    obtain ⟨d,hd,hpos,_⟩ := hr Y R (isPro_of_mem hR) hmR
+      univ isOpen_univ univ_nonempty ℓ hℓ
+    have hfix : Function.IsFixedPt T x := he.symm
+    refine ⟨d,hd,hpos,x,fun j _ => ?_⟩
+    rwa [(hfix.iterate (j*d)).eq]
+  exact hr X T (pro_of_separated h href ha hm (exists_factor h ha hm he)) hm U ho ⟨x,hx⟩ ℓ hℓ
+
+/-- Proposition 4.2 without the identification of polynomial shift
+subsystems as individual Lie nilsystems. -/
+theorem proposition42 (hc : Theorem41 IsNil) (h : CubeSeparation IsNil)
+    (href : Refinable) (S : Set ℕ) :
+    (NilBohrRecurrent S ↔ Pointwise (IsPro IsNil) S) ∧
+    (Pointwise (IsPro IsNil) S ↔ Multiple (IsPro IsNil) S) :=
+  ⟨⟨theorem41_iff.mp (pro_theorem41_iff.mpr hc) S, arithmetic_of_point h href⟩,
+    ⟨fun hr => pro_multiple_of_theorem41 hc (arithmetic_of_point h href hr),
+      fun hr => theorem41_iff.mp (pro_theorem41_iff.mpr hc) S
+        (arithmetic_of_multiple_returns h href hr)⟩⟩
+
+theorem proposition42_of_structure (hc : CoordinateInput) (h : V4.StructureInput)
+    (href : Refinable) (S : Set ℕ) :
+    (NilBohrRecurrent S ↔ Pointwise (IsPro IsNil) S) ∧
+    (Pointwise (IsPro IsNil) S ↔ Multiple (IsPro IsNil) S) :=
+  proposition42 (theorem41_of_coordinates hc) (V4.cubes_of_structure h) href S
+
+end NilBohr.PolySeparation
+end
+end
+
 /-! ## PolyFiniteOrder -/
 
 /-!
@@ -17881,6 +29236,602 @@ theorem proposition42 (h41 : Theorem41 IsNil) (h : FiniteOrderInput IsNil) (S : 
 
 end NilBohr.PolyFiniteOrder
 end
+end
+
+/-! ## PolyMaximal -/
+
+/-!
+# The maximal factor with arithmetic return sets
+
+A canonical quotient by regional proximality of all orders is obtained as
+a tower of the finite-order quotients. Its universal property and the
+finite-sums description of its fibres follow from the two structural
+hypotheses used in Proposition 4.2. This construction retains both levels
+of inverse limits, so a separate flattening theorem for nilsystems is
+unnecessary.
+-/
+
+section
+noncomputable section
+
+namespace NilBohr
+
+open Set Function TopologicalSpace TestFactor
+open ProLimits NilSystems SizeSequences
+
+variable {K : SystemClass} {X Y : Type} [TopologicalSpace X] [TopologicalSpace Y]
+  {T : X ≃ₜ X} {R : Y ≃ₜ Y} {π : X → Y} {x y : X}
+
+/-- Finite sums witnessing visits survive projection to any factor. -/
+theorem FiniteSumsTo.factor (hs : FiniteSumsTo T x y) (hf : FactorMap T R π) :
+    FiniteSumsTo R (π x) (π y) := by
+  intro U ho hy n
+  obtain ⟨w,hw,hw'⟩ := hs (π ⁻¹' U) (ho.preimage hf.cont) hy n
+  refine ⟨w,hw,fun I hI => ?_⟩
+  rw [← hf.intertwine.iterate_right]
+  exact hw' I hI
+
+namespace PolyFiniteOrder
+
+/-- A factor whose system has arithmetic point returns identifies each
+pair related by finite-sums visits. -/
+theorem same_of_sums (h41 : Theorem41 K) (hm : ForwardMinimal T)
+    (hs : FiniteSumsTo T x y) : Same K T x y := by
+  intro A
+  let : Nonempty A.stage.X := ⟨A.p x⟩
+  exact PolySeparation.eq_of_finite_sums (h41 _ _ A.belongs (A.map.minimal hm))
+    (hs.factor A.map)
+
+variable [CompactSpace X] [MetrizableSpace X] [Nonempty X]
+
+/-- Equivalence of the geometric and arithmetic return properties, with
+two successive limits on the geometric side. -/
+theorem arithmetic_iff (h41 : Theorem41 K) (h : FiniteOrderInput K)
+    (hm : ForwardMinimal T) : ArithmeticSystem X T ↔ IsPro (IsPro K) X T :=
+  ⟨fun ha => arithmetic_pro h ha hm,
+    fun hp => pro_theorem41_iff.mpr (pro_theorem41_iff.mpr h41) X T hp hm⟩
+
+theorem same_iff_regional (h41 : Theorem41 K) (h : FiniteOrderInput K)
+    (hm : ForwardMinimal T) : Same K T x y ↔ RegionallyProximalAllOrders T x y :=
+  ⟨h.structureInput X T hm x y,fun hr =>
+    same_of_sums h41 hm ((hr.facePair hm).finiteSumsTo hm)⟩
+
+theorem same_iff_sums (h41 : Theorem41 K) (h : FiniteOrderInput K)
+    (hm : ForwardMinimal T) : Same K T x y ↔ FiniteSumsTo T x y :=
+  ⟨fun he => ((h.structureInput X T hm x y he).facePair hm).finiteSumsTo hm,
+    same_of_sums h41 hm⟩
+
+/-- Existence of the maximal factor in the class of two-level limits. -/
+theorem maximal (h41 : Theorem41 K) (h : FiniteOrderInput K) : HasMaximalFactors (IsPro K) := by
+  intro Z _ _ _ _ Q hm
+  obtain ⟨A,hA,hs⟩ := quotients h hm
+  refine ⟨Image A,inferInstance,inferInstance,inferInstance,action A,project A,
+    universal A ?_ (tower A hA)⟩
+  intro u v he
+  exact same_of_sums (pro_theorem41_iff.mpr h41) hm
+    ((((hs u v).mp he).facePair hm).finiteSumsTo hm)
+
+/-- Any maximal two-level limit factor has exactly the finite-sums
+pairs as fibres. -/
+theorem kernel (h41 : Theorem41 K) (h : FiniteOrderInput K)
+    [CompactSpace Y] [MetrizableSpace Y] (hm : ForwardMinimal T)
+    (hf : MaximalProFactor (IsPro K) T R π) :
+    π x = π y ↔ FiniteSumsTo T x y := by
+  constructor
+  · intro he
+    apply (same_iff_sums h41 h hm).mp
+    intro B
+    obtain ⟨g,_,hg⟩ := hf.maximal _ B.stage.T B.p B.map (isPro_of_mem (isPro_of_mem B.belongs))
+    rw [hg,comp_apply,comp_apply,he]
+  · intro hs
+    let : Nonempty Y := ⟨π x⟩
+    exact PolySeparation.eq_of_finite_sums
+      ((arithmetic_iff h41 h (hf.toFactorMap.minimal hm)).mpr hf.pro)
+      (hs.factor hf.toFactorMap)
+
+theorem characteristic (h41 : Theorem41 K) (h : FiniteOrderInput K) :
+    Characteristic (IsPro K) := by
+  intro Z W _ _ _ _ _ _ _ Q P f hm hf
+  exact (fiber_of_sums (T := Q) (π := f) fun _ _ =>
+    (kernel h41 h hm hf).mp).linearLifting hm hf.cont hf.onto
+
+end PolyFiniteOrder
+
+end NilBohr
+end
+end
+
+/-! ## ComponentsReduction -/
+
+/-!
+# Reduction of Theorem 4.1 to the connected case
+
+At the coset xΓ conjugate the translating element by x. Some positive
+power of the result lies in G⁰Γ. Write this power as a = u b, where
+u lies in G⁰ and b in Γ. The affine map v ↦ u (b v b⁻¹) on G⁰
+has orbit aⁿ b⁻ⁿ at the identity. Its image in G/Γ is the desired
+subsequence. The arithmetic filter allows division by the fixed power.
+
+This argument works without a minimality hypothesis.
+-/
+
+section
+noncomputable section
+
+namespace NilBohr.NilSystems.Components
+
+open Filter Function Set Subgroup Arithmetic TopologicalReturnTimes
+open scoped Topology Manifold ContDiff
+
+theorem word_step {G : Type} [Group G] (u b : G) (n : ℕ) :
+    word (u * b) b (n+1) = u * (b * word (u * b) b n * b⁻¹) := by
+  rw [word,word,pow_succ',pow_succ' b,mul_inv_rev]
+  simp only [mul_assoc]
+
+/-- Returns to the identity coset for the given translator a, using a
+connected open normal subgroup. -/
+theorem power_convergence (h : ConnectedInput) (M : Nilrotation)
+    [IsTopologicalGroup M.G] (H : Subgroup M.G) [H.Normal] [ConnectedSpace H]
+    (ho : IsOpen (H : Set M.G)) (a : M.G) :
+    Tendsto (fun n : ℕ => ((a ^ n : M.G) : M.G ⧸ M.Γ))
+      arithmeticFilter (𝓝 ((1 : M.G) : M.G ⧸ M.Γ)) := by
+  obtain ⟨q,hq,b,hb,hmem⟩ := power_mod_lattice H M.Γ ho a
+  obtain ⟨chart,lie⟩ := open_lie M.E H ho
+  let : DiscreteTopology (M.Γ.subgroupOf H) := discrete_restriction H M.Γ
+  let : CompactSpace (H ⧸ M.Γ.subgroupOf H) := compact_restriction H M.Γ ho
+  let : SecondCountableTopology H :=
+    Topology.IsEmbedding.subtypeVal.secondCountableTopology
+  let N : Nilrotation := {
+    E := M.E
+    G := H
+    Γ := M.Γ.subgroupOf H
+    g := 1
+  }
+  let f : ℕ → H := fun n => ⟨word (a ^ q) b n,word_mem H hmem n⟩
+  have hf : PolynomialOrbit f := polynomial_subgroup H f (polynomial_word _ _)
+  have h0 : f 0 = 1 := Subtype.ext (by simp [f, word])
+  have ht : Tendsto (fun n => ((f n : H) : H ⧸ M.Γ.subgroupOf H))
+      arithmeticFilter (𝓝 ((1 : H) : H ⧸ M.Γ.subgroupOf H)) := h N f h0 hf
+  apply tendsto_of_subsequence hq
+  apply ((incl_cont H M.Γ).continuousAt.tendsto.comp ht).congr
+  intro n
+  change ((word (a ^ q) b n : M.G) : M.G ⧸ M.Γ) = ((a ^ (q*n) : M.G) : M.G ⧸ M.Γ)
+  rw [word,pow_mul]
+  apply QuotientGroup.eq.mpr
+  rw [mul_inv_rev,inv_inv,mul_assoc,inv_mul_cancel,mul_one]
+  exact M.Γ.pow_mem hb _
+
+/-- The connected-component reduction for arbitrary compact nilmanifolds. -/
+theorem identity_convergence (h : ConnectedInput) (M : Nilrotation) (a : M.G) :
+    Tendsto (fun n : ℕ => ((a ^ n : M.G) : M.G ⧸ M.Γ))
+      arithmeticFilter (𝓝 ((1 : M.G) : M.G ⧸ M.Γ)) := by
+  let : IsTopologicalGroup M.G := topologicalGroup_of_lieGroup 𝓘(ℝ, M.E) ∞
+  let : (connectedComponentOfOne M.G).Normal := component_normal
+  let : ConnectedSpace (connectedComponentOfOne M.G) := component_connected
+  exact power_convergence h M (connectedComponentOfOne M.G) (component_open M.E) a
+
+/-- Pointwise arithmetic returns at any starting coset. -/
+theorem point_convergence (h : ConnectedInput) (M : Nilrotation) (x : M.G) :
+    Tendsto (fun n : ℕ => ((M.g ^ n * x : M.G) : M.G ⧸ M.Γ))
+      arithmeticFilter (𝓝 (x : M.G ⧸ M.Γ)) := by
+  let : IsTopologicalGroup M.G := topologicalGroup_of_lieGroup 𝓘(ℝ, M.E) ∞
+  let p : M.G ⧸ M.Γ → M.G ⧸ M.Γ := fun y => x • y
+  have hp : Continuous p := continuous_const_smul _
+  have he : p ((1 : M.G) : M.G ⧸ M.Γ) = (x : M.G ⧸ M.Γ) := by
+    change ((x * 1 : M.G) : M.G ⧸ M.Γ) = _
+    rw [mul_one]
+  have ht := identity_convergence h M (x⁻¹ * M.g * x)
+  apply ((hp.tendsto' _ _ he).comp ht).congr
+  intro n
+  change ((x * (x⁻¹ * M.g * x) ^ n : M.G) : M.G ⧸ M.Γ) = _
+  have horb : x * (x⁻¹ * M.g * x) ^ n = M.g ^ n * x := by
+    induction n with
+    | zero => simp
+    | succ n ih => rw [pow_succ,← mul_assoc,ih,pow_succ]; group
+  rw [horb]
+
+theorem returns (h : ConnectedInput) {X : Type} [TopologicalSpace X]
+    {T : X ≃ₜ X} (hT : IsNil X T) (x : X) : HasSpecialReturnNeighborhoods T x := by
+  obtain ⟨M,e,he⟩ := hT
+  obtain ⟨a,ha⟩ := QuotientGroup.mk_surjective (e x)
+  have horb (n : ℕ) : e (T^[n] x) = ((M.g ^ n * a : M.G) : M.G ⧸ M.Γ) := by
+    induction n with
+    | zero => simpa using ha.symm
+    | succ n ih =>
+      rw [iterate_succ_apply',he,ih,pow_succ',mul_assoc]
+      rfl
+  apply hasSpecialReturnNeighborhoods_of_tendsto
+  have he' : e.symm (a : M.G ⧸ M.Γ) = x := by rw [ha,e.symm_apply_apply]
+  apply ((e.symm.continuous.tendsto' _ _ he').comp (point_convergence h M a)).congr
+  intro n
+  rw [comp_apply,← horb,e.symm_apply_apply]
+
+/-- Theorem 4.1 follows from the connected polynomial return statement. -/
+theorem theorem41 (h : ConnectedInput) : Theorem41 IsNil := by
+  intro X _ _ _ _ T hT _ x
+  exact returns h hT x
+
+end NilBohr.NilSystems.Components
+end
+end
+
+/-! ## NilReturn -/
+
+/-! # Theorem 4.1, arithmetic neighborhoods in nilrotation return sets -/
+
+section
+noncomputable section
+namespace NilBohr.Malcev
+
+open Arithmetic NilSystems NilSystems.Components Filter
+open scoped Topology
+
+theorem universal_return {H : Type} [Group H] [TopologicalSpace H] [IsTopologicalGroup H]
+    [T2Space H] [LocallyCompactSpace H] [Group.IsNilpotent H] [PathConnectedSpace H]
+    (Γ : Subgroup H) [DiscreteTopology Γ] [CompactSpace (H ⧸ Γ)]
+    (hl : LoopsContract H) (R : LocalRoots H) (g : ℕ → H)
+    (h0 : g 0 = 1) (hg : PolynomialOrbit g) :
+    Tendsto (fun n => (g n : H ⧸ Γ)) arithmeticFilter (𝓝 ((1 : H) : H ⧸ Γ)) := by
+  obtain ⟨γ,hγ,ht⟩ := lifted Γ R (global_inj hl R) _ _ _ initial_test g (poly_nat hg) (fun _ => h0)
+  apply ((QuotientGroup.continuous_mk (N := Γ)).continuousAt.tendsto.comp ht).congr
+  intro n
+  exact (QuotientGroup.eq.mpr (by rw [inv_mul_cancel_left]; exact hγ n)).symm
+
+theorem connected_return : ConnectedInput := by
+  intro M _ f h0 hf
+  obtain ⟨H,_,_,_,_,_,_,_,_,p,hl,hc,_,hs,hd,hk,_,⟨R⟩⟩ := cover_roots M
+  obtain ⟨g,hg0,hp,he⟩ := PolynomialOrbit.lift hf h0 p hs
+  have ht := universal_return (M.Γ.comap p) hl R g hg0 hp
+  have hbase : cosetMap M.Γ p ((1 : H) : H ⧸ M.Γ.comap p) = ((1 : M.G) : M.G ⧸ M.Γ) := by
+    change ((p 1 : M.G) : M.G ⧸ M.Γ) = _
+    rw [map_one]
+  apply (((coset_cont M.Γ p hc).tendsto' _ _ hbase).comp ht).congr
+  intro n
+  exact congrArg (QuotientGroup.mk : M.G → M.G ⧸ M.Γ) (he n)
+
+theorem nil_return : Theorem41 IsNil :=
+  Components.theorem41 connected_return
+
+end NilBohr.Malcev
+end
+end
+
+/-! ## HKMMaximal -/
+
+/-!
+# The maximal pro-nilfactor as a single inverse limit
+
+The closed relations given by cubes with one exceptional vertex form a
+decreasing sequence. Every open set containing their intersection therefore
+contains one of them. Pass to the corresponding finite-order quotient,
+then retain a prescribed Lie tower factor while shrinking the remaining
+fibers. Iterating this for countably many open sets yields a single
+sequence of nilsystems which distinguishes all pairs distinguished by
+any nilfactor.
+-/
+
+section
+noncomputable section
+namespace NilBohr.HKM
+
+open Set Function TopologicalSpace Face ProLimits NilSystems TestFactor
+
+variable {X : Type} [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X] [Nonempty X]
+    {T : X ≃ₜ X}
+
+private structure LieStage (T : X ≃ₜ X) where
+  A : TestFactor IsNil T
+  [ne : Nonempty A.stage.X]
+  d : ℕ
+  H : FiniteOrder A.stage.T d
+  tower : LieTower H
+
+private abbrev trivialAction : PUnit.{1} ≃ₜ PUnit.{1} := Homeomorph.refl _
+
+omit [CompactSpace X] [MetrizableSpace X] in
+private theorem first (T : X ≃ₜ X) : Nonempty (LieStage T) := by
+  have J : FiniteOrder trivialAction 1 := by
+    refine ⟨?_,fun _ _ _ => Subsingleton.elim _ _,one_pos⟩
+    rintro x U _ ⟨y,hy⟩
+    exact ⟨1,one_pos,(Subsingleton.elim y (trivialAction^[1] x)) ▸ hy⟩
+  have hj : LieTower J := by
+    refine .base ?_ rfl
+    let A := FiberGroup J
+    let : Subsingleton A := ⟨fun x y => Additive.toMul.injective
+      (Vertical.ext (fun z => Subsingleton.elim _ _))⟩
+    let : Unique A := uniqueOfSubsingleton 0
+    let e := Homeomorph.homeomorphOfUnique (Fin 0 → ℝ) A
+    exact ⟨Fin 0,inferInstance,⟨0,continuous_const,e.toOpenPartialHomeomorph,
+      mem_univ _,funext fun _ => Subsingleton.elim _ _⟩⟩
+  exact ⟨⟨⟨⟨PUnit.{1},trivialAction⟩,hj.isNil,fun _ => PUnit.unit,
+    continuous_const,fun _ => ⟨Classical.arbitrary X,Subsingleton.elim _ _⟩,fun _ => rfl⟩,
+    1,J,hj⟩⟩
+
+private def pairs (T : X ≃ₜ X) (n : ℕ) : Set (X × X) :=
+  {z | Face.Rel T (n+2) z.1 z.2}
+
+omit [Nonempty X] [MetrizableSpace X] in
+private theorem choose_order (d : ℕ) (U : Set (X × X)) (hu : IsOpen U)
+    (hh : (⋂ n, pairs T n) ⊆ U) : ∃ n, d ≤ n ∧ pairs T n ⊆ U := by
+  by_contra! hn
+  let A (k : ℕ) := pairs T (d + k) ∩ Uᶜ
+  have hc (k : ℕ) : IsClosed (A k) :=
+    (rel_closed T (d+k+2)).inter hu.isClosed_compl
+  have hne (k : ℕ) : (A k).Nonempty := by
+    obtain ⟨z,hz,hz'⟩ := Set.not_subset.mp (hn (d+k) (by omega))
+    exact ⟨z,hz,hz'⟩
+  have hdown (k : ℕ) : A (k+1) ⊆ A k := fun _ h =>
+    ⟨Face.Rel.down h.1 (by omega),h.2⟩
+  obtain ⟨z,hz⟩ := IsCompact.nonempty_iInter_of_sequence_nonempty_isCompact_isClosed
+    A hdown hne (hc 0).isCompact hc
+  exact (mem_iInter.mp hz 0).2 (hh (mem_iInter.mpr fun n =>
+    Face.Rel.down (mem_iInter.mp hz n).1 (by omega)))
+
+private theorem refine_stage (hm : ForwardMinimal T) (B : LieStage T)
+    (U : Set (X × X)) (hu : IsOpen U) (hh : (⋂ n, pairs T n) ⊆ U) :
+    ∃ C : LieStage T, Refines C.A B.A ∧ ∀ x y, C.A.p x = C.A.p y → (x,y) ∈ U := by
+  let : Nonempty B.A.stage.X := B.ne
+  obtain ⟨n,hn,hU⟩ := choose_order B.d U hu hh
+  obtain ⟨Y,_,_,_,R,π,hf,_,he⟩ := finite_order.quotient X T hm (n+2) (by omega)
+  let : Nonempty Y := ⟨π (Classical.arbitrary X)⟩
+  have H : FiniteOrder R (n+1) :=
+    ⟨hf.minimal hm,quotient_order hf hm (fun x y => (he x y).mpr),by omega⟩
+  obtain ⟨p,hp,heq⟩ := hf.descend B.A.map fun x y h =>
+    B.H.order _ _ (rel_factor B.A.map (((he x y).mp h).down (by omega)))
+  obtain ⟨V,hv,hd,hs⟩ := push_control hf U hu (fun x y h => hU ((he x y).mp h))
+  obtain ⟨Z,_,_,_,_,S,q,K,hq,ht,hk⟩ := refine_tower H (n+1) B.H hp B.tower V hv hd
+  have hqπ : FactorMap T S (q ∘ π) :=
+    ⟨hq.cont.comp hf.cont,hq.onto.comp hf.onto,
+      fun x => (congrArg q (hf.intertwine x)).trans (hq.intertwine _)⟩
+  have hK := ht.tower le_rfl
+  let C : LieStage T := ⟨⟨⟨Z,S⟩,hK.isNil,q ∘ π,hqπ⟩,n+1,K,hK⟩
+  refine ⟨C,?_,fun x y h => hs x y (hk _ _ h).2⟩
+  intro x y h
+  rw [heq]
+  exact (hk _ _ h).1
+
+private theorem lie_chain (hm : ForwardMinimal T) :
+    ∃ A : ℕ → TestFactor IsNil T, (∀ i, Refines (A (i+1)) (A i)) ∧
+      ∀ x y, (∀ n, (A n).p x = (A n).p y) → RegionallyProximalAllOrders T x y := by
+  have hg : IsGδ (⋂ n, pairs T n) := IsGδ.iInter fun n => (rel_closed T (n+2)).isGδ
+  obtain ⟨U,hu,he⟩ := hg.eq_iInter_nat
+  obtain ⟨B⟩ := first T
+  choose step hstep using fun (i : ℕ) (D : LieStage T) =>
+    refine_stage hm D (U i) (hu i) (by rw [he]; exact iInter_subset _ i)
+  let D : ℕ → LieStage T := Nat.rec B step
+  refine ⟨fun i => (D i).A,fun i => (hstep i (D i)).1,?_⟩
+  intro x y h
+  have hxy : (x,y) ∈ ⋂ i, U i :=
+    mem_iInter.mpr fun i => (hstep i (D i)).2 _ _ (h (i+1))
+  rw [← he] at hxy
+  exact (all_rel_iff hm x y).mp fun n _ =>
+    Face.Rel.down (mem_iInter.mp hxy n) (by omega)
+
+/-- Every compact metrizable minimal system has a maximal pro-nilfactor
+with the full universal property for the given projection. -/
+theorem maximal : HasMaximalFactors IsNil := by
+  intro Z _ _ _ _ Q hm
+  obtain ⟨A,hA,hs⟩ := lie_chain hm
+  refine ⟨Image A,inferInstance,inferInstance,inferInstance,action A,project A,
+    universal A ?_ (tower A hA)⟩
+  exact fun x y h =>
+    (PolyFiniteOrder.same_iff_regional Malcev.nil_return finite_order hm).mpr (hs x y h)
+
+/-- On a minimal system, having the arithmetic return property at every
+point is equivalent to being a single inverse limit of nilsystems. -/
+theorem arithmetic_iff_pro (hm : ForwardMinimal T) :
+    ArithmeticSystem X T ↔ IsPro IsNil X T := by
+  refine ⟨fun ha => ?_,fun hp => pro_theorem41_iff.mpr Malcev.nil_return X T hp hm⟩
+  obtain ⟨A,hA,hs⟩ := lie_chain hm
+  obtain ⟨P⟩ := tower A hA
+  have ht := projectMap A
+  refine ⟨{
+    stage := P.stage
+    belongs := P.belongs
+    bond := P.bond
+    bondCont := P.bondCont
+    bondOnto := P.bondOnto
+    bondComm := P.bondComm
+    p := fun i => P.p i ∘ project A
+    cont := fun i => (P.cont i).comp ht.cont
+    comm := fun i x => (congrArg (P.p i) (ht.intertwine x)).trans (P.comm i _)
+    compat := fun i x => P.compat i _
+    separate := ?_
+    realize := ?_
+  }⟩
+  · intro x y hxy
+    have he : project A x = project A y := P.separate _ _ hxy
+    exact PolySeparation.eq_of_regional ha hm (hs x y (fun i => congrFun (congrArg Subtype.val he) i))
+  · intro f hf
+    obtain ⟨z,hz⟩ := P.realize f hf
+    obtain ⟨x,rfl⟩ := ht.onto z
+    exact ⟨x,hz⟩
+
+/-- In particular a minimal inverse limit of pro-nilsystems
+itself has a one-level presentation. -/
+theorem flatten (hm : ForwardMinimal T) :
+    IsPro (IsPro IsNil) X T ↔ IsPro IsNil X T :=
+  (PolyFiniteOrder.arithmetic_iff Malcev.nil_return finite_order hm).symm.trans
+    (arithmetic_iff_pro hm)
+
+end NilBohr.HKM
+end
+end
+
+/-! ## HKMCoalescent -/
+
+/-!
+# Coalescence and the meaning of maximality
+
+For a finite-order minimal system, two points identified by an endomorphism
+give cubes with a single exceptional vertex in every dimension. The proof
+uses gluing, with one layer obtained by applying the endomorphism. Thus
+every endomorphism is injective. This also shows why the factorization
+in the definition of a maximal pro-nilfactor can be required to commute
+with the map from the original system.
+-/
+
+section
+namespace NilBohr.HKM
+
+open Set Function FiberRecurrence Face TopologicalSpace ProLimits NilSystems
+
+variable {X Y : Type} [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X]
+    [TopologicalSpace Y] [CompactSpace Y] [MetrizableSpace Y]
+    {T : X ≃ₜ X} {R : Y ≃ₜ Y} {f : X → X} {π : X → Y} {d : ℕ}
+
+/-- Duplicate a face cube and apply an endomorphism on one layer. -/
+theorem endomorphism_layer (hm : ForwardMinimal T) (hf : FactorMap T T f) {x : X}
+    {v : V d X} (hv : v ∈ P T (Fin d) x) : Adjacent T v (f ∘ v) := by
+  let g := fun a : V d X => (a,f ∘ a)
+  have hc : Continuous g :=
+    continuous_id.prodMk (continuous_pi fun i => hf.cont.comp (continuous_apply i))
+  refine closure_minimal (t := g ⁻¹' {p : V d X × V d X | Adjacent T p.1 p.2}) ?_
+    ((adjacent_closed T).preimage hc) hv
+  rintro _ ⟨w,rfl⟩
+  apply paired_cubes T hm
+  apply subset_closure
+  refine ⟨x,f x,w,Prod.ext rfl ?_⟩
+  funext s
+  exact semiconj_zpow hf.intertwine _ _
+
+theorem endomorphism_rel (hm : ForwardMinimal T) (hd : Distal T)
+    (hf : FactorMap T T f) {x y : X} (he : f x = f y) (n : ℕ) : Face.Rel T n x y := by
+  induction n with
+  | zero =>
+    have eq : cut 0 x y = fun _ => x := by
+      funext s
+      simp [cut,Finset.eq_empty_of_forall_notMem (s := s) fun i => Fin.elim0 i]
+    unfold Face.Rel
+    rw [eq]
+    exact constant_Q _ _
+  | succ n ih =>
+    have ha := endomorphism_layer hm hf (ih.in_P hm)
+    have hc : f ∘ cut n x y = fun _ => f y := by
+      funext s
+      by_cases hs : s = ∅ <;> simp [cut,hs,he]
+    rw [hc] at ha
+    have hb : Adjacent T (fun _ : Vertex n => f y) (fun _ => y) := by
+      apply paired_cubes T hm
+      exact subset_closure ⟨f y,y,0,Prod.ext (face_zero _ _).symm (face_zero _ _).symm⟩
+    have hq := (adjacent_iff _ _ _).mp (ha.glue hm hd hb)
+    have eq : stack (cut n x y) (fun _ => y) = cut (n+1) x y := by
+      apply layers_injective
+      rw [layers_stack]
+      apply Prod.ext <;> funext s <;> simp [layers,lo,hi,cut]
+    rw [eq] at hq
+    exact hq
+
+theorem coalescent (h : ∀ x y, Face.Rel T d x y → x = y) (hm : ForwardMinimal T)
+    (hf : FactorMap T T f) : Injective f :=
+  fun x y he => h x y (endomorphism_rel hm (distal_of_order h) hf he d)
+
+/-- Universality as stated before Theorem 4.3. There is no stipulated
+identity between the original projection and the composite. -/
+structure UniversalFactor (K : SystemClass) {X Y : Type}
+    [TopologicalSpace X] [TopologicalSpace Y] (T : X ≃ₜ X) (R : Y ≃ₜ Y)
+    (π : X → Y) : Prop extends FactorMap T R π where
+  pro : IsPro K Y R
+  universal : ∀ (Z : Type) [TopologicalSpace Z] [CompactSpace Z] [MetrizableSpace Z]
+    (S : Z ≃ₜ Z) (p : X → Z), FactorMap T S p → IsPro K Z S →
+      ∃ g : Y → Z, FactorMap R S g
+
+variable [Nonempty X]
+
+omit [CompactSpace Y] [MetrizableSpace Y] in
+theorem UniversalFactor.kernel (hf : UniversalFactor IsNil T R π)
+    (hm : ForwardMinimal T) {x y : X} (he : π x = π y) :
+    RegionallyProximalAllOrders T x y := by
+  apply (all_rel_iff hm x y).mp
+  intro n hn
+  cases n with
+  | zero => omega
+  | succ n =>
+    obtain ⟨Z,_,_,_,S,p,hp,hs,hker⟩ := finite_order.quotient X T hm (n+1) hn
+    obtain ⟨g,hg⟩ := hf.universal Z S p hp hs
+    have hc : FactorMap T S (g ∘ π) := ⟨hg.cont.comp hf.cont,hg.onto.comp hf.onto,
+      fun z => (congrArg g (hf.intertwine z)).trans (hg.intertwine _)⟩
+    have hd := quotient_order hp hm (n := n) (fun a b => (hker a b).mpr)
+    obtain ⟨u,hu,hue⟩ := hp.descend hc (fun a b h =>
+      hd _ _ (rel_factor hc ((hker a b).mp h)))
+    apply (hker _ _).mp
+    apply coalescent hd (hp.minimal hm) hu
+    exact (congrFun hue x).symm.trans ((congrArg g he).trans (congrFun hue y))
+
+omit [CompactSpace Y] in
+theorem universal_iff (hm : ForwardMinimal T) :
+    UniversalFactor IsNil T R π ↔ MaximalProFactor IsNil T R π := by
+  constructor
+  · intro hf
+    refine ⟨hf.toFactorMap,hf.pro,?_⟩
+    intro Z _ _ _ S p hp hs
+    have : Nonempty Z := ⟨p (Classical.arbitrary X)⟩
+    apply hf.toFactorMap.descend hp
+    intro x y he
+    have hsum := ((hf.kernel hm he).facePair hm).finiteSumsTo hm
+    exact PolySeparation.eq_of_finite_sums
+      (pro_theorem41_iff.mpr Malcev.nil_return Z S hs (hp.minimal hm)) (hsum.factor hp)
+  · intro hf
+    refine ⟨hf.toFactorMap,hf.pro,?_⟩
+    intro Z _ _ _ S p hp hs
+    obtain ⟨g,hg,_⟩ := hf.maximal Z S p hp hs
+    exact ⟨g,hg⟩
+
+end NilBohr.HKM
+end
+
+/-! ## NilOrbit -/
+
+/-!
+# A dense orbit in a nilsystem implies minimality
+
+Arithmetic approximation holds at every point before minimality is
+assumed. Thus every point has syndetic returns, and the closure of each
+positive orbit is a minimal subsystem.
+-/
+
+section
+namespace NilBohr.NilSystems
+
+open Set Filter Arithmetic ArithmeticOrbits TopologicalReturnTimes
+open scoped Topology
+
+variable {X : Type} [TopologicalSpace X] {T : X ≃ₜ X}
+
+/-- No minimality assumption is needed for the local return theorem. -/
+theorem arithmetic_returns (hT : IsNil X T) : ArithmeticSystem X T :=
+  Components.returns Malcev.connected_return hT
+
+theorem orbit_convergence (hT : IsNil X T) (x : X) :
+    Tendsto (fun n : ℕ => T^[n] x) arithmeticFilter (𝓝 x) := by
+  rw [tendsto_def]
+  intro U hu
+  obtain ⟨V,hV,hvo,hx⟩ := mem_nhds_iff.mp hu
+  exact mem_of_superset (mem_arithmeticFilter.mpr (arithmetic_returns hT x V hvo hx))
+    (fun _ h => hV h.2)
+
+theorem syndetic_visits (hT : IsNil X T) (x : X) (U : Set X) (ho : IsOpen U) (hx : x ∈ U) :
+    Syndetic (returnTimes T x U) :=
+  syndetic_of_mem (mem_arithmeticFilter.mpr (arithmetic_returns hT x U ho hx))
+
+/-- The one-orbit criterion in Section 4.1, using positive exponents. -/
+theorem minimal_iff_dense_orbit [RegularSpace X] [Nonempty X] (hT : IsNil X T) :
+    ForwardMinimal T ↔ ∃ x : X, Dense {y | ∃ n : ℕ, 0 < n ∧ T^[n] x = y} := by
+  constructor
+  · intro hm
+    let x := Classical.arbitrary X
+    refine ⟨x,dense_iff_inter_open.mpr ?_⟩
+    intro U ho hn
+    obtain ⟨n,hp,hu⟩ := hm x U ho hn
+    exact ⟨_,hu,n,hp,rfl⟩
+  · rintro ⟨x,hd⟩ y U ho ⟨z,hz⟩
+    have h (v : X) : v ∈ hull T x := by
+      refine closure_mono ?_ (hd v)
+      rintro _ ⟨n,_,rfl⟩
+      exact ⟨n,rfl⟩
+    exact hit_open T x (orbit_convergence hT x) ho ⟨z,hz,h z⟩ (h y)
+
+end NilBohr.NilSystems
 end
 
 /-! ## MetricPairs -/
@@ -18783,12 +30734,10 @@ end
 
 /-! ## Paper -/
 
-/-! # The remaining implications of Section 4
+/-! # The recurrence theorems in Section 4
 
-All geometric inputs are ordinary arguments. In this route the
-finite-order structure theorem is used only in the direction from
-single-vertex rigidity to an inverse limit. This suffices for the reverse
-implications of Proposition 4.2 as well as for Theorem 4.3.
+Theorem 4.1 is proved by an induction on the lattice of a universal
+cover. The finite-order inverse-limit implication is proved in HKMFinite.
 -/
 
 section
@@ -18796,31 +30745,38 @@ namespace NilBohr.Paper
 
 open TopologicalSpace ProLimits NilSystems TopologicalReturnTimes
 
-/-- Theorem 4.1 under the geometric orbit-coordinate hypothesis. -/
-theorem theorem_4_1 (coord : CoordinateInput)
+/-- Theorem 4.1 for all Lie nilsystems. -/
+theorem theorem_4_1
     {X : Type} [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X] [Nonempty X]
     (T : X ≃ₜ X) (hT : IsNil X T) (hm : ForwardMinimal T)
     (x : X) (U : Set X) (ho : IsOpen U) (hx : x ∈ U) :
     ∃ m : ℕ, 0 < m ∧ ∃ P : Fin m → SpecialGP, ∃ ε : ℝ,
       0 < ε ∧ specialNeighborhood P ε ⊆ returnTimes T x U :=
-  V4.theorem41 coord X T hT hm x U ho hx
+  Malcev.nil_return X T hT hm x U ho hx
 
 /-- Proposition 4.2 for countable towers of Lie nilsystems. -/
-theorem proposition_4_2 (coord : CoordinateInput) (order : FiniteOrderInput IsNil)
+theorem proposition_4_2
     (S : Set ℕ) :
     (NilBohrRecurrent S ↔ Pointwise (IsPro IsNil) S) ∧
     (Pointwise (IsPro IsNil) S ↔ Multiple (IsPro IsNil) S) :=
-  PolyFiniteOrder.proposition42 (V4.theorem41 coord) order S
+  PolyFiniteOrder.proposition42 Malcev.nil_return HKM.finite_order S
 
-/-- Theorem 4.3 uses only the finite-order structure implication. -/
-theorem theorem_4_3 (order : FiniteOrderInput IsNil)
+/-- The finite-stage equivalence used in the proof of Proposition 4.2. -/
+theorem nilsystem_equivalence (S : Set ℕ) :
+    (NilBohrRecurrent S ↔ Pointwise IsNil S) ∧
+    (Pointwise IsNil S ↔ Multiple IsNil S) :=
+  ⟨(proposition_4_2 S).1.trans pointwise_iff,
+    pointwise_iff.symm.trans ((proposition_4_2 S).2.trans multiple_iff)⟩
+
+/-- Theorem 4.3, using the universality formulation just before its statement. -/
+theorem theorem_4_3
     {X Y : Type} [TopologicalSpace X] [TopologicalSpace Y]
     [CompactSpace X] [CompactSpace Y] [MetrizableSpace X] [MetrizableSpace Y]
     [Nonempty X] (T : X ≃ₜ X) (R : Y ≃ₜ Y) (π : X → Y)
-    (hm : ForwardMinimal T) (h : MaximalProFactor IsNil T R π)
+    (hm : ForwardMinimal T) (h : HKM.UniversalFactor IsNil T R π)
     (U : Set X) (ho : IsOpen U) (ℓ : ℕ) :
     ¬ PiecewiseSyndetic (multipleReturns R (interior (π '' U)) ℓ \ multipleReturns T U ℓ) :=
-  V4.theorem43 order.structureInput T R π hm h U ho ℓ
+  V4.theorem43 HKM.finite_order.structureInput T R π hm ((HKM.universal_iff hm).mp h) U ho ℓ
 
 /-- A direct topological route to the disproof. It suffices that
 minimal systems of finite order have presentations by arithmetic systems. -/
@@ -18829,123 +30785,217 @@ theorem arithmetic_criterion (order : FiniteOrderInput ArithmeticSystem) :
   intro X _ _ _ _ T hm x y he
   exact ((order.structureInput X T hm x y he).facePair hm).finiteSumsTo hm
 
+theorem arithmetic_cubes : CubeSeparation ArithmeticSystem := by
+  intro X _ _ _ _ T hm x y hxy
+  apply V4.cubes_of_structure HKM.finite_order.structureInput X T hm x y
+  intro A
+  have : Nonempty A.stage.X := ⟨A.p x⟩
+  exact hxy {
+    stage := A.stage
+    belongs := Malcev.nil_return _ _ A.belongs (A.map.minimal hm)
+    p := A.p
+    map := A.map
+  }
+
+/-- Direct proof using the maximal pro-nilfactor as in the paper. -/
+theorem piecewise_via_maximal {S : Set ℕ} (hs : PiecewiseSyndetic S)
+    (hr : NilBohrRecurrent S) : TwoLarge S :=
+  twoLarge_of_piecewise Malcev.nil_return HKM.maximal
+    (V4.cubes_of_structure HKM.finite_order.structureInput).characteristic hs hr
+
 /-- Theorem 1.7(ii). Combining with (i) gives an equivalence. -/
-theorem theorem_1_7_ii (coord : CoordinateInput) (order : FiniteOrderInput IsNil)
+theorem theorem_1_7_ii
     {S : Set ℕ} (hs : PiecewiseSyndetic S) :
     TwoLarge S ↔ NilBohrRecurrent S :=
-  ⟨Theorems.twoLarge_nilBohrRecurrent, V4.theorem17ii coord order.structureInput hs⟩
+  V4.piecewise_equivalence arithmetic_cubes hs
 
-/-- Corollary 4.5, with the two structural premises displayed. -/
-theorem corollary_4_5 (coord : CoordinateInput) (order : FiniteOrderInput IsNil) :
+/-- Corollary 4.5. -/
+theorem corollary_4_5 :
     ∃ S : Set ℕ, TwoLarge S ∧ ¬ RLarge S 3 :=
-  V4.corollary45 coord order.structureInput
+  V4.disproof arithmetic_cubes
 
-theorem partition_failure (coord : CoordinateInput) (order : FiniteOrderInput IsNil) :
+theorem partition_failure :
     ∃ A B : Set ℕ, Disjoint A B ∧ TwoLarge (A ∪ B) ∧ ¬ TwoLarge A ∧ ¬ TwoLarge B :=
-  V4.not_partition_regular coord order.structureInput
+  V4.partition arithmetic_cubes
+
+/-- The full witness, including its disjoint decomposition. -/
+theorem separation :
+    ∃ E : Set ℕ, NilBohrRecurrent E ∧ ¬ TwoLarge E ∧
+      TwoLarge (offThree ∪ E) ∧ ¬ RLarge (offThree ∪ E) 3 ∧
+      ¬ VanDerWaerdenLarge (offThree ∪ E) ∧
+      Disjoint offThree (E \ offThree) ∧ offThree ∪ (E \ offThree) = offThree ∪ E ∧
+      ¬ TwoLarge offThree ∧ ¬ TwoLarge (E \ offThree) ∧
+      TwoLarge (offTwo ∪ E) ∧ ¬ RLarge (offTwo ∪ E) 3 :=
+  V4.separation arithmetic_cubes
+
+/-- Remark 4.6 holds for any recurrent set that fails binary largeness. -/
+theorem remark_4_6 {E : Set ℕ} (hr : NilBohrRecurrent E) (he : ¬ TwoLarge E) :
+    TwoLarge (offTwo ∪ E) ∧ ¬ RLarge (offTwo ∪ E) 3 :=
+  ⟨(theorem_1_7_ii (offTwo_syndetic.piecewise.mono Set.subset_union_left)).mpr
+    (hr.mono Set.subset_union_right), not_three_large_union_odd he⟩
+
+/-- The application to Question 7.8 of Host, Kra and Maass. -/
+theorem return_obstruction
+    {X : Type} [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X] [Nonempty X]
+    (T : X ≃ₜ X) (hT : IsNil X T) (hm : ForwardMinimal T)
+    (x : X) (U : Set X) (hx : x ∉ closure U) :
+    ¬ TwoLarge (returnTimes T x U) :=
+  not_twoLarge_returnTimes_of_not_mem_closure T x (theorem_4_1 T hT hm x) U hx
 
 end NilBohr.Paper
 end
 
-/-! ## PolyMaximal -/
+/-! ## Footnote -/
 
 /-!
-# The maximal factor with arithmetic return sets
+# Auxiliary claims in the introduction and Section 6
 
-A canonical quotient by regional proximality of all orders is obtained as
-a tower of the finite-order quotients. Its universal property and the
-finite-sums description of its fibres follow from the two structural
-hypotheses used in Proposition 4.2. This construction retains both levels
-of inverse limits, so a separate flattening theorem for nilsystems is
-unnecessary.
+We collect the density counterexample in a single statement, prove the
+hypergraph observation for arbitrary sets of vertices, and record the
+finite-color arguments for Bohr neighborhoods and partitions.
 -/
 
 section
-noncomputable section
 
-namespace NilBohr
+namespace NilBohr.Footnote
 
-open Set Function TopologicalSpace TestFactor
-open ProLimits NilSystems SizeSequences
+open DensityCounterexample GeneralDensity BoxColoring PaperDefinitions
 
-variable {K : SystemClass} {X Y : Type} [TopologicalSpace X] [TopologicalSpace Y]
-  {T : X ≃ₜ X} {R : Y ≃ₜ Y} {π : X → Y} {x y : X}
+/-- Footnote 2. For every partition into residue classes modulo at least
+three, every color complement violates the desired lower bound. -/
+theorem footnote_2 :
+    (∀ A, density A ∈ Set.Icc (0 : ℝ) 1) ∧
+    density ∅ = 0 ∧ density Set.univ = 1 ∧
+    Monotone density ∧
+    (∀ A t, density ((fun n => n + t) '' A) = density A) ∧
+    (∀ (r : ℕ) (A : Fin r → Set ℕ), density (⋃ i, A i) ≤ ∑ i, density (A i)) ∧
+    (∀ (r : ℕ) (hr : 3 ≤ r) (e : Fin r),
+      density {n | residueColoring r (by omega) n ≠ e} = 1 / 2 ∧
+      density {n | residueColoring r (by omega) n ≠ e} < 1 - 1 / (r : ℝ)) ∧
+    ¬ ComplementDensityProperty density := by
+  refine ⟨fun A => ⟨density_nonneg A,density_le_one A⟩,
+    density_empty,density_univ,density_mono,density_translate,?_,
+    residueColoring_complement_density,not_complementDensityProperty⟩
+  intro r A
+  simpa using density_finset_union_le Finset.univ A
 
-/-- Finite sums witnessing visits survive projection to any factor. -/
-theorem FiniteSumsTo.factor (hs : FiniteSumsTo T x y) (hf : FactorMap T R π) :
-    FiniteSumsTo R (π x) (π y) := by
-  intro U ho hy n
-  obtain ⟨w,hw,hw'⟩ := hs (π ⁻¹' U) (ho.preimage hf.cont) hy n
-  refine ⟨w,hw,fun I hI => ?_⟩
-  rw [← hf.intertwine.iterate_right]
-  exact hw' I hI
-
-namespace PolyFiniteOrder
-
-/-- A factor whose system has arithmetic point returns identifies each
-pair related by finite-sums visits. -/
-theorem same_of_sums (h41 : Theorem41 K) (hm : ForwardMinimal T)
-    (hs : FiniteSumsTo T x y) : Same K T x y := by
-  intro A
-  let : Nonempty A.stage.X := ⟨A.p x⟩
-  exact PolySeparation.eq_of_finite_sums (h41 _ _ A.belongs (A.map.minimal hm))
-    (hs.factor A.map)
-
-variable [CompactSpace X] [MetrizableSpace X] [Nonempty X]
-
-/-- Equivalence of the geometric and arithmetic return properties, with
-two successive limits on the geometric side. -/
-theorem arithmetic_iff (h41 : Theorem41 K) (h : FiniteOrderInput K)
-    (hm : ForwardMinimal T) : ArithmeticSystem X T ↔ IsPro (IsPro K) X T :=
-  ⟨fun ha => arithmetic_pro h ha hm,
-    fun hp => pro_theorem41_iff.mpr (pro_theorem41_iff.mpr h41) X T hp hm⟩
-
-theorem same_iff_regional (h41 : Theorem41 K) (h : FiniteOrderInput K)
-    (hm : ForwardMinimal T) : Same K T x y ↔ RegionallyProximalAllOrders T x y :=
-  ⟨h.structureInput X T hm x y,fun hr =>
-    same_of_sums h41 hm ((hr.facePair hm).finiteSumsTo hm)⟩
-
-theorem same_iff_sums (h41 : Theorem41 K) (h : FiniteOrderInput K)
-    (hm : ForwardMinimal T) : Same K T x y ↔ FiniteSumsTo T x y :=
-  ⟨fun he => ((h.structureInput X T hm x y he).facePair hm).finiteSumsTo hm,
-    same_of_sums h41 hm⟩
-
-/-- Existence of the maximal factor in the class of two-level limits. -/
-theorem maximal (h41 : Theorem41 K) (h : FiniteOrderInput K) : HasMaximalFactors (IsPro K) := by
-  intro Z _ _ _ _ Q hm
-  obtain ⟨A,hA,hs⟩ := quotients h hm
-  refine ⟨Image A,inferInstance,inferInstance,inferInstance,action A,project A,
-    universal A ?_ (tower A hA)⟩
-  intro u v he
-  exact same_of_sums (pro_theorem41_iff.mpr h41) hm
-    ((((hs u v).mp he).facePair hm).finiteSumsTo hm)
-
-/-- Any maximal two-level limit factor has exactly the finite-sums
-pairs as fibres. -/
-theorem kernel (h41 : Theorem41 K) (h : FiniteOrderInput K)
-    [CompactSpace Y] [MetrizableSpace Y] (hm : ForwardMinimal T)
-    (hf : MaximalProFactor (IsPro K) T R π) :
-    π x = π y ↔ FiniteSumsTo T x y := by
+/-- Remark 1.10. Each fiber meets every edge, its complement contains
+no edge, and merging the colors into two nonempty classes gives both
+merged colors on every edge. -/
+theorem polychromatic {X : Type*} {r : ℕ} (edges : Set (Set X)) (c : X → Fin r)
+    (hit : ∀ E ∈ edges, ∀ i, ∃ x ∈ E, c x = i) :
+    (∀ i, ∀ E ∈ edges, (E ∩ {x | c x = i}).Nonempty ∧ ¬ E ⊆ {x | c x ≠ i}) ∧
+    (∀ b : Fin r → Fin 2, Function.Surjective b →
+      ∀ E ∈ edges, ∃ x ∈ E, ∃ y ∈ E, b (c x) ≠ b (c y)) := by
   constructor
-  · intro he
-    apply (same_iff_sums h41 h hm).mp
-    intro B
-    obtain ⟨g,_,hg⟩ := hf.maximal _ B.stage.T B.p B.map (isPro_of_mem (isPro_of_mem B.belongs))
-    rw [hg,comp_apply,comp_apply,he]
-  · intro hs
-    let : Nonempty Y := ⟨π x⟩
-    exact PolySeparation.eq_of_finite_sums
-      ((arithmetic_iff h41 h (hf.toFactorMap.minimal hm)).mpr hf.pro)
-      (hs.factor hf.toFactorMap)
+  · intro i E hE
+    obtain ⟨x,hx,he⟩ := hit E hE i
+    exact ⟨⟨x,hx,he⟩, fun h => h hx he⟩
+  · intro b hb E hE
+    obtain ⟨i,hi⟩ := hb 0
+    obtain ⟨j,hj⟩ := hb 1
+    obtain ⟨x,hx,hxc⟩ := hit E hE i
+    obtain ⟨y,hy,hyc⟩ := hit E hE j
+    exact ⟨x,hx,y,hy,by rw [hxc,hyc,hi,hj]; decide⟩
 
-theorem characteristic (h41 : Theorem41 K) (h : FiniteOrderInput K) :
-    Characteristic (IsPro K) := by
-  intro Z W _ _ _ _ _ _ _ Q P f hm hf
-  exact (fiber_of_sums (T := Q) (π := f) fun _ _ =>
-    (kernel h41 h hm hf).mp).linearLifting hm hf.cont hf.onto
+/-- The finite deletion principle in Remark 1.10. -/
+theorem delete_smallest {X : Type*} {r : ℕ} (hr : 0 < r) (A : Finset X)
+    (edges : Set (Set X)) (c : X → Fin r)
+    (hit : ∀ E ∈ edges, ∀ i, ∃ x ∈ E, c x = i) :
+    ∃ e : Fin r, (∀ i, (A.filter fun x => c x = e).card ≤ (A.filter fun x => c x = i).card) ∧
+      (∀ E ∈ edges, ¬ E ⊆ (↑(A.filter fun x => c x ≠ e) : Set X)) ∧
+      (1 - 1 / (r : ℝ)) * A.card ≤ ((A.filter fun x => c x ≠ e).card : ℝ) := by
+  classical
+  have hpos : (0 : ℝ) < r := by exact_mod_cast hr
+  have hne : (Finset.univ : Finset (Fin r)).Nonempty := ⟨⟨0,hr⟩,Finset.mem_univ _⟩
+  obtain ⟨e,_,hmin⟩ := Finset.exists_min_image Finset.univ
+    (fun i => (A.filter fun x => c x = i).card) hne
+  refine ⟨e,fun i => hmin i (Finset.mem_univ _),?_,?_⟩
+  · intro E hE hs
+    obtain ⟨x,hx,hxc⟩ := hit E hE e
+    exact (Finset.mem_filter.mp (hs hx)).2 hxc
+  · have havg : (A.card : ℝ) ≤
+        (Finset.univ : Finset (Fin r)).card • ((A.card : ℝ) / r) := by
+      simp only [Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
+      exact le_of_eq (by field_simp)
+    obtain ⟨i,hi,hle⟩ := Finset.exists_card_fiber_le_of_card_le_nsmul
+      (s := A) (t := Finset.univ) (f := c) (b := (A.card : ℝ) / r) hne havg
+    have hm : ((A.filter fun x => c x = e).card : ℝ) ≤ (A.card : ℝ) / r :=
+      le_trans (by exact_mod_cast hmin i hi) hle
+    have hsum : ((A.filter fun x => c x = e).card : ℝ) +
+        (A.filter fun x => c x ≠ e).card = (A.card : ℝ) := by
+      exact_mod_cast Finset.card_filter_add_card_filter_not (s := A) (fun x => c x = e)
+    rw [sub_mul,one_mul,one_div,← div_eq_inv_mul]
+    linarith
 
-end PolyFiniteOrder
+/-- The claim after Definition 1.3. A set disjoint from a Bohr
+neighborhood can be avoided already by monochromatic pairs. -/
+theorem no_pairs {S : Set ℕ} (hS : ¬ BohrRecurrent S) :
+    ∃ r : ℕ, 0 < r ∧ ∃ c : ℕ → Fin r,
+      ∀ a d : ℕ, 0 < d → d ∈ S → c (a + d) ≠ c a := by
+  classical
+  unfold BohrRecurrent at hS
+  push Not at hS
+  obtain ⟨m,_,α,ε,hε,hbad⟩ := hS
+  let t := ε / 10
+  have ht : 0 < t := by unfold t; positivity
+  let f (n : ℕ) (i : Fin m) := α i * n - (round (α i * n) : ℝ)
+  have hf (n : ℕ) (i : Fin m) : f n i ∈ Set.Ico (-(1/2 : ℝ)) (1/2) :=
+    centered_residual_mem _
+  let A := Fin m → Fin (binCount t)
+  let c (n : ℕ) : A := smallBoxColor t ht (f n) (hf n)
+  let e := Fintype.equivFin A
+  refine ⟨_, Fintype.card_pos_iff.mpr ⟨c 0⟩, e ∘ c, ?_⟩
+  intro a d hd hmem he
+  obtain ⟨i,hi⟩ := hbad d hd hmem
+  have hy := same_color_mem_common_box t ht _ _ (hf a) (hf (a+d)) (e.injective he) i
+  have hx := same_color_mem_common_box t ht _ _ (hf a) (hf a) rfl i
+  have hdiff : |f (a+d) i - f a i| < ε := by
+    have htε : t < ε := by dsimp [t]; linarith
+    exact abs_lt.mpr ⟨by linarith [hx.2,hy.1],by linarith [hx.1,hy.2]⟩
+  let z := round (α i * (↑(a+d) : ℝ)) - round (α i * (a : ℝ))
+  have hsub : α i * d - (z : ℝ) = f (a+d) i - f a i := by
+    dsimp [z,f]
+    push_cast
+    ring
+  exact (not_lt.mpr hi) ((integerDistance_le_distance_to_integer _ z).trans_lt
+    (by rw [hsub]; exact hdiff))
 
-end NilBohr
-end
+/-- The ordinary van der Waerden theorem, in Definition 1.1. -/
+theorem large_univ : VanDerWaerdenLarge Set.univ := by
+  intro r _ k hk c
+  obtain ⟨_,_,h⟩ := finite_vanDerWaerden_positive_start r k (by omega)
+  obtain ⟨a,d,ha,hd,_,hm⟩ := h c
+  exact ⟨a,d,ha,hd,Set.mem_univ _,hm⟩
+
+/-- The converse implication to the property asked about in Question
+6.3. Every finite cover of a large set has a large member. -/
+theorem large_partition_regular {S : Set ℕ} (hS : VanDerWaerdenLarge S)
+    {ι : Type} [Fintype ι] (A : ι → Set ℕ) (hcover : S ⊆ ⋃ i, A i) :
+    ∃ i, VanDerWaerdenLarge (A i) := by
+  classical
+  by_contra h
+  unfold VanDerWaerdenLarge at h
+  push Not at h
+  choose r hr k hk c hc using h
+  let C := ∀ i, Fin (r i)
+  let e := Fintype.equivFin C
+  let f (n : ℕ) : C := fun i => c i n
+  let K := 2 + ∑ i, k i
+  obtain ⟨a,d,ha,hd,hs,hm⟩ := hS (Fintype.card C)
+    (Fintype.card_pos_iff.mpr ⟨f 0⟩) K (by dsimp [K]; omega) (e ∘ f)
+  obtain ⟨i,hi⟩ := Set.mem_iUnion.mp (hcover hs)
+  obtain ⟨j,hj,he⟩ := hc i a d ha hd hi
+  have hle : k i ≤ ∑ l, k l :=
+    Finset.single_le_sum (fun _ _ => Nat.zero_le _) (Finset.mem_univ i)
+  exact he (congrFun (e.injective (hm j (by dsimp [K]; omega))) i)
+
+/-- In particular, in every such partition some cell is 2-large. -/
+theorem two_large_cell {S : Set ℕ} (hS : VanDerWaerdenLarge S)
+    {ι : Type} [Fintype ι] (A : ι → Set ℕ) (hcover : S ⊆ ⋃ i, A i) :
+    ∃ i, TwoLarge (A i) := by
+  obtain ⟨i,h⟩ := large_partition_regular hS A hcover
+  exact ⟨i,h 2 (by decide)⟩
+
+end NilBohr.Footnote
 end

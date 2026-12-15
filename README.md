@@ -51,11 +51,11 @@ The certificate covers all numbered theorems, lemmas, and propositions, plus Cor
 
 ## 2-Large Sets and Nil-Bohr Recurrence: A Disproof of the 2-Large Is Large Conjecture
 
-**Partial Lean certificate for version 4.** The arithmetic results, the clopen correspondence and the Alweiss example are proved. The disproof in Corollary 4.5 remains conditional on two geometric inputs listed in the project README.
+**Lean proofs for version 4.** Corollary 4.5 gives a 2-large set that is not 3-large. The certificate covers the numbered results, including the nilsystem arguments and Example 3.9. It also proves that 2-largeness is not partition regular.
 
 - [Paper](https://arxiv.org/abs/2610.16605v4)
 - [Lean Pool / Palomar project and coverage guide](2-Large%20Sets%20and%20Nil-Bohr%20Recurrence%20-%20A%20Disproof%20of%20the%202-Large%20Is%20Large%20Conjecture/LeanPool-Palomar/README.md)
 - [Standalone source and reader guide](2-Large%20Sets%20and%20Nil-Bohr%20Recurrence%20-%20A%20Disproof%20of%20the%202-Large%20Is%20Large%20Conjecture/Standalone/)
-- [Palomar modular snapshot](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/e3b7a6f3fa90b909ef3901b953d83830d11b4955) · `e3b7a6f3fa90b909ef3901b953d83830d11b4955`
+- [Palomar modular snapshot](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/6f40ef0514a74dd320da9ba1a0d9baa77f3a9732) · `6f40ef0514a74dd320da9ba1a0d9baa77f3a9732`
 
 The Lean certificate files are available under [Apache-2.0](LICENSE).

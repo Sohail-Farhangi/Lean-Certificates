@@ -6,9 +6,8 @@ public import Mathlib.Topology.Closure
 /-!
 # The topological deduction after Theorem 4.1
 
-This file proves the short argument following the external return-neighborhood
-theorem. The local special-polynomial neighborhood property is an explicit
-hypothesis, not an axiom and not a proved fact about nilmanifolds here.
+The deduction here works for arbitrary systems with special return neighborhoods.
+Theorem 4.1 supplies this property for minimal Lie nilsystems in Paper.lean.
 No continuity or nilpotence assumption is needed for the deduction itself.
 -/
 
@@ -31,7 +30,7 @@ def HasSpecialReturnNeighborhoods (T : X → X) (x : X) : Prop :=
 
 /-- If returns to neighborhoods of `x` contain special-polynomial
 neighborhoods, nil-Bohr recurrent return times to `U` force `x` into its
-closure. The external neighborhood characterization is a visible hypothesis. -/
+closure. The local neighborhood characterization is a visible hypothesis. -/
 theorem mem_closure_of_nilBohrRecurrent_returnTimes
     (T : X → X) (x : X) (hreturn : HasSpecialReturnNeighborhoods T x)
     (U : Set X) (hrec : NilBohrRecurrent (returnTimes T x U)) :
@@ -45,7 +44,7 @@ theorem mem_closure_of_nilBohrRecurrent_returnTimes
 
 /-- The deduction after Theorem 4.1: away from the closure of the target,
 the positive return-time set cannot be 2-large. This does not claim to prove
-the external nilmanifold return-neighborhood characterization. -/
+the nilmanifold return-neighborhood characterization. -/
 theorem not_twoLarge_returnTimes_of_not_mem_closure
     (T : X → X) (x : X) (hreturn : HasSpecialReturnNeighborhoods T x)
     (U : Set X) (hx : x ∉ closure U) :

@@ -7,7 +7,7 @@ public import NilBohr.NilSystems
 
 /-! # The main implications in Section 4 of arXiv 2610.16605v4
 
-Every outside input is an explicit argument. The proof of the separation
+See Paper.lean for the proofs of the hypotheses in these implications. The proof of the separation
 uses only the forward part of the return-neighborhood characterization.
 -/
 
