@@ -58,4 +58,13 @@ The certificate covers all numbered theorems, lemmas, and propositions, plus Cor
 - [Standalone source and reader guide](2-Large%20Sets%20and%20Nil-Bohr%20Recurrence%20-%20A%20Disproof%20of%20the%202-Large%20Is%20Large%20Conjecture/Standalone/)
 - [Palomar modular snapshot](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/6f40ef0514a74dd320da9ba1a0d9baa77f3a9732) · `6f40ef0514a74dd320da9ba1a0d9baa77f3a9732`
 
+## Katznelson’s question: four translates and a hierarchy of recurrence
+
+**Lean certificate for the 15 December 2026 manuscript.** The project proves the three-color bound, gives a Bohr recurrent set with a strictly ergodic four-translate counterexample, and constructs the hierarchy of recurrence tests by the number of ergodic measures. The verification guide links all 20 numbered results and the worked examples to both editions.
+
+- [Lean Pool / Palomar project and coverage guide](Katznelson%27s%20question%20-%20four%20translates%20and%20a%20hierarchy%20of%20recurrence/LeanPool-Palomar/README.md)
+- [Standalone source and reader guide](Katznelson%27s%20question%20-%20four%20translates%20and%20a%20hierarchy%20of%20recurrence/Standalone/)
+- [Verification record and proof index](Katznelson%27s%20question%20-%20four%20translates%20and%20a%20hierarchy%20of%20recurrence/VERIFICATION.md)
+- [Palomar modular snapshot](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/d3b56049c68d45661d223c3f0fdc34c6f9ebc0cd) · `d3b56049c68d45661d223c3f0fdc34c6f9ebc0cd`
+
 The Lean certificate files are available under [Apache-2.0](LICENSE).
