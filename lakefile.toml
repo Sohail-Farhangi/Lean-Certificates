@@ -1,0 +1,21 @@
+name = "glasner"
+version = "0.1.0"
+defaultTargets = ["Glasner"]
+requiresModuleSystem = true
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4.git"
+rev = "3d14fd9a313ac35ed4b5c653ed5d99157c9e29f6"
+
+[[lean_lib]]
+name = "Glasner"
+leanOptions = { warningAsError = true }
+
+[[lean_lib]]
+name = "Katznelson"
+leanOptions = { warningAsError = true }
+
+[[lean_lib]]
+name = "Palomar"
+leanOptions = { warningAsError = true }

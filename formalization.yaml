@@ -1,0 +1,55 @@
+version: v0.4
+
+project:
+  name: "A monothetic Polish group answering Glasner's question"
+  description: >-
+    A monothetic Polish group with trivial continuous character group
+    acting continuously on a nonempty compact metrizable space with
+    no fixed point of its topological generator.
+  authors: [OpenAI Codex]
+  responsible_maintainers: [Sohail Farhangi]
+  license: Apache-2.0
+
+sources:
+  - title: "A monothetic Polish group answering Glasner's question"
+    authors: [OpenAI Codex]
+    type: paper
+    id: "urn:sha256:946a1078bb7dac6d8c973614a9a5babf92ee404d374bf00cd63be426c36a68ff"
+    location: "Five-page research note of 16 December 2026"
+    relationship: formalizes
+
+classification:
+  arxiv: [math.DS, math.GN]
+
+automation:
+  methods:
+    - method: agent
+      framework: OpenAI Codex
+      tool_setup: Lean 4.36.0-rc1 with pinned Mathlib and transitive axiom audit.
+
+status:
+  scope: >-
+    The existence theorem, including a jointly continuous compact action
+    and the triviality of every continuous circle character. The finite inputs
+    are proved by the included modules from the Katznelson certificate.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: [propext, Classical.choice, Quot.sound]
+
+fidelity:
+  divergences: >-
+    Uses finite inputs for all orders at least two, a continuous two-chart
+    construction with exact periods, and an intersection of orbit-tail
+    closures in the compact shift. See README.md for the proof map.
+
+review:
+  status: agent-reviewed
+  notes: Local Lean checks only. No external review or registry acceptance.
+
+alignment:
+  namespace: Katznelson.Glasner
+  statements:
+    - source: "Main existence theorem"
+      lean: Katznelson.Glasner.glasner
+      module: Glasner.Result
+      status: proved
