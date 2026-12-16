@@ -1,18 +1,23 @@
 A monothetic Polish group answering Glasner's question
 ======================================================
 
-Open Glasner.lean and search for "theorem glasner :" (line 5849).
+Open Glasner.lean and search for "theorem glasner :" (line 19613).
 The theorem constructs a monothetic Polish group with no nontrivial
 continuous circle characters and a jointly continuous action on a
 nonempty compact metrizable space whose generator fixes no point.
 
-Dependency on the Katznelson certificate
-----------------------------------------
-The only imports in this file are Mathlib modules. The proof nevertheless
-uses existing Lean work: it includes the required finite rotation, sphere
-map and related proofs from Sohail Farhangi's Katznelson certificate,
-with unused material omitted and module boundaries adapted:
-https://github.com/Sohail-Farhangi/Lean-Certificates/tree/d3b56049c68d45661d223c3f0fdc34c6f9ebc0cd
+Source of the auxiliary proofs
+-------------------------------
+Only Lean and Mathlib modules are imported. This file is assembled from
+the Glasner modules and the necessary parts of:
+Extensions of Katznelson's Question and a hierarchy of recurrence properties.
+The exact modular input is:
+https://github.com/Sohail-Farhangi/Extensions-of-Katznelsons-Question-and-a-hierarchy-of-recurrence-properties/tree/f1505581dfffdf5140bb9b40c9d9a3554d103c19
+
+No other article repository needs to be fetched. The modular folder
+includes the 183 input modules unchanged and records their SHA-256
+digests in DEPENDENCIES.sha256. Here the module imports are consolidated
+and the sections are closed so the file can be checked by itself.
 
 The new argument starts at the heading "Glasner.Aut". No second project,
 additional assumptions or downloaded Katznelson files are needed. Do not
@@ -29,10 +34,13 @@ From this directory, run:
     lake exe cache get
     lake build Glasner
     lake env lean -DwarningAsError=true Audit.lean
-    lake env leanchecker Glasner
+    lake env lean -DwarningAsError=true Index.lean
+    lake env lean -DwarningAsError=true Inputs.lean
+    lake env leanchecker -v Glasner
 
 Audit.lean checks transitive axiom dependencies and includes private names.
-The local run checked 1,388 declarations, including 134 private names.
+The local run checked 3,318 declarations, including 488 private names.
 The main theorem uses only propext, Classical.choice and Quot.sound.
-The last command replays the proof module against its Mathlib imports.
+Inputs.lean traces dependencies from the proof of the main theorem.
+The last command replays the proof module against its external imports.
 These checks address the formal theorem, not external mathematical review.

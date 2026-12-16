@@ -1,5 +1,5 @@
 module
-public import Katznelson.Wave
+public import Katznelson.Tensor
 
 /-! The same reducing map and the same cyclic order work at every accuracy.
 This strengthening of Reducer and Blend makes the periodic interpolation continuous. -/

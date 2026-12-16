@@ -25,9 +25,3 @@ run_cmd do
   unless checked > 0 && privateChecked > 0 do
     throwError "Missing project declarations or private proof declarations"
   logInfo m!"Checked {checked} declarations, including {privateChecked} private names. Permitted axioms only."
-
-#check Katznelson.Glasner.glasner
-#print axioms Katznelson.Glasner.glasner
-#print axioms Katznelson.Glasner.bridge
-#print axioms Katznelson.FiniteRotation.finite_rotations
-#print axioms Katznelson.finite_sphere

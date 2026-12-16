@@ -2,15 +2,13 @@
 
 The main theorem is `Katznelson.Glasner.glasner` in [Glasner/Result.lean](Glasner/Result.lean#L60). It has **no hypotheses**. It gives a commutative Polish topological group with a dense cyclic subgroup, no nonconstant continuous homomorphism to `Circle`, and a jointly continuous action on a nonempty compact metrizable space for which the generator moves every point. Both action laws are part of the statement. Thus the group is minimally almost periodic but not extremely amenable.
 
-For an independent reading of the target, open [Palomar/Challenge.lean](Palomar/Challenge.lean#L10) first. The statement imports only Mathlib. [Palomar/Solution.lean](Palomar/Solution.lean#L8) applies the main theorem directly to this target.
+For an independent reading of the target, open [Palomar/Challenge.lean](Palomar/Challenge.lean#L11) first. The statement imports only Mathlib. [Palomar/Solution.lean](Palomar/Solution.lean#L8) applies the main theorem directly to this target.
 
-## Dependency on the Katznelson certificate
+## Dependency on the revised article
 
-This proof **uses Sohail Farhangi’s earlier Lean certificate for Katznelson’s question**, specifically [the modular snapshot at commit `d3b56049c68d45661d223c3f0fdc34c6f9ebc0cd`](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/d3b56049c68d45661d223c3f0fdc34c6f9ebc0cd). It reuses the finite rotation and cyclic sphere-map proofs and supporting constructions, **not** a black-box assumption of the Katznelson conclusion.
+This proof uses [*Extensions of Katznelson's Question and a hierarchy of recurrence properties*](https://github.com/Sohail-Farhangi/Extensions-of-Katznelsons-Question-and-a-hierarchy-of-recurrence-properties) by way of its [pinned modular tree](https://github.com/Sohail-Farhangi/Extensions-of-Katznelsons-Question-and-a-hierarchy-of-recurrence-properties/tree/f1505581dfffdf5140bb9b40c9d9a3554d103c19). This is the only article repository needed for the construction. It is **not** necessary to clone it. All 183 required source files are included unchanged: 112 under [Katznelson/](Katznelson/) and 71 under [NilBohr/](NilBohr/). The latter are the nil-Bohr inputs already included in that tree. The [dependency manifest](DEPENDENCIES.sha256) lists each relative path and its SHA-256 digest, so a reader can verify the included files against the named commit. There is no second Katznelson package on the Lean search path.
 
-The needed sources are included under [Katznelson/](Katznelson/) under the [Apache 2.0 license](LICENSE). Of 76 files, 72 are byte-for-byte identical to that snapshot. The following four files were excerpted or had their imports adjusted for this proof: [Dynamics](Katznelson/Dynamics.lean), [GridSpan](Katznelson/GridSpan.lean), [Signed](Katznelson/Signed.lean), [Wave](Katznelson/Wave.lean). The new construction is in [Glasner/](Glasner/) in the namespace `Katznelson.Glasner`.
-
-You do **not** need a second checkout or a separate Katznelson package. Mathlib is the only direct external Lake dependency. Do not import another copy of the Katznelson declarations in the same environment.
+[Mathlib](https://github.com/leanprover-community/mathlib4/tree/3d14fd9a313ac35ed4b5c653ed5d99157c9e29f6) is the only external Lake dependency. The imported finite input is proved, not postulated. The Glasner-specific modules live under [Glasner/](Glasner/) in the namespace `Katznelson.Glasner`.
 
 ## Build and check
 
@@ -21,18 +19,20 @@ lake exe cache get
 lake build Glasner Palomar.Solution
 lake env lean -DwarningAsError=true Audit.lean
 lake env lean -DwarningAsError=true Index.lean
-lake env leanchecker Glasner.Result
-lake env leanchecker Palomar.Solution
+lake env lean -DwarningAsError=true Inputs.lean
+lake env lean -DwarningAsError=true --run Replay.lean
 ```
 
-[Audit.lean](Audit.lean) checks the transitive axiom dependencies of declarations from all 92 project modules, including private names. It rejects dependencies outside `propext`, `Classical.choice`, and `Quot.sound`. The local audit checked 1,417 declarations, 134 of them private. [Index.lean](Index.lean) shows the exact types of 24 selected results. The last two commands replay the indicated modules against their imports.
+[Audit.lean](Audit.lean) checks transitive axiom dependencies throughout the 199 modules, including private declarations. [Index.lean](Index.lean) prints the types of 25 declarations and highlights the axioms of the main theorem, the solution and the signal. [Replay.lean](Replay.lean) replays the kernel declarations over the external libraries and checks the indexed names in the replayed environment.
+
+[Inputs.lean](Inputs.lean) follows references from the final theorem through its proof terms. It requires that the path to the word and sphere inputs exists and that the discrete theorem `Katznelson.FiniteRotation.finite_rotations` is not used. Imported declarations and proof dependencies are different: the finite theorem can be available in the environment without being used by this proof.
 
 ## How the two proofs match
 
-The informal argument in the five-page research note deliberately uses just the power-of-two versions of the two inputs. The Lean project proves the finite inputs internally, for every order at least two. It then proves the existence theorem by the following variant, not by formalizing the rounding calculation in the note.
+The five-page note uses power-of-two input orders. The formal proof works for every order at least two. Positions within each sequence are indexed by the integers.
 
-1. `Katznelson.FiniteRotation.finite_rotations` and `Katznelson.finite_sphere` are the two basic inputs. The latter also permits all signed powers. A function into `Spin` is a function into the unit quaternions, written as two complex coordinates with the standard simultaneous scalar action.
-2. `Glasner.Smooth` and `Glasner.Signal` use two overlapping weighted charts followed by a continuous sphere reduction in place of the explicit sine-cosine interpolation. The same choice of reducing map works at every accuracy. The signal has a real parameter and an integral period. A dilation can now be chosen with period exactly equal to the cyclic order times the dilation.
+1. [Glasner/Signal.lean](Glasner/Signal.lean#L27) calls `Katznelson.Tower.real_word`. This supplies a continuous periodic word on the real line, small increments on the old scale, and approximate scalar rotations on a finite set of positive shifts. `Katznelson.Tower.hit_simple` specializes the arithmetic tests to the simultaneous circle tests required for the character argument. No appeal to the conclusion of Theorem A is needed.
+2. `Glasner.stable_reducer` applies `Katznelson.finite_sphere` to get continuous sphere reduction. Here `Spin` denotes the unit quaternions, written as two complex coordinates with the simultaneous scalar action. The proof takes the real signal directly from the first step rather than rounding a discrete signal.
 3. `Glasner.clock` supplies the fast scalar factor. `Glasner.glue` passes from the circle to the three-sphere by its two-circle join parametrization. `Glasner.bridge` proves the simultaneous estimates for all old and new powers and the finite torus tests. All names beginning with `Glasner` here have the enclosing namespace `Katznelson`; capitalized source-section names are labels rather than necessarily theorem names.
 4. `Glasner.Ladder.apart`, `held`, `free` and `converge` prove the iteration and passage to the compact shift. Instead of taking all words satisfying the closed constraints, the formal proof takes the intersection of the closures of the tails of the families of translated periodic words. This is a nonempty invariant compact subspace of that constraint set, with the same bounds.
 5. `Glasner.graph_closed` and `hull_polish` use the compact-open topology on the pair consisting of a homeomorphism and its inverse. `Glasner.Ladder.simultaneous` proves the generator-limit and zero-frequency-limit conditions with the same exponents; `no_characters` rules out every nontrivial continuous circle character.

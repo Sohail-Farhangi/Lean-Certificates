@@ -1,0 +1,159 @@
+version: v0.4
+
+project:
+  name: "Extensions of Katznelson's Question and a hierarchy of recurrence properties"
+  description: >-
+    Nil-Bohr recurrence, strictly ergodic binary witnesses and the number
+    of ergodic invariant measures. Formalization for review.
+  authors: [Sohail Farhangi]
+  responsible_maintainers: [Sohail Farhangi]
+  license: Apache-2.0
+
+sources:
+  - title: "Extensions of Katznelson's Question and a hierarchy of recurrence properties"
+    authors: [Sohail Farhangi]
+    type: paper
+    id: "urn:sha256:24bef2426a97f0d3afc51d58cbfddb82cffd9fcea8ee912c3980629234473ea8"
+    location: "56-page manuscript of 16 December 2026"
+    relationship: formalizes
+
+classification:
+  arxiv: [math.DS, math.CO]
+
+automation:
+  methods:
+    - method: agent
+      framework: OpenAI Codex
+      tool_setup: Lean 4.36.0-rc1 with pinned Mathlib and transitive axiom audit.
+
+status:
+  scope: >-
+    All 27 numbered results including both main theorems, the geometric
+    nilsystem tests, the eight-translate corollary and the three separations
+    of Corollary 20.1. Additional examples are indexed separately.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: [propext, Classical.choice, Quot.sound]
+
+fidelity:
+  divergences: >-
+    Theorem A uses arithmetic tests grouped by complexity and also proves
+    the geometric lemmas independently. Theorem B uses finite block
+    comparisons and conditional Haar matchings. Proposition 14.2 retains
+    its finite diagrams hypothesis. See README.md for the precise scope.
+
+review:
+  status: agent-reviewed
+  notes: Local Lean checks only. No external review or registry acceptance.
+
+alignment:
+  namespace: Katznelson
+  statements:
+    - source: "Proposition 1.1"
+      lean: Katznelson.three_colors
+      module: Katznelson.Character
+      status: proved
+    - source: "Theorem A"
+      lean: Katznelson.theoremA
+      module: Katznelson.TheoremA
+      status: proved
+    - source: "Theorem B"
+      lean: Katznelson.theoremB
+      module: Katznelson.TheoremB
+      status: proved
+    - source: "Proposition 2.1"
+      lean: Katznelson.dictionary
+      module: Katznelson.Dictionary
+      status: proved
+    - source: "Lemma 2.2"
+      lean: Katznelson.coding
+      module: Katznelson.Coding
+      status: proved
+    - source: "Proposition 3.1"
+      lean: Katznelson.folner
+      module: Katznelson.Folner
+      status: proved
+    - source: "Corollary 4.1"
+      lean: Katznelson.exact_minima
+      module: Katznelson.TheoremA
+      status: proved
+    - source: "Lemma 5.1"
+      lean: Katznelson.Flag.free_directions
+      module: Katznelson.Vertical
+      status: proved
+    - source: "Lemma 5.2"
+      lean: Katznelson.Flag.catalogue
+      module: Katznelson.Catalogue
+      status: proved
+    - source: "Lemma 6.1"
+      lean: Katznelson.FiniteRotation.torus_rotations
+      module: Katznelson.TorusRotation
+      status: proved
+    - source: "Proposition 6.2"
+      lean: Katznelson.Flag.periodic_word
+      module: Katznelson.FamilyWord
+      status: proved
+    - source: "Lemma 7.1"
+      lean: Katznelson.FiniteRotation.interpolation_circle
+      module: Katznelson.CircleInterpolation
+      status: proved
+    - source: "Lemma 8.1"
+      lean: Katznelson.FiniteRotation.prescribed_repair
+      module: Katznelson.Displacement
+      status: proved
+    - source: "Lemma 9.1"
+      lean: Katznelson.FiniteRotation.Table.heights_near
+      module: Katznelson.HeightsNear
+      status: proved
+    - source: "Lemma 11.1"
+      lean: Katznelson.Spacer.spacer
+      module: Katznelson.Spacer
+      status: proved
+    - source: "Proposition 12.1"
+      lean: Katznelson.Tower.Chain.unique
+      module: Katznelson.UniqueTower
+      status: proved
+    - source: "Corollary 13.1"
+      lean: Katznelson.Paper.nil_with_frequencies
+      module: Katznelson.NilWordConclusion
+      status: proved
+    - source: "Corollary 13.2"
+      lean: Katznelson.Paper.eight_translates
+      module: Katznelson.EightTranslates
+      status: proved
+    - source: "Lemma 14.1"
+      lean: Katznelson.Archive.cross
+      module: Katznelson.Cross
+      status: proved
+    - source: "Proposition 14.2"
+      lean: Katznelson.force
+      module: Katznelson.Rectangles
+      status: proved
+    - source: "Lemma 16.1"
+      lean: Katznelson.Carry.carry_test
+      module: Katznelson.CarryRoute
+      status: proved
+    - source: "Lemma 17.1"
+      lean: Katznelson.Routing.color_lemma
+      module: Katznelson.RouteColor
+      status: proved
+    - source: "Lemma 19.1"
+      lean: Katznelson.Routing.Layout.read_limit
+      module: Katznelson.RouteRead
+      status: proved
+    - source: "Corollary 20.1"
+      lean: Katznelson.finite_step
+      module: Katznelson.TheoremB
+      status: proved
+    - source: "Lemma A.1"
+      lean: Katznelson.Sphere.cyclic_sphere
+      module: Katznelson.Sphere
+      status: proved
+    - source: "Lemma B.1"
+      lean: Katznelson.Hamming.uniform_exception
+      module: Katznelson.Hamming
+      status: proved
+    - source: "Lemma C.1"
+      lean: Katznelson.Switches.simultaneous
+      module: Katznelson.LocalLemma
+      status: proved
