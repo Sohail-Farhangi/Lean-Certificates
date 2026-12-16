@@ -25,7 +25,7 @@ theorem supply {m : ℕ} (κ : ℝ) (O : Outer m κ) : Supply O := by
   exact ⟨⟨A.rows hπ s,A.W,inferInstance,A.w,A.meter O hr' ((div_lt_iff₀ hν).mp hr).le
     ht (by omega) (by nlinarith),inferInstance,A.cyclic,A.big⟩⟩
 
-/-- Lemma 5.1. The quaternion convention is left complex multiplication. -/
+/-- Finite rotation variant of Lemma 6.1. The quaternion convention is left complex multiplication. -/
 theorem finite_rotations {m d : ℕ} (hm : 2 ≤ m) {η δ : ℝ} (hη : 0 < η) (hδ : 0 < δ) :
     FiniteInput m d η δ := input_of_available (of_supply hm supply) hη hδ
 

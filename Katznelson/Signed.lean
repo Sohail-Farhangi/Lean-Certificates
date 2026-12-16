@@ -1,5 +1,5 @@
 module
-public import Katznelson.GridSpan
+public import Katznelson.Spacer
 
 /-! Lift a successful finite test back to a short signed integer. -/
 @[expose] public section

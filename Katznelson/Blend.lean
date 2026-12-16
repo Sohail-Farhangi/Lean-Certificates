@@ -54,11 +54,11 @@ structure Blender (ι : Type) (m : ℕ) (ε : ℝ) where
     (∀ i, 0 < w i → 0 < v i → dist (G i) (twist s a * F i) ≤ tol) →
     dist (g v G) (twist m a * g w F) ≤ ε
 
-theorem blender (ι : Type) [Fintype ι] [Nonempty ι] {m : ℕ} (hm : 2 ≤ m)
-    {ε : ℝ} (hε : 0 < ε) : Nonempty (Blender ι m ε) := by
-  obtain ⟨R⟩ := reducer (ι × Bool) hm hε
+theorem blender_multiple (ι : Type) [Fintype ι] [Nonempty ι] {m : ℕ} (hm : 2 ≤ m)
+    {ε : ℝ} (hε : 0 < ε) : ∃ b : Blender ι m ε, m ∣ b.s := by
+  obtain ⟨R,hdiv⟩ := reducer_multiple (ι × Bool) hm hε
   have ht := R.pos
-  refine ⟨⟨R.s,R.order,R.tol/4,by positivity,fun w F => R.g (blendVec w F),?_⟩⟩
+  refine ⟨⟨R.s,R.order,R.tol/4,by positivity,fun w F => R.g (blendVec w F),?_⟩,hdiv⟩
   intro a w v F G hw hv hweight h
   have hl := hw.lower F
   have hl' := hv.lower G
@@ -68,6 +68,11 @@ theorem blender (ι : Type) [Fintype ι] [Nonempty ι] {m : ℕ} (hm : 2 ≤ m)
     (hweight i) b (h i)
   rw [pixel_rotate,mul_left_comm (w i:ℂ)] at he
   exact he.trans (by nlinarith)
+
+theorem blender (ι : Type) [Fintype ι] [Nonempty ι] {m : ℕ} (hm : 2 ≤ m)
+    {ε : ℝ} (hε : 0 < ε) : Nonempty (Blender ι m ε) := by
+  obtain ⟨b,_⟩ := blender_multiple ι hm hε
+  exact ⟨b⟩
 
 end Katznelson
 end

@@ -2,7 +2,8 @@ import Palomar.Solution
 
 #check Katznelson.Glasner.glasner
 #check Katznelson.Submission.solution
-#check Katznelson.FiniteRotation.finite_rotations
+#check Katznelson.Tower.real_word
+#check Katznelson.Tower.hit_simple
 #check Katznelson.finite_sphere
 #check Katznelson.Glasner.stable_reducer
 #check Katznelson.Glasner.smooth
@@ -24,3 +25,8 @@ import Palomar.Solution
 #check Katznelson.Glasner.Ladder.simultaneous
 #check Katznelson.Glasner.Ladder.no_characters
 #check Katznelson.Glasner.Ladder.act_cont
+
+-- Kernel dependencies of the main statements
+#print axioms Katznelson.Glasner.glasner
+#print axioms Katznelson.Submission.solution
+#print axioms Katznelson.Glasner.signal

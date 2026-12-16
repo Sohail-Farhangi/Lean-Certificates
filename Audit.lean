@@ -74,11 +74,118 @@ import all Katznelson.Signal
 import all Katznelson.Address
 import all Katznelson.MeterMain
 import all Katznelson.FiniteInput
+import all Katznelson.Extreme
+import all Katznelson.Haar
 import all Katznelson.GridSpan
+import all Katznelson.Cells
+import all Katznelson.AdmitMass
+import all Katznelson.Slices
+import all Katznelson.VisitsCircle
+import all Katznelson.Layout
+import all Katznelson.Spacer
 import all Katznelson.Signed
 import all Katznelson.Stretch
 import all Katznelson.Wave
+import all Katznelson.Tempo
+import all Katznelson.Tensor
 import all Glasner.Smooth
+import all Katznelson.WeightedInk
+import all Katznelson.ChartTape
+import all Katznelson.Frames
+import all Katznelson.Quantize
+import all Katznelson.Record
+import all Katznelson.CloudBound
+import all Katznelson.Atlas
+import all Katznelson.WeightedSignal
+import all Katznelson.Film
+import all Katznelson.FilmRead
+import all Katznelson.Stage
+import all Katznelson.Smooth
+import all Katznelson.Repair
+import all Katznelson.DialsReal
+import all Katznelson.ChartNear
+import all Katznelson.SparseRepair
+import all Katznelson.Split
+import all Katznelson.SmoothShift
+import all Katznelson.TorusRotation
+import all Katznelson.GridApprox
+import all NilBohr.Definitions
+import all NilBohr.QuantitativeBohrEnergy
+import all NilBohr.Alweiss
+import all NilBohr.AlweissPrefix
+import all NilBohr.AlweissFrequencies
+import all Katznelson.TinyFrequency
+import all NilBohr.ClopenDefinitions
+import all NilBohr.ClopenCorrespondence
+import all NilBohr.AlweissJoining
+import all NilBohr.ProLimits
+import all NilBohr.FiniteVanDerWaerden
+import all NilBohr.BoxProgression
+import all NilBohr.WeightedMatrices
+import all NilBohr.FiniteDifferences
+import all NilBohr.PolynomialRounding
+import all NilBohr.CanonicalRepresentative
+import all NilBohr.CanonicalRepresentatives
+import all NilBohr.SizeFunction
+import all NilBohr.Interpolation
+import all NilBohr.CoefficientCompactness
+import all NilBohr.PolynomialOscillation
+import all NilBohr.MatrixPolynomialOscillation
+import all NilBohr.UniformSampling
+import all NilBohr.FirstExit
+import all NilBohr.NormalizedColoring
+import all NilBohr.ActualSizeColoring
+import all NilBohr.BoundedStepRounding
+import all NilBohr.LeadingCoefficientControl
+import all NilBohr.UniformMatrixApproximation
+import all NilBohr.MatrixOrbitColoring
+import all NilBohr.LastColumn
+import all NilBohr.MatrixDecoding
+import all NilBohr.SpecialGPEncoding
+import all NilBohr.PrincipalIntervals
+import all NilBohr.FamilyEncoding
+import all NilBohr.WeightCongruence
+import all NilBohr.DecodingBridge
+import all NilBohr.Consequences
+import all NilBohr.MainTheorem
+import all NilBohr.Theorems
+import all NilBohr.NeighborhoodConsequences
+import all NilBohr.TopologicalReturnTimes
+import all NilBohr.SimultaneousReturns
+import all NilBohr.NilSystems
+import all NilBohr.ArithmeticFilter
+import all NilBohr.WeightedInverse
+import all NilBohr.TriangularReturns
+import all NilBohr.NilCoordinates
+import all NilBohr.ReverseModels
+import all NilBohr.AlweissCompact
+import all NilBohr.BoundedDecoder
+import all NilBohr.QuantitativeBohrPigeonhole
+import all NilBohr.AlweissGraph
+import all NilBohr.AlweissOrbit
+import all NilBohr.AlweissSeparation
+import all NilBohr.AlweissAnnihilator
+import all NilBohr.AlweissTowerDefs
+import all NilBohr.AlweissTowerMinimal
+import all NilBohr.AlweissVertical
+import all NilBohr.AlweissSpectrumDefs
+import all NilBohr.AlweissSpectrumBase
+import all NilBohr.AlweissRank
+import all NilBohr.AlweissRow
+import all NilBohr.AlweissSpectrum
+import all NilBohr.AlweissTowers
+import all NilBohr.PolynomialReduction
+import all NilBohr.PolynomialGroup
+import all NilBohr.CircleKernel
+import all NilBohr.NewtonCharacters
+import all NilBohr.NewtonLifts
+import all NilBohr.NewtonTower
+import all NilBohr.AlweissWeightedCircleTower
+import all Katznelson.FreePhases
+import all Katznelson.UniformHits
+import all Katznelson.MultipleHits
+import all Katznelson.RealWord
+import all Katznelson.SimpleTests
 import all Glasner.Signal
 import all Glasner.Clock
 import all Glasner.Join
@@ -106,8 +213,7 @@ run_cmd do
   for (name, _) in env.constants.toList do
     if let some idx := env.getModuleIdxFor? name then
       if let some modName := env.allImportedModuleNames[idx.toNat]? then
-        if (`Glasner).isPrefixOf modName || (`Katznelson).isPrefixOf modName ||
-            (`Palomar).isPrefixOf modName then
+        if (`Katznelson).isPrefixOf modName || (`NilBohr).isPrefixOf modName || (`Palomar).isPrefixOf modName || (`Glasner).isPrefixOf modName then
           let unexpected := (← collectAxioms name).filter fun axiomName ↦ !allowed.contains axiomName
           unless unexpected.isEmpty do
             throwError "Unexpected axioms of {name}: {unexpected}"
@@ -117,11 +223,3 @@ run_cmd do
   unless checked > 0 && privateChecked > 0 do
     throwError "Missing project declarations or private proof declarations"
   logInfo m!"Checked {checked} declarations, including {privateChecked} private names. Permitted axioms only."
-
-#check Katznelson.Glasner.glasner
-#print axioms Katznelson.Glasner.glasner
-#print axioms Katznelson.Glasner.bridge
-#print axioms Katznelson.FiniteRotation.finite_rotations
-#print axioms Katznelson.finite_sphere
-
-#print axioms Katznelson.Submission.solution

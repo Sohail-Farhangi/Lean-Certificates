@@ -31,15 +31,16 @@ status:
   scope: >-
     The existence theorem, including a jointly continuous compact action
     and the triviality of every continuous circle character. The finite inputs
-    are proved by the included modules from the Katznelson certificate.
+    are proved by the included sources of Extensions of Katznelson's Question
+    and a hierarchy of recurrence properties.
   sorry_count: 0
   sorry_in_definitions: 0
   axioms: [propext, Classical.choice, Quot.sound]
 
 fidelity:
   divergences: >-
-    Uses finite inputs for all orders at least two, a continuous two-chart
-    construction with exact periods, and an intersection of orbit-tail
+    Uses the real torus word for all orders at least two, sphere maps,
+    exact periods, and an intersection of orbit-tail
     closures in the compact shift. See README.md for the proof map.
 
 review:
