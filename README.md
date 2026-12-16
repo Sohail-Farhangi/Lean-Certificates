@@ -67,4 +67,13 @@ The certificate covers all numbered theorems, lemmas, and propositions, plus Cor
 - [Verification record and proof index](Katznelson%27s%20question%20-%20four%20translates%20and%20a%20hierarchy%20of%20recurrence/VERIFICATION.md)
 - [Palomar modular snapshot](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/d3b56049c68d45661d223c3f0fdc34c6f9ebc0cd) · `d3b56049c68d45661d223c3f0fdc34c6f9ebc0cd`
 
+## A monothetic Polish group answering Glasner’s question
+
+**Lean certificate for the 16 December 2026 research note.** The proof constructs a monothetic Polish group with no nontrivial continuous circle characters and a continuous action on a nonempty compact metrizable space whose generator has no fixed point. It includes the required proofs from the Katznelson certificate, so no second checkout is necessary.
+
+- [Lean Pool / Palomar project and dependency guide](A%20monothetic%20Polish%20group%20answering%20Glasner%27s%20question/LeanPool-Palomar/README.md)
+- [Standalone source and reader guide](A%20monothetic%20Polish%20group%20answering%20Glasner%27s%20question/Standalone/)
+- [Verification record and proof index](A%20monothetic%20Polish%20group%20answering%20Glasner%27s%20question/VERIFICATION.md)
+- [Palomar modular snapshot](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/1728ef85aec5337a1c1fcb84815db2fe7947c931) · `1728ef85aec5337a1c1fcb84815db2fe7947c931`
+
 The Lean certificate files are available under [Apache-2.0](LICENSE).
