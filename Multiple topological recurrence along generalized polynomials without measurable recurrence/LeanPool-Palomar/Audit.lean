@@ -1,0 +1,267 @@
+module
+
+import all Witness.Core
+import all Witness.Times
+import all Witness.OpenReturns
+import all Mixing.WeakOperatorCompactness
+import all Mixing.UltrafilterAction
+import all Mixing.NormalOperator
+import all Mixing.MixingFamilies
+import all Mixing.SpectralDisjointness
+import all Mixing.StrongMixing
+import all Mixing.System
+import all Mixing.Koopman
+import all Witness.Operator
+import all Witness.Bohr
+import all Witness.Strong
+import all Witness.Dynamics
+import all Witness.Degree
+import all Witness.DegreeAlgebra
+import all Witness.Labels
+import all Witness.Rich
+import all Witness.Streams
+import all Witness.Near
+import all Witness.Ultra
+import all Witness.Pivot
+import all Witness.Exhaust
+import all Witness.Chain
+import all Witness.Refine
+import all Witness.Stage
+import all Witness.PET
+import all Witness.PhasePalette
+import all Witness.PhaseStep
+import all Witness.Thinning
+import all Witness.BlockPolynomial
+import all Witness.Round
+import all Witness.Expression
+import all Witness.Affine
+import all Witness.Candidates
+import all Witness.Uniform
+import all Witness.Shape
+import all Witness.Finite
+import all Witness.Bound
+import all Witness.Requests
+import all Witness.Assembly
+import all Witness.Repeat
+import all Witness.Clock
+import all Witness.Circle
+import all Witness.Rotor
+import all Witness.InverseLimit
+import all Witness.Cylinder
+import all Witness.Pull
+import all Witness.TestFlip
+import all Witness.Budget
+import all Witness.Digit
+import all Witness.Cocycle
+import all Witness.Coin
+import all Witness.OdoFlip
+import all Witness.OdoAvoid
+import all Witness.OdoStrong
+import all Witness.OdoErgodic
+import all Witness.Kronecker
+import all Witness.Halves
+import all Witness.Concepts
+import all Witness.Arbitrary
+import all Mixing.CyclicSpectral
+import all Mixing.CyclicMeasure
+import all Mixing.CyclicL2
+import all Mixing.SpectralDual
+import all Mixing.FourierUniqueness
+import all Mixing.MildMixing
+import all Mixing.SpectralMeasureClass
+import all Mixing.SpectralOrthogonality
+import all Mixing.SpectralMeasureSubmodule
+import all Mixing.MaximalSpectralVector
+import all Mixing.WeakMixing
+import all Mixing.FolnerExistence
+import all Mixing.SupportingJdLG.MeasuredMeans
+import all Mixing.SupportingJdLG.MeasuredReturns
+import all Mixing.SupportingJdLG.SeparateAveraging
+import all Mixing.SupportingJdLG.Core
+import all Mixing.SupportingJdLG.Stable
+import all Mixing.SupportingJdLG.StableMeans
+import all Mixing.SupportingJdLG.StableReturns
+import all Mixing.SupportingJdLG.StableOperator
+import all Mixing.SupportingJdLG.StableBiMean
+import all Mixing.SupportingJdLG.MeasuredTransfer
+import all Mixing.SupportingJdLG.AverageLimits
+import all Mixing.SupportingJdLG.MeasuredCriteria
+import all Mixing.SupportingJdLG.Orbits
+import all Mixing.SupportingJdLG.ReversibleOrbits
+import all Mixing.SupportingJdLG.ReversibleAction
+import all Mixing.SupportingJdLG.ReversibleTopology
+import all Mixing.SupportingJdLG.ReversibleHaar
+import all Mixing.SupportingJdLG.FolnerCriteria
+import all Mixing.SupportingJdLG.FolnerMeasuredMeans
+import all Mixing.SupportingJdLG.FolnerBanachDensities
+import all Mixing.SupportingJdLG.DiscreteFolnerVariation
+import all Mixing.SupportingJdLG.Largeness
+import all Mixing.SupportingJdLG.Ultrafilters
+import all Mixing.WeakMixingBridge
+import all Mixing.SpectralWeakMixing
+import all Mixing.SpectralTypeTheorem
+import all Witness.Generation
+import all Mixing.CyclicIntertwiner
+import all Mixing.SpectralTypeDisjointness
+import all Witness.Singular
+import all Witness.Onto
+import all Palomar.Challenge
+import all Mixing.EventMixing
+import all Witness.EventTest
+import all Witness.Infinite
+import all Witness.UniqueRotation
+import all Witness.Perturb
+import all Witness.Angles
+import all Witness.Subarcs
+import all Witness.Code
+import all Witness.Wave
+import all Witness.Encode
+import all Witness.Cob
+import all Witness.Control
+import all Witness.Resonance
+import all Witness.Schedule
+import all Witness.Entire
+import all Witness.Series
+import all Witness.TailBound
+import all Witness.OrbitSum
+import all Witness.HalfTurn
+import all Witness.RotorMotion
+import all Witness.Stripe
+import all Witness.ContinuousFlip
+import all Witness.KronErgodic
+import all Witness.OdoKron
+import all Witness.Select
+import all Katznelson.Defs
+import all Katznelson.Cochain
+import all Katznelson.Prism
+import all Katznelson.Contracts
+import all Katznelson.Cyclic
+import all Katznelson.Kernels
+import all Katznelson.Chart
+import all Katznelson.Descent
+import all Katznelson.Wall
+import all Katznelson.Reset
+import all Katznelson.Slot
+import all Katznelson.Marks
+import all Katznelson.Thin
+import all Katznelson.Anchor
+import all Katznelson.Hamming
+import all Witness.Mask
+import all Witness.Signs
+import all Witness.Moments
+import all Witness.Cells
+import all Katznelson.Central
+import all Witness.Anti
+import all Witness.Tails
+import all Witness.AllCells
+import all Witness.SmallBall
+import all Witness.Leaf
+import all Witness.MaskGraph
+import all Witness.Telescope
+import all Witness.Majority
+import all Witness.Cube
+import all Witness.Radix
+import all Witness.Digits
+import all Witness.NoCarry
+import all Witness.Tile
+import all Witness.Positive
+import all Witness.Rank
+import all Witness.Odometer
+import all Witness.TorusFlip
+import all Witness.Theta
+import all Witness.Quotient
+import all Witness.DenseRotations
+import all Witness.Absolute
+import all Witness.TorusCharacters
+import all Witness.FullFactor
+import all Witness.UniqueSkew
+import all Witness.Minimal
+import all Witness.AnalyticRotor
+import all Witness.Distality
+import all Witness.AnalyticWitness
+import all Witness.MomentPairs
+import all Witness.Letters
+import all Witness.Matching
+import all Witness.Energy
+import all Witness.Chart
+import all Witness.Plan
+import all Witness.Transport
+import all Witness.Regular
+import all Witness.Link
+import all Witness.Motion
+import all Witness.Full
+import all Witness.TowerAction
+import all Witness.TowerExtension
+import all Witness.View
+import all Witness.Cross
+import all Witness.Displace
+import all Witness.TowerAvoid
+import all Witness.Flat
+import all Witness.Columns
+import all Witness.ColumnJoint
+import all Witness.Asymptotic
+import all Witness.Blocks
+import all Witness.MeasureLimit
+import all Witness.Pattern
+import all Witness.Typical
+import all Witness.Aligned
+import all Witness.Weights
+import all Witness.Frequency
+import all Witness.Weighted
+import all Witness.WeakClosed
+import all Witness.IndicatorCorr
+import all Witness.Equation
+import all Witness.Prepare
+import all Witness.AllocateAll
+import all Witness.FixedFlip
+import all Witness.FlatAligned
+import all Witness.Joint
+import all Witness.Old
+import all Witness.Shadow
+import all Witness.Barrier
+import all Witness.Target
+import all Witness.CoverTargets
+import all Witness.Profiles
+import all Witness.BadMeasure
+import all Witness.ChangeVector
+import all Witness.Invariance
+import all Witness.Stages
+import all Witness.Returning
+import all Witness.LevelMass
+import all Witness.Independent
+import all Witness.BaseErgodic
+import all Witness.Descend
+import all Witness.Mixing
+import all Witness.Three
+import all Witness.Main
+import all Witness.Separable
+import all Witness.Limits
+import all Witness.EigenSpan
+import all Witness.Sheets
+import all Witness.RankTwo
+import all Witness
+import all Palomar.Solution
+import Lean.Util.CollectAxioms
+
+open Lean Elab Command
+
+/- Check the transitive kernel dependencies of the project declarations,
+including private declarations exported through proof bodies. -/
+run_cmd do
+  let env := (← getEnv).setExporting false
+  let allowed : Array Name := #[`propext, `Classical.choice, `Quot.sound]
+  let mut checked : Nat := 0
+  let mut privateChecked : Nat := 0
+  for (name, _) in env.constants.toList do
+    if let some idx := env.getModuleIdxFor? name then
+      if let some modName := env.allImportedModuleNames[idx.toNat]? then
+        if (`Katznelson).isPrefixOf modName || (`Mixing).isPrefixOf modName || (`Witness).isPrefixOf modName || (`Palomar).isPrefixOf modName then
+          let unexpected := (← collectAxioms name).filter fun axiomName ↦ !allowed.contains axiomName
+          unless unexpected.isEmpty do
+            throwError "Unexpected axioms of {name}: {unexpected}"
+          checked := checked + 1
+          if Lean.isPrivateName name then
+            privateChecked := privateChecked + 1
+  unless checked > 0 && privateChecked > 0 do
+    throwError "Missing project declarations or private proof declarations"
+  logInfo m!"Checked {checked} declarations, including {privateChecked} private names. Permitted axioms only."

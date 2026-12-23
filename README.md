@@ -77,4 +77,13 @@ The certificate covers all numbered theorems, lemmas, and propositions, plus Cor
 - [Verification record and proof index](A%20monothetic%20Polish%20group%20answering%20Glasner%27s%20question/VERIFICATION.md)
 - [Palomar modular snapshot](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/edd249e3a16cdc65c8fc4aa1650309e15cfd32ec) · `edd249e3a16cdc65c8fc4aa1650309e15cfd32ec`
 
+## Multiple topological recurrence along generalized polynomials without measurable recurrence
+
+**Lean certificate for Theorem A and equation (1.4) of the 23 December 2026 manuscript.** One set of times gives both forms of multiple recurrence and four simultaneous witnesses to failure of measurable recurrence. The weak operator limit holds on the fourth witness. Earlier proof modules are included in the sources; mathlib is the only direct package dependency.
+
+- [Lean Pool / Palomar project and coverage guide](Multiple%20topological%20recurrence%20along%20generalized%20polynomials%20without%20measurable%20recurrence/LeanPool-Palomar/README.md)
+- [Standalone source and reader guide](Multiple%20topological%20recurrence%20along%20generalized%20polynomials%20without%20measurable%20recurrence/Standalone/)
+- [Verification record, runnable examples and proof index](Multiple%20topological%20recurrence%20along%20generalized%20polynomials%20without%20measurable%20recurrence/VERIFICATION.md)
+- [Palomar modular snapshot](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/27b3536914ee1e2715247d8413d02659339c1db3) · `27b3536914ee1e2715247d8413d02659339c1db3`
+
 The Lean certificate files are available under [Apache-2.0](LICENSE).
