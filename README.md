@@ -86,4 +86,13 @@ The certificate covers all numbered theorems, lemmas, and propositions, plus Cor
 - [Verification record, runnable examples and proof index](Multiple%20topological%20recurrence%20along%20generalized%20polynomials%20without%20measurable%20recurrence/VERIFICATION.md)
 - [Palomar modular snapshot](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/27b3536914ee1e2715247d8413d02659339c1db3) · `27b3536914ee1e2715247d8413d02659339c1db3`
 
+## Interval exchanges with and without flips: spectral disjointness from strong mixing
+
+**Lean certificate for Theorem A.** For every finite interval exchange, including exchanges with flips, every nonzero complex L² vector has positive limsup of its absolute autocorrelations. The maximal spectral type is singular to every finite Rajchman measure. This includes spectral disjointness from strongly mixing systems modulo constants, without any ergodicity assumption on the interval exchange.
+
+- [Lean Pool / Palomar project and coverage guide](Interval%20exchanges%20with%20and%20without%20flips%20-%20spectral%20disjointness%20from%20strong%20mixing/LeanPool-Palomar/README.md)
+- [Standalone source and reader guide](Interval%20exchanges%20with%20and%20without%20flips%20-%20spectral%20disjointness%20from%20strong%20mixing/Standalone/)
+- [Verification record](Interval%20exchanges%20with%20and%20without%20flips%20-%20spectral%20disjointness%20from%20strong%20mixing/VERIFICATION.md)
+- [Palomar modular snapshot](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/2afa1ceb771bcbdffebae5da46c4e45f6b329e34) · `2afa1ceb771bcbdffebae5da46c4e45f6b329e34`
+
 The Lean certificate files are available under [Apache-2.0](LICENSE).
