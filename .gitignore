@@ -1,0 +1,11 @@
+/.lake/
+/check.ps1
+*.olean
+*.olean.*
+*.ilean
+*.ir
+*.ir.*
+*.trace
+*.olean.sig
+*.zip
+*.log
