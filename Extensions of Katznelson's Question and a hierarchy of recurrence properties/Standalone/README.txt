@@ -1,32 +1,31 @@
 Extensions of Katznelson's Question and a hierarchy of recurrence properties
-Single-file version for Lean 4.36.0-rc1
+95-page version of 23 December 2026 | Lean 4.36.0-rc1
 
-This folder is its own Lake project. It does not import the adjacent
-modular project. Work in a fresh directory, separate from any other
-Katznelson project. Install the pinned toolchain using elan. From this
-directory:
+This is an independent Lake project. Use elan and the included lockfile.
+From this directory run:
 
   lake exe cache get
   lake build Katznelson
-  lake env lean -DwarningAsError=true Audit.lean
   lake env lean -DwarningAsError=true Index.lean
+  lake env lean -DwarningAsError=true Audit.lean
+  lake env lean -DwarningAsError=true Reach.lean
   lake env leanchecker -v Katznelson
 
-The first command needs the pinned dependencies and may download a large
-Mathlib cache. Do not use lake update to change the lockfile. On Windows,
-a short checkout path helps avoid path length problems.
+Optional replay of dependencies as well as the project:
 
-Alternative direct compilation after dependency setup: create the directory
-.lake/build/lib/lean if necessary. In place of lake build Katznelson run
+  lake env leanchecker --fresh -v Katznelson
 
-  lake env lean -DwarningAsError=true -o .lake/build/lib/lean/Katznelson.olean Katznelson.lean
+Use a short checkout path on Windows. The first step may download a large
+Mathlib cache. The single proof file is also memory-intensive to compile.
+To reduce parallelism one may set LEAN_NUM_THREADS before invoking Lake.
+Do not use lake update or import the modular version into this project.
 
-Then run the audit and leanchecker as above. The long command is one line.
-The audit checks the axiom dependencies of the declarations in this file
-including private names. The kernel replay checks the module relative to
-its imports. Neither is a review of the informal-to-formal translation.
+The file has 161,690 lines. Search for "def ArticleA" through "def ArticleD"
+in the namespace Katznelson.Submission or start from ../VERIFICATION.md.
+There are 361 indexed names, including the Kříž example in Section 1.1
+and the finite-configuration correspondence in Section 29.
+The separate Audit.lean checks transitive axiom dependencies, including
+private declarations. Reach.lean tests proof dependencies of A-D.
 
-See ../VERIFICATION.md for the statement index and local checks. The proof text in this
-version is assembled from the same sources as the modular version, with
-local imports replaced by sections. Do not import both versions together.
-See LICENSE.
+See ../README.md, ../VERIFICATION.md and LICENSE. A successful replay
+does not certify an informal-to-formal translation or external review.

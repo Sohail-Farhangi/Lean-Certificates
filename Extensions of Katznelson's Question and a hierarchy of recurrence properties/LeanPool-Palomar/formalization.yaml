@@ -3,8 +3,9 @@ version: v0.4
 project:
   name: "Extensions of Katznelson's Question and a hierarchy of recurrence properties"
   description: >-
-    Nil-Bohr recurrence, strictly ergodic binary witnesses and the number
-    of ergodic invariant measures. Formalization for review.
+    Nil-Bohr recurrence, successive distal ranks, multiple recurrence on
+    distal systems, a zero-entropy obstruction, and the space of ergodic
+    invariant probabilities. Lean formalization for review.
   authors: [Sohail Farhangi]
   responsible_maintainers: [Sohail Farhangi]
   license: Apache-2.0
@@ -13,8 +14,8 @@ sources:
   - title: "Extensions of Katznelson's Question and a hierarchy of recurrence properties"
     authors: [Sohail Farhangi]
     type: paper
-    id: "urn:sha256:24bef2426a97f0d3afc51d58cbfddb82cffd9fcea8ee912c3980629234473ea8"
-    location: "56-page manuscript of 16 December 2026"
+    id: "urn:sha256:041ab7c0ec932e76f0429f5c41cb0692f2ffe933592e60e4f804285a64fea99f"
+    location: "https://github.com/Sohail-Farhangi/Math/blob/eb6307166b838676fe4e5a24a4180fb3a79bb332/Separating%20Recurrence%20Properties/Extensions_of_Katznelsons_Question_and_a_hierarchy_of_recurrence_properties.pdf"
     relationship: formalizes
 
 classification:
@@ -24,23 +25,26 @@ automation:
   methods:
     - method: agent
       framework: OpenAI Codex
-      tool_setup: Lean 4.36.0-rc1 with pinned Mathlib and transitive axiom audit.
+      tool_setup: Lean 4.36.0-rc1 with pinned Mathlib, axiom audit and kernel replay.
 
 status:
   scope: >-
-    All 27 numbered results including both main theorems, the geometric
-    nilsystem tests, the eight-translate corollary and the three separations
-    of Corollary 20.1. Additional examples are indexed separately.
+    The 95-page version of 23 December 2026. All 41 numbered proved results
+    including Theorems A to D and Appendices A to C. The index also checks
+    auxiliary statements, introductory examples and alternative formulations.
+    Conjectures 1.2 and 29.1 are not claimed as results.
   sorry_count: 0
   sorry_in_definitions: 0
   axioms: [propext, Classical.choice, Quot.sound]
 
 fidelity:
   divergences: >-
-    Theorem A uses arithmetic tests grouped by complexity and also proves
-    the geometric lemmas independently. Theorem B uses finite block
-    comparisons and conditional Haar matchings. Proposition 14.2 retains
-    its finite diagrams hypothesis. See README.md for the precise scope.
+    Theorem A groups arithmetic tests by complexity and separately proves
+    the geometric lemmas. The measurable ranks are expressed by compact
+    skew models over the preceding base and generated joins. Section 21
+    includes an unconditional route to the joint-root criterion. Theorem D
+    uses finite-block comparisons. Proposition 22.2 retains the diagram
+    hypothesis. See README.md and Index.lean for the detailed alignment.
 
 review:
   status: agent-reviewed
@@ -54,12 +58,20 @@ alignment:
       module: Katznelson.Character
       status: proved
     - source: "Theorem A"
-      lean: Katznelson.theoremA
-      module: Katznelson.TheoremA
+      lean: Katznelson.Revised.fullA
+      module: Revision.XNSynthesis
       status: proved
     - source: "Theorem B"
-      lean: Katznelson.theoremB
-      module: Katznelson.TheoremB
+      lean: Katznelson.Revised.paperB
+      module: Revision.PaperRank
+      status: proved
+    - source: "Theorem C"
+      lean: Katznelson.Revised.paperC
+      module: Revision.PaperDistal
+      status: proved
+    - source: "Theorem D"
+      lean: Katznelson.Revised.theoremD
+      module: Revision.Boundaries
       status: proved
     - source: "Proposition 2.1"
       lean: Katznelson.dictionary
@@ -86,12 +98,12 @@ alignment:
       module: Katznelson.Catalogue
       status: proved
     - source: "Lemma 6.1"
-      lean: Katznelson.FiniteRotation.torus_rotations
-      module: Katznelson.TorusRotation
+      lean: Katznelson.CentralShift.printed6_1
+      module: Revision.XPGRotations
       status: proved
     - source: "Proposition 6.2"
-      lean: Katznelson.Flag.periodic_word
-      module: Katznelson.FamilyWord
+      lean: Katznelson.CentralShift.printed6_2
+      module: Revision.XPGPeriodic
       status: proved
     - source: "Lemma 7.1"
       lean: Katznelson.FiniteRotation.interpolation_circle
@@ -106,44 +118,96 @@ alignment:
       module: Katznelson.HeightsNear
       status: proved
     - source: "Lemma 11.1"
-      lean: Katznelson.Spacer.spacer
-      module: Katznelson.Spacer
+      lean: Katznelson.CentralShift.printed11_1
+      module: Revision.XPGSphere
       status: proved
-    - source: "Proposition 12.1"
-      lean: Katznelson.Tower.Chain.unique
-      module: Katznelson.UniqueTower
+    - source: "Lemma 11.3"
+      lean: Katznelson.CentralShift.printed11_3
+      module: Revision.XPGIsometry
+      status: proved
+    - source: "Lemma 12.1"
+      lean: Katznelson.CompactGrid.printed12_1
+      module: Revision.XPGSpacer
       status: proved
     - source: "Corollary 13.1"
-      lean: Katznelson.Paper.nil_with_frequencies
-      module: Katznelson.NilWordConclusion
+      lean: Katznelson.Revised.cor13_1
+      module: Revision.XNSame
       status: proved
     - source: "Corollary 13.2"
-      lean: Katznelson.Paper.eight_translates
-      module: Katznelson.EightTranslates
+      lean: Katznelson.Revised.cor13_2
+      module: Revision.XNSame
       status: proved
     - source: "Lemma 14.1"
+      lean: Katznelson.CentralShift.printed14_1
+      module: Revision.XPGGraph
+      status: proved
+    - source: "Lemma 16.2 (graphs)"
+      lean: Katznelson.Lifting.printed16_2_graph
+      module: Revision.XLGraph
+      status: proved
+    - source: "Lemma 16.2 (powers)"
+      lean: Katznelson.Lifting.printed16_2_cyclic
+      module: Revision.XLCyclic
+      status: proved
+    - source: "Lemma 17.1"
+      lean: Katznelson.CentralShift.printed17_1
+      module: Revision.XPGIsometry
+      status: proved
+    - source: "Lemma 19.1"
+      lean: Katznelson.Sampler.lemma19_1
+      module: Revision.HaarPhase
+      status: proved
+    - source: "Lemma 19.2"
+      lean: Katznelson.Sampler.printed19_2
+      module: Revision.XGExact
+      status: proved
+    - source: "Proposition 20.1"
+      lean: Katznelson.Lifting.skew_proposition20_1
+      module: Revision.RTheoremC
+      status: proved
+    - source: "Proposition 20.2"
+      lean: Katznelson.ZeroCase.Record.proposition20_2
+      module: Revision.Prescribe
+      status: proved
+    - source: "Proposition 21.1"
+      lean: Katznelson.Lifting.Averaging.finite_weight_21_1
+      module: Revision.XSFinite
+      status: proved
+    - source: "Lemma 21.2"
+      lean: Katznelson.Lifting.Averaging.finite_weight_21_2
+      module: Revision.XSCommon
+      status: proved
+    - source: "Proposition 21.3"
+      lean: Katznelson.Square.proposition21_3
+      module: Revision.Square
+      status: proved
+    - source: "Lemma 22.1"
       lean: Katznelson.Archive.cross
       module: Katznelson.Cross
       status: proved
-    - source: "Proposition 14.2"
+    - source: "Proposition 22.2"
       lean: Katznelson.force
       module: Katznelson.Rectangles
       status: proved
-    - source: "Lemma 16.1"
+    - source: "Lemma 24.1"
       lean: Katznelson.Carry.carry_test
       module: Katznelson.CarryRoute
       status: proved
-    - source: "Lemma 17.1"
+    - source: "Lemma 25.1"
       lean: Katznelson.Routing.color_lemma
       module: Katznelson.RouteColor
       status: proved
-    - source: "Lemma 19.1"
+    - source: "Lemma 27.1"
       lean: Katznelson.Routing.Layout.read_limit
       module: Katznelson.RouteRead
       status: proved
-    - source: "Corollary 20.1"
-      lean: Katznelson.finite_step
-      module: Katznelson.TheoremB
+    - source: "Corollary 28.1"
+      lean: Katznelson.Revised.corollary28
+      module: Revision.Boundaries
+      status: proved
+    - source: "Proposition 29.2"
+      lean: Katznelson.TailBound.proposition29_2
+      module: Revision.Proposition29
       status: proved
     - source: "Lemma A.1"
       lean: Katznelson.Sphere.cyclic_sphere

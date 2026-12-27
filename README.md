@@ -60,13 +60,13 @@ The certificate covers all numbered theorems, lemmas, and propositions, plus Cor
 
 ## Extensions of Katznelson’s Question and a hierarchy of recurrence properties
 
-**Lean certificate for the 16 December 2026 manuscript.** A nil-Bohr recurrent set misses returns to a clopen set in a strictly ergodic system with a four-translate cover. The certificate includes the three-color result, the hierarchy by number of ergodic measures and a source index for all 27 numbered results.
+**Lean certificate for the 95-page manuscript of 23 December 2026.** The four theorems cover nil-Bohr recurrence with four translates, successive distal ranks, multiple recurrence on distal systems with a zero-entropy obstruction, and the number of ergodic measures. The proof index includes the three-color theorem and all 41 numbered results, with a separate statement of both open conjectures.
 
 - [Dedicated repository](https://github.com/Sohail-Farhangi/Extensions-of-Katznelsons-Question-and-a-hierarchy-of-recurrence-properties)
 - [Lean Pool / Palomar project and coverage guide](Extensions%20of%20Katznelson%27s%20Question%20and%20a%20hierarchy%20of%20recurrence%20properties/LeanPool-Palomar/README.md)
 - [Standalone source and reader guide](Extensions%20of%20Katznelson%27s%20Question%20and%20a%20hierarchy%20of%20recurrence%20properties/Standalone/)
 - [Verification record and proof index](Extensions%20of%20Katznelson%27s%20Question%20and%20a%20hierarchy%20of%20recurrence%20properties/VERIFICATION.md)
-- [Palomar modular snapshot](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/f1505581dfffdf5140bb9b40c9d9a3554d103c19) · `f1505581dfffdf5140bb9b40c9d9a3554d103c19`
+- [Palomar modular snapshot](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/6781ff4ebddda7213b74a2a3a813d52d8aa30d4c) · `6781ff4ebddda7213b74a2a3a813d52d8aa30d4c`
 
 ## A monothetic Polish group answering Glasner’s question
 

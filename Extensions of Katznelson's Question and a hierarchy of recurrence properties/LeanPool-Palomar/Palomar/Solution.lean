@@ -1,6 +1,10 @@
 module
 public import Palomar.Challenge
 public import Katznelson
+public import Revision.XNSynthesis
+public import Revision.PaperRank
+public import Revision.PaperDistal
+public import Revision.Boundaries
 
 @[expose] public section
 namespace Katznelson.Submission
@@ -15,5 +19,18 @@ theorem minima : Minima := fun _ hd => exact_minima hd
 theorem exceptional_word : ExceptionalWord := exceptional
 theorem budget : Budget := fun _ _ _ _ [_] hk hd hm _ ha =>
   Hamming.uniform_exception hk ha hd hm
+
+/-- All parts of Theorem A, including the polynomial strengthening
+and the two consequences for the same construction in Section 13. -/
+theorem articleA : ArticleA := Revised.fullA
+
+/-- Theorem B, one set at each positive rank. -/
+theorem articleB : ArticleB := fun _ h => Revised.paperB h
+
+/-- Theorem C, with the pointwise and measurable conclusions on one S. -/
+theorem articleC : ArticleC := Revised.paperC
+
+/-- Theorem D: injection in one direction, homeomorphism for the example. -/
+theorem articleD : ArticleD := Revised.theoremD
 
 end Katznelson.Submission
