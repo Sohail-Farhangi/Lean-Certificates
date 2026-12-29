@@ -1,0 +1,119 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: v0.4
+
+project:
+  name: "A rank-one probability-preserving transformation with simple Lebesgue spectrum"
+  description: >-
+    Existence of an invertible ergodic rank-one transformation of a
+    nonatomic standard probability space whose Koopman operator on the
+    whole mean-zero space is unitarily equivalent to the multiplicity-one
+    Haar model.
+  authors: [Sohail Farhangi]
+  responsible_maintainers: [Sohail Farhangi]
+  license: Apache-2.0
+
+classification:
+  arxiv: [math.DS, math.CA]
+  msc2020: ["37A30", "37A40", "37A46", "42A05", "42A55"]
+
+sources:
+  - title: "A rank-one probability-preserving transformation with simple Lebesgue spectrum"
+    type: manuscript
+    contributors:
+      - name: Sohail Farhangi
+        role: Problem proposer and submitting contributor
+      - name: OpenAI Codex
+        role: Developed the construction and proofs and wrote the manuscript
+    id: "urn:sha256:2fb92957a432b43c16f998cd5cd386bed8a7eb67ab61db76c9405641aaf831b6"
+    location: "Theorem 1.1 in rank_one_lebesgue.tex"
+    relationship: formalizes
+  - title: "Asymptotically minimal maxima of real Littlewood polynomials"
+    authors: [OpenAI]
+    type: formalization
+    id: "https://github.com/openai/math/tree/0364b3e06d1c3b91010358658966a9ae79491f15/lean/OAI/Analysis/Littlewood"
+    location: "OAI.Analysis.Littlewood"
+    relationship: adapts
+    note: >-
+      The finite construction adapts parts of the Lean development.
+      The imported mathematical arguments are proved in this project.
+    license: Apache-2.0
+
+related_formalizations:
+  - id: "https://github.com/openai/math/tree/0364b3e06d1c3b91010358658966a9ae79491f15/lean/OAI/Analysis/Littlewood"
+    relationship: adapts
+    note: "Modified finite packing, spreading, and sampling lemmas. See NOTICE."
+  - id: "https://github.com/Sohail-Farhangi/Lean-Certificates/blob/475445e53c8f3b773b00381273c19542ac13b0b2/Multipliers%20and%20Disjointness%20from%20Mixing/LeanPool-Palomar/Mixing/CyclicIntertwiner.lean"
+    relationship: adapts
+    note: "Extension from a family of vectors with prescribed Gram matrix."
+
+status:
+  scope: >-
+    Both formulations of Theorem 1.1, unconditionally, with one transformation
+    and one Koopman operator. The general equivalence of the two spectral
+    formulations is also proved. The infinite-measure theorem and the
+    separate extremal-polynomial corollary are outside this certificate.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: [propext, Classical.choice, Quot.sound]
+  main_results:
+    - declaration: RankOne.Submission.theorem_1_1
+      file: Palomar/Solution.lean
+      sorry_count: 0
+      axioms: [propext, Classical.choice, Quot.sound]
+      comparator_config: comparator.json
+      literature_dependencies: []
+
+automation:
+  methods:
+    - method: agent
+      models: [OpenAI GPT-6]
+      framework: OpenAI Codex
+      tool_setup: >-
+        Lean 4.36.0-rc1, pinned Mathlib, local kernel replay, axiom
+        checks, and comparison of statements and exported declarations.
+      prompting_notes: >-
+        Formalize Theorem 1.1 in full and prepare modular and single-file
+        certificates in the contributor's repository.
+  spend_usd: not tracked
+  notes: >-
+    Sohail Farhangi posed the problem and requested the certificate. OpenAI
+    Codex generated the new formalization, adapted the existing proofs,
+    performed the local checks, and prepared the documentation.
+
+fidelity:
+  divergences: >-
+    No additional hypothesis on the theorem. Lean uses a standard Borel
+    probability model, an invariant measure on a symbolic shift, and a
+    phase adjustment common to the earlier towers. Equality of Gram matrices
+    and density give the unitary directly. The finite lemma uses a tolerance
+    and the weighted bound needed for level differences. See COVERAGE.md.
+
+review:
+  status: agent-reviewed
+  notes: >-
+    Local verification only. The single placeholder in the separate
+    comparison challenge is excluded from all proof counts.
+    No external mathematical review or registry acceptance is asserted.
+
+alignment:
+  namespace: RankOne
+  statements:
+    - source: "Theorem 1.1"
+      lean: RankOne.Submission.theorem_1_1
+      module: Palomar.Solution
+      status: proved
+      note: "The type uses only standard library and Mathlib terms."
+    - source: "Theorem 1.1"
+      lean: RankOne.theorem_1_1
+      module: RankOne
+      status: proved
+      note: "The same result in the notation of the proof library."
+    - source: "The equivalence in Theorem 1.1"
+      lean: RankOne.model_iff_orbit
+      module: RankOne.Orbit
+      status: proved
+      note: "Both implications for an arbitrary complex unitary."
+
+acknowledgements: >-
+  Lean and Mathlib, OpenAI's Littlewood development, and Sohail Farhangi's
+  earlier Lean certificates. See NOTICE for source revisions and changes.
