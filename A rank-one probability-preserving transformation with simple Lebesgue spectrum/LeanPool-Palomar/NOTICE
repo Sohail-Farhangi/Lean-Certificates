@@ -1,0 +1,43 @@
+A rank-one probability-preserving transformation with simple Lebesgue spectrum
+Lean certificate for Theorem 1.1
+Sohail Farhangi (submitting contributor)
+
+The new formalization and its documentation were generated with OpenAI
+Codex. The distribution includes the following modified Apache-2.0 material.
+
+OpenAI, Asymptotically minimal maxima of real Littlewood polynomials
+https://github.com/openai/math/tree/0364b3e06d1c3b91010358658966a9ae79491f15/lean/OAI/Analysis/Littlewood
+
+The twenty modules under OAI/Analysis/Littlewood are adapted from the
+corresponding source files at the revision above. Changes include Lean
+module headers and visibility, narrower imports, selection of the lemmas
+used here and compatibility changes for Lean 4.36.0-rc1. Parts of
+RankOne.Modulate, RankOne.Spread, RankOne.Modes, RankOne.Sample and
+RankOne.Finite adapt the argument to preserve integer labels and to
+obtain estimates uniform in a second circle variable.
+
+Sohail Farhangi, Multipliers and Disjointness from Mixing
+Copyright (c) 2026 Sohail Farhangi. All rights reserved.
+https://github.com/Sohail-Farhangi/Lean-Certificates/blob/475445e53c8f3b773b00381273c19542ac13b0b2/Multipliers%20and%20Disjointness%20from%20Mixing/LeanPool-Palomar/Mixing/CyclicIntertwiner.lean
+
+RankOne.Extension adapts the extension argument from the cited file to
+a general family of vectors.
+
+Sohail Farhangi, Multipliers and disjointness from light mixing
+https://github.com/Sohail-Farhangi/Lean-Certificates/tree/475445e53c8f3b773b00381273c19542ac13b0b2/Multipliers%20and%20Disjointness%20from%20Light%20Mixing/LeanPool-Palomar
+
+The audit and kernel replay scripts adapt the checks used in that project
+to this proof library and its theorem statements.
+
+Lean FRO, LLC, Lake/CLI/Check.lean
+Copyright (c) 2025 Lean FRO, LLC. All rights reserved.
+Author Henrik Böving
+https://github.com/leanprover/lean4/blob/c9afcddf514a6772bd4d649f7cfc04eff0b9f15e/src/lake/Lake/CLI/Check.lean
+
+The modular ExportCheck.lean uses the primitive declarations and comparison
+procedure from this version of Lake for local checks of exported data.
+
+In the single-file distribution, module names refer to the corresponding
+sections in RankOne.lean. The separate comparison scripts are included
+only in the modular project. All distributions include the Apache License,
+Version 2.0, in LICENSE.

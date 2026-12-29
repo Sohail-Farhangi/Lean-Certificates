@@ -104,4 +104,13 @@ The certificate covers all numbered theorems, lemmas, and propositions, plus Cor
 - [Verification record](Multipliers%20and%20Disjointness%20from%20Light%20Mixing/VERIFICATION.md)
 - [Palomar modular snapshot](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/b9b26eda3ad4626088f5bdadde49d307bf4bad3a) · `b9b26eda3ad4626088f5bdadde49d307bf4bad3a`
 
+## A rank-one probability-preserving transformation with simple Lebesgue spectrum
+
+**Lean certificate for Theorem 1.1.** The construction gives an invertible ergodic rank-one transformation of a nonatomic standard probability space with simple Lebesgue spectrum on the whole mean-zero space. Both the circle multiplier formulation and the orthonormal orbit basis are proved.
+
+- [Lean Pool / Palomar project and coverage guide](A%20rank-one%20probability-preserving%20transformation%20with%20simple%20Lebesgue%20spectrum/LeanPool-Palomar/README.md)
+- [Standalone source and reader guide](A%20rank-one%20probability-preserving%20transformation%20with%20simple%20Lebesgue%20spectrum/Standalone/)
+- [Verification record](A%20rank-one%20probability-preserving%20transformation%20with%20simple%20Lebesgue%20spectrum/VERIFICATION.md)
+- [Palomar modular snapshot](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/4a8c10717a37b7bbed3e90a82db2301e2ea33d22) · `4a8c10717a37b7bbed3e90a82db2301e2ea33d22`
+
 The Lean certificate files are available under [Apache-2.0](LICENSE).
