@@ -1,0 +1,251 @@
+version: v0.4
+
+project:
+  name: "Multipliers and disjointness from light mixing"
+  description: >-
+    Support factors, light mixing and joining multipliers, Gaussian systems,
+    finite extensions and dynamical examples.
+  authors: [Sohail Farhangi]
+  responsible_maintainers: [Sohail Farhangi]
+  license: Apache-2.0
+
+sources:
+  - title: "Multipliers and disjointness from light mixing"
+    authors: [Sohail Farhangi]
+    type: paper
+    id: "urn:sha256:eb4639e6000ae28f369a98c8203406dd6c6dab759fa388424260f55b4c527da3"
+    location: "Sections 1 through 6 and Appendix A"
+    relationship: formalizes
+
+classification:
+  arxiv: [math.DS]
+
+automation:
+  methods:
+    - method: agent
+      models: [OpenAI GPT-6]
+      framework: OpenAI Codex
+      tool_setup: Lean 4.36.0-rc1, pinned Mathlib, kernel comparison and axiom audit.
+
+status:
+  scope: >-
+    All 29 numbered results of the revised manuscript in the formulations
+    described in COVERAGE.md. The proof counts exclude challenge placeholders.
+    Further applications of external theorems expose the cited assumptions.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: [propext, Classical.choice, Quot.sound]
+
+fidelity:
+  divergences: >-
+    Multiplicative group notation and the forward composition convention.
+    Some proofs use different constructions and measurable models.
+    The extra flow applications separate external hypotheses from deductions.
+
+review:
+  status: agent-reviewed
+  notes: Local Lean verification. No claim of external review or registry acceptance.
+
+alignment:
+  namespace: LightMixing.Submission
+  statements:
+    - source: "Theorem A"
+      lean: LightMixing.Submission.supportFactor_isSupportGenerated
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem A"
+      lean: LightMixing.Submission.trivialSupport_iff_light
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem A"
+      lean: LightMixing.Submission.isSupportGenerated
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem A"
+      lean: LightMixing.Submission.theoremA_duality
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem A"
+      lean: LightMixing.Submission.theoremA_inclusions
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem B"
+      lean: LightMixing.Submission.theoremB
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem B"
+      lean: LightMixing.Submission.theoremB_no_family_general
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem C"
+      lean: LightMixing.Submission.theoremC
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem C"
+      lean: LightMixing.Submission.theoremC_sharpness
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 2.5"
+      lean: LightMixing.Submission.theorem2_5
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 2.6"
+      lean: LightMixing.Submission.lemma2_6
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 2.7"
+      lean: LightMixing.Submission.lemma2_7
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 2.8"
+      lean: LightMixing.Submission.lemma2_8
+      module: Palomar.Solution
+      status: proved
+    - source: "Corollary 2.9"
+      lean: LightMixing.Submission.corollary2_9
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.1"
+      lean: LightMixing.Submission.lemma3_1
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.2"
+      lean: LightMixing.Submission.lemma3_2
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 3.3"
+      lean: LightMixing.Submission.theorem3_3_standard
+      module: Palomar.Solution
+      status: proved
+    - source: "Proposition 4.1"
+      lean: LightMixing.Submission.proposition4_1
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 4.2"
+      lean: LightMixing.Submission.theorem4_2_cases
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 4.2"
+      lean: LightMixing.Submission.theorem4_2_cover
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 4.3"
+      lean: LightMixing.Submission.lemma4_3
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 4.4"
+      lean: LightMixing.Submission.theorem4_4
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 5.1"
+      lean: LightMixing.Submission.lemma5_1
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 5.2"
+      lean: LightMixing.Submission.theorem5_2
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 5.2"
+      lean: LightMixing.Submission.continuum_with_lebesgue_component
+      module: Palomar.Solution
+      status: proved
+    - source: "Proposition 5.3"
+      lean: LightMixing.Submission.proposition5_3
+      module: Palomar.Solution
+      status: proved
+    - source: "Proposition 5.4"
+      lean: LightMixing.Submission.proposition5_4
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 5.5"
+      lean: LightMixing.Submission.theorem5_5_example
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 5.6"
+      lean: LightMixing.Submission.theorem5_6
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 5.7"
+      lean: LightMixing.Submission.lemma5_7
+      module: Palomar.Solution
+      status: proved
+    - source: "Proposition 5.8"
+      lean: LightMixing.Submission.proposition5_8
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 5.9"
+      lean: LightMixing.Submission.lemma5_9
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 5.10"
+      lean: LightMixing.Submission.lemma5_10_suspension
+      module: Palomar.Solution
+      status: proved
+    - source: "Proposition 5.11"
+      lean: LightMixing.Submission.proposition5_11
+      module: Palomar.Solution
+      status: proved
+    - source: "Proposition 5.12"
+      lean: LightMixing.Submission.proposition5_12
+      module: Palomar.Solution
+      status: proved
+    - source: "Proposition A.1"
+      lean: LightMixing.Submission.propositionA_1
+      module: Palomar.Solution
+      status: proved
+    - source: "Section 6, virtually abelian groups"
+      lean: LightMixing.Submission.group_theoremA_duality
+      module: Palomar.Solution
+      status: proved
+    - source: "Section 6, solvable counterexample"
+      lean: LightMixing.Submission.affine_counterexample
+      module: Palomar.Solution
+      status: proved
+    - source: "Remark 2.4, strict inclusion"
+      lean: LightMixing.Submission.chacon_strict
+      module: Palomar.Solution
+      status: proved
+    - source: "Proposition 4.1"
+      lean: LightMixing.Submission.proposition4_1_nonabelian
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 4.2"
+      lean: LightMixing.Submission.theorem4_2_double
+      module: Palomar.Solution
+      status: proved
+    - source: "Proposition 5.4"
+      lean: LightMixing.Submission.step_conclusions
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem C"
+      lean: LightMixing.Submission.sharpness_by_finite_fields
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 2.5"
+      lean: LightMixing.Submission.theorem2_5_single
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 5.5"
+      lean: LightMixing.Submission.theorem5_5_permutation
+      module: Palomar.Solution
+      status: proved
+    - source: "Section 6, virtually abelian multipliers"
+      lean: LightMixing.Submission.group_theoremA_inclusions
+      module: Palomar.Solution
+      status: proved
+    - source: "Proposition 5.12"
+      lean: LightMixing.Submission.theorem5_12_concrete
+      module: Palomar.Solution
+      status: proved
+    - source: "Section 5, generalized Chacon transformations"
+      lean: LightMixing.Submission.bounded_gaps
+      module: Palomar.Solution
+      status: proved
+    - source: "Sections 1 and 5, Gaussian spectral overlap"
+      lean: LightMixing.Submission.disjoint_not_spectral
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem A"
+      lean: LightMixing.Submission.minimal
+      module: Palomar.Solution
+      status: proved
