@@ -11,7 +11,7 @@ lemma. Reconcile the raw module rows with the declarations in the merged
 environment. These checks are in addition to the kernel replay. -/
 private def certifyInventory (env : Environment) (nModules : Nat) : IO (Nat × Nat × Nat × Nat) := do
   let isOurs (m : Name) : Bool :=
-    [`Katznelson,`Revision,`NilBohr,`Szemeredi,`Witness,`Palomar].any (fun p => p.isPrefixOf m)
+    [`Katznelson,`Covers,`Revision,`NilBohr,`Szemeredi,`Witness,`Palomar].any (fun p => p.isPrefixOf m)
   let mut entries := 0
   let mut modules := 0
   let mut names : NameSet := {}

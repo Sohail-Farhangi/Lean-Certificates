@@ -60,13 +60,13 @@ The certificate covers all numbered theorems, lemmas, and propositions, plus Cor
 
 ## Extensions of Katznelson’s Question and a hierarchy of recurrence properties
 
-**Lean certificate for the 95-page manuscript of 23 December 2026.** The four theorems cover nil-Bohr recurrence with four translates, successive distal ranks, multiple recurrence on distal systems with a zero-entropy obstruction, and the number of ergodic measures. The proof index includes the three-color theorem and all 41 numbered results, with a separate statement of both open conjectures.
+**Lean certificate for the 100-page manuscript of 29 December 2026.** Theorems A, B and C have witnesses covered by four consecutive translates; Theorem D realizes every prescribed nonempty closed profile space with eleven. The guide covers 44 numbered results including the three-colour theorem. It records the bounds in Question 29.2 without assuming an answer. [Previous certificate, 95 pages](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/087e9de84365685aebd50b1cc746f934ba6b2b18/Extensions%20of%20Katznelson%27s%20Question%20and%20a%20hierarchy%20of%20recurrence%20properties).
 
 - [Dedicated repository](https://github.com/Sohail-Farhangi/Extensions-of-Katznelsons-Question-and-a-hierarchy-of-recurrence-properties)
 - [Lean Pool / Palomar project and coverage guide](Extensions%20of%20Katznelson%27s%20Question%20and%20a%20hierarchy%20of%20recurrence%20properties/LeanPool-Palomar/README.md)
 - [Standalone source and reader guide](Extensions%20of%20Katznelson%27s%20Question%20and%20a%20hierarchy%20of%20recurrence%20properties/Standalone/)
 - [Verification record and proof index](Extensions%20of%20Katznelson%27s%20Question%20and%20a%20hierarchy%20of%20recurrence%20properties/VERIFICATION.md)
-- [Palomar modular snapshot](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/6781ff4ebddda7213b74a2a3a813d52d8aa30d4c) · `6781ff4ebddda7213b74a2a3a813d52d8aa30d4c`
+- [Palomar modular snapshot](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/2eb667678057ba98ee2bcb8be473d95de8ac1c3b) · `2eb667678057ba98ee2bcb8be473d95de8ac1c3b`
 
 ## A monothetic Polish group answering Glasner’s question
 

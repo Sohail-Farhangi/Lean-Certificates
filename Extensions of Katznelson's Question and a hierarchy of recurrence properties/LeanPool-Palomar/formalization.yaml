@@ -14,8 +14,7 @@ sources:
   - title: "Extensions of Katznelson's Question and a hierarchy of recurrence properties"
     authors: [Sohail Farhangi]
     type: paper
-    id: "urn:sha256:041ab7c0ec932e76f0429f5c41cb0692f2ffe933592e60e4f804285a64fea99f"
-    location: "https://github.com/Sohail-Farhangi/Math/blob/eb6307166b838676fe4e5a24a4180fb3a79bb332/Separating%20Recurrence%20Properties/Extensions_of_Katznelsons_Question_and_a_hierarchy_of_recurrence_properties.pdf"
+    id: "urn:sha256:d7ebc3a1878a15294ef14aef5c7631daea49d6f70e3bae00f88a53e9bf9e12bb"
     relationship: formalizes
 
 classification:
@@ -29,22 +28,27 @@ automation:
 
 status:
   scope: >-
-    The 95-page version of 23 December 2026. All 41 numbered proved results
-    including Theorems A to D and Appendices A to C. The index also checks
-    auxiliary statements, introductory examples and alternative formulations.
-    Conjectures 1.2 and 29.1 are not claimed as results.
+    The 100-page version of 29 December 2026, identified by its PDF hash.
+    Theorem A and the strengthened B, C, D with consecutive covers of
+    four, four and eleven respectively. All 44 numbered proved results
+    have entries below, with separate entries for both parts of Lemma 16.2.
+    Includes bounds but does not assert a solution of Question 29.2.
+    Conjectures 1.2 and 30.1 are statements only.
   sorry_count: 0
   sorry_in_definitions: 0
   axioms: [propext, Classical.choice, Quot.sound]
 
 fidelity:
   divergences: >-
-    Theorem A groups arithmetic tests by complexity and separately proves
-    the geometric lemmas. The measurable ranks are expressed by compact
-    skew models over the preceding base and generated joins. Section 21
-    includes an unconditional route to the joint-root criterion. Theorem D
-    uses finite-block comparisons. Proposition 22.2 retains the diagram
-    hypothesis. See README.md and Index.lean for the detailed alignment.
+    A schedules arithmetic complexity and proves the geometric inputs
+    separately. The compact steps in B and C use skew models and generated
+    joins. The rank and zero-entropy obstructions use observed quaternion
+    words. D uses a uniform limit of finite translations on a compact
+    inverse system, and an eleven-position clock. Sections 25 and 26 are
+    not a literal implementation of the manuscript's whole digit model.
+    The signed carry estimates, exact lower lags and finite comparisons
+    are checked separately. Proposition 22.2 retains its diagram hypotheses.
+    See README.md for the mathematical scope of the translations.
 
 review:
   status: agent-reviewed
@@ -62,16 +66,16 @@ alignment:
       module: Revision.XNSynthesis
       status: proved
     - source: "Theorem B"
-      lean: Katznelson.Revised.paperB
-      module: Revision.PaperRank
+      lean: Katznelson.Stack.Clock.paperB
+      module: Covers.Rank
       status: proved
     - source: "Theorem C"
-      lean: Katznelson.Revised.paperC
-      module: Revision.PaperDistal
+      lean: Katznelson.Revised.paperC_four
+      module: Covers.Distal
       status: proved
     - source: "Theorem D"
-      lean: Katznelson.Revised.theoremD
-      module: Revision.Boundaries
+      lean: Katznelson.Revised.paperD_eleven
+      module: Covers.Boundary
       status: proved
     - source: "Proposition 2.1"
       lean: Katznelson.dictionary
@@ -138,6 +142,10 @@ alignment:
       module: Revision.XNSame
       status: proved
     - source: "Lemma 14.1"
+      lean: Katznelson.ShortCover.lemma14_1
+      module: Covers.Four
+      status: proved
+    - source: "Lemma 14.2"
       lean: Katznelson.CentralShift.printed14_1
       module: Revision.XPGGraph
       status: proved
@@ -182,32 +190,40 @@ alignment:
       module: Revision.Square
       status: proved
     - source: "Lemma 22.1"
-      lean: Katznelson.Archive.cross
-      module: Katznelson.Cross
+      lean: Katznelson.Eleven.lemma22_1
+      module: Covers.Dilation
       status: proved
     - source: "Proposition 22.2"
-      lean: Katznelson.force
-      module: Katznelson.Rectangles
+      lean: Katznelson.Eleven.proposition22_2
+      module: Covers.Restrict
       status: proved
-    - source: "Lemma 24.1"
-      lean: Katznelson.Carry.carry_test
-      module: Katznelson.CarryRoute
+    - source: "Lemma 25.1 (all ranks; see also the exact lag test)"
+      lean: Katznelson.FourCopies.Walk.all_ranks
+      module: Covers.WordBound
       status: proved
-    - source: "Lemma 25.1"
-      lean: Katznelson.Routing.color_lemma
-      module: Katznelson.RouteColor
+    - source: "Lemma 25.2 (simultaneous finite tests)"
+      lean: Katznelson.Eleven.Tempo.finite_comparison
+      module: Covers.CompleteTests
       status: proved
     - source: "Lemma 27.1"
-      lean: Katznelson.Routing.Layout.read_limit
-      module: Katznelson.RouteRead
+      lean: Katznelson.Eleven.Charts.lemma27_1
+      module: Covers.Atlas
       status: proved
-    - source: "Corollary 28.1"
-      lean: Katznelson.Revised.corollary28
-      module: Revision.Boundaries
+    - source: "Proposition 27.2"
+      lean: Katznelson.Eleven.Tempo.proposition27_2
+      module: Covers.CommonBit
       status: proved
-    - source: "Proposition 29.2"
-      lean: Katznelson.TailBound.proposition29_2
-      module: Revision.Proposition29
+    - source: "Lemma 28.1"
+      lean: Katznelson.Eleven.Tempo.lemma28_1
+      module: Covers.BeforeCoding
+      status: proved
+    - source: "Corollary 29.1"
+      lean: Katznelson.Examples.corollary29_1
+      module: Covers.ThreeApplications
+      status: proved
+    - source: "Proposition 30.2"
+      lean: Katznelson.TailBound.proposition30_2
+      module: Covers.EntropyNumbers
       status: proved
     - source: "Lemma A.1"
       lean: Katznelson.Sphere.cyclic_sphere

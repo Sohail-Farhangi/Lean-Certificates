@@ -1,5 +1,8 @@
 import Katznelson
 
+-- 100-page version, 29 December 2026. Start with Submission.articleA through articleD.
+-- The strengthened B, C and D and their auxiliary lemmas are indexed under
+-- The 29 December cover revision below. The earlier variants remain accessible.
 -- Use only ordinary imports; no dependence on private names.
 set_option pp.universes false
 set_option pp.fullNames true
@@ -30,14 +33,14 @@ set_option pp.fullNames true
 #check Katznelson.Paper.four_translates
 #check Katznelson.Paper.every_sequence
 
--- Theorem B
+-- Theorem B: current Submission interface with earlier variants
 #check Katznelson.Revised.paperB
 #check Katznelson.Submission.articleB
 #check Katznelson.Revised.RankObstruction
 #check Katznelson.Lifting.fullB
 #check Katznelson.Stack.Star.equation14_1
 
--- Theorem C
+-- Theorem C: current Submission interface with earlier variants
 #check Katznelson.Revised.paperC
 #check Katznelson.Submission.articleC
 #check Katznelson.Lifting.fullC
@@ -47,7 +50,7 @@ set_option pp.fullNames true
 #check Katznelson.ZeroCase.Window.same_witness
 #check Katznelson.Lifting.Averaging.Positive.joint_iff
 
--- Theorem D
+-- Theorem D: current Submission interface with earlier variants
 #check Katznelson.Revised.theoremD
 #check Katznelson.Submission.articleD
 #check Katznelson.theoremB
@@ -126,7 +129,7 @@ set_option pp.fullNames true
 #check Katznelson.Paper.eight_translates
 #check Katznelson.Double.large
 
--- Lemma 14.1
+-- Lemma 14.2 (two central graphs)
 #check Katznelson.CentralShift.printed14_1
 #check Katznelson.DualGraph.lemma14_1
 #check Katznelson.CentralShift.equation14_3
@@ -168,15 +171,15 @@ set_option pp.fullNames true
 -- Proposition 21.3
 #check Katznelson.Square.proposition21_3
 
--- Lemma 22.1
+-- Previous version: Lemma 22.1, retained for comparison
 #check Katznelson.Archive.cross
 
--- Proposition 22.2
+-- Previous version: Proposition 22.2, retained for comparison
 #check Katznelson.force
 #check Katznelson.force_cardinal
 #check Katznelson.Paper.forced_support
 
--- Lemma 24.1
+-- Previous version: Lemma 24.1, retained for comparison
 #check Katznelson.Carry.carry_test
 #check Katznelson.Carry.low
 #check Katznelson.Carry.high
@@ -185,19 +188,19 @@ set_option pp.fullNames true
 #check Katznelson.Routing.separated_records
 #check Katznelson.Routing.absolute_records
 
--- Lemma 25.1
+-- Previous version: Lemma 25.1, retained for comparison
 #check Katznelson.Routing.color_lemma
 #check Katznelson.Routing.encodes
 #check Katznelson.Palette.Canvas.single
 #check Katznelson.Palette.Canvas.proper
 
--- Lemma 27.1
+-- Previous version: Lemma 27.1, retained for comparison
 #check Katznelson.Routing.Layout.read_limit
 #check Katznelson.Reading.Reader.read_limit
 #check Katznelson.Routing.Layout.scan
 #check Katznelson.Routing.Layout.counts
 
--- Corollary 28.1
+-- Previous version: Corollary 28.1, retained for comparison
 #check Katznelson.Revised.corollary28
 #check Katznelson.finite_step
 #check Katznelson.countable_step
@@ -206,7 +209,7 @@ set_option pp.fullNames true
 #check Katznelson.Examples.printed_limit
 #check Katznelson.Examples.printed_all
 
--- Proposition 29.2
+-- Proposition 30.2 (previous numbering in these names)
 #check Katznelson.TailBound.Symbols.binary29_2
 #check Katznelson.TailBound.proposition29_2
 #check Katznelson.TailBound.zero_iff
@@ -286,7 +289,7 @@ set_option pp.fullNames true
 #check Katznelson.Correspondence.density_syndetic
 #check Katznelson.Correspondence.consequences
 
--- Section 29: full correspondence for configurations
+-- Section 30: full correspondence for configurations
 #check Katznelson.Correspondence.Patterns
 #check Katznelson.Correspondence.patterns_iff
 #check Katznelson.Correspondence.bounded_patterns
@@ -301,7 +304,7 @@ set_option pp.fullNames true
 #check Katznelson.Paper.Threshold.vacuous
 #check Katznelson.Paper.Threshold.singleton
 
--- Section 29: statement of Conjecture 29.1 and the ordinary specialization (not a proof of the conjecture)
+-- Section 30: statement of Conjecture 30.1 and the ordinary specialization (not a proof of the conjecture)
 #check Katznelson.Paper.Configurations.invariant
 #check Katznelson.Paper.Configurations.Good
 #check Katznelson.Paper.Configurations.Test
@@ -371,7 +374,7 @@ set_option pp.fullNames true
 #check Katznelson.Spacer.spacer
 #check Katznelson.Tower.Chain.unique
 
--- Section 14: the specified open ball and the set of times
+-- Previous Section 14: the ball variant, not (14.1) of this revision
 #check Katznelson.Stack.Star.slot_flip
 #check Katznelson.Stack.Star.rest_fixed
 #check Katznelson.Stack.Star.negate
@@ -423,7 +426,7 @@ set_option pp.fullNames true
 #check Katznelson.Expressions.Printed.simultaneous_tests
 #check Katznelson.Expressions.Printed.closed_good
 
--- Section 19: the uniform estimates
+-- Previous Section 19: first-power window only
 #check Katznelson.ZeroCase.Window.Estimates
 #check Katznelson.ZeroCase.Window.equations
 #check Katznelson.ZeroCase.Window.uniform
@@ -506,6 +509,185 @@ set_option pp.fullNames true
 #check Katznelson.Paper.frontier_index
 #check Katznelson.Paper.probe_number
 #check Katznelson.Paper.symmetric_bound
+
+/-! ## The 29 December cover revision -/
+
+-- B: the exact rank and a four-cover
+#check Katznelson.Stack.Clock.paperB
+#check Katznelson.Stack.Clock.CoveredRank
+#check Katznelson.Stack.Clock.construction
+#check Katznelson.Stack.Clock.times
+#check Katznelson.Stack.Clock.trial_point
+#check Katznelson.Stack.Clock.select
+#check Katznelson.ShortCover.torus_rank
+#check Katznelson.ShortCover.bohr_of_rank
+#check Katznelson.ShortCover.optimalB
+
+-- C: point tests, measure tests and a single four-cover
+#check Katznelson.Revised.paperC_four
+#check Katznelson.ZeroCase.Clock.CoveredObstruction
+#check Katznelson.ZeroCase.Clock.obstruction
+#check Katznelson.ZeroCase.Clock.admissible
+#check Katznelson.ZeroCase.Clock.pointwise
+#check Katznelson.ZeroCase.Clock.joint
+#check Katznelson.ShortCover.optimalC
+
+-- D: realizing the boundary with eleven consecutive translates
+#check Katznelson.Revised.paperD_eleven
+#check Katznelson.Eleven.Tempo.complete
+#check Katznelson.Eleven.Tempo.antichain_result
+#check Katznelson.Eleven.Tempo.Result
+#check Katznelson.Eleven.Tempo.ElevenHits
+#check Katznelson.Eleven.Tempo.words
+
+-- Lemma 14.1 and the new window in (14.1)
+#check Katznelson.ShortCover.lemma14_1
+#check Katznelson.ShortCover.Margin
+#check Katznelson.ShortCover.margin
+#check Katznelson.ShortCover.f
+#check Katznelson.ShortCover.f_cont
+#check Katznelson.ShortCover.relation
+#check Katznelson.ShortCover.not_all_zero
+#check Katznelson.ShortCover.visit
+#check Katznelson.ShortCover.uniform_visit
+#check Katznelson.Stack.Clock.equation14_1
+
+-- Section 19: (19.1) to (19.5) on the observed words
+#check Katznelson.ZeroCase.Clock.times
+#check Katznelson.ZeroCase.Clock.model
+#check Katznelson.ZeroCase.Clock.build
+#check Katznelson.ZeroCase.Clock.delta
+#check Katznelson.ZeroCase.Clock.observable_max
+#check Katznelson.ZeroCase.Clock.window_limit
+#check Katznelson.ZeroCase.Clock.revised_set
+#check Katznelson.ZeroCase.Clock.Estimates
+#check Katznelson.ZeroCase.Clock.equations
+#check Katznelson.ZeroCase.Clock.same_window
+
+-- Section 21: the observed windows, phase at one and placement at five
+#check Katznelson.ZeroCase.Clock.V
+#check Katznelson.ZeroCase.Clock.subadd
+#check Katznelson.ZeroCase.Clock.fifth_window
+#check Katznelson.ZeroCase.Clock.subwindow
+#check Katznelson.ZeroCase.Clock.exact_windows
+#check Katznelson.ZeroCase.Clock.equation21_2
+#check Katznelson.ZeroCase.Clock.late
+#check Katznelson.Lifting.Averaging.Positive.send_five
+#check Katznelson.Lifting.Averaging.Positive.near_five
+
+-- Lemma 22.1, Proposition 22.2: directed restrictions and arbitrary dilation
+#check Katznelson.Eleven.Tempo.recode
+#check Katznelson.Eleven.Directed
+#check Katznelson.Eleven.Good
+#check Katznelson.Eleven.Directed.cross
+#check Katznelson.Eleven.Directed.unique
+#check Katznelson.Eleven.Directed.cardinal
+#check Katznelson.Eleven.spread
+#check Katznelson.Eleven.gaps
+#check Katznelson.Eleven.lemma22_1
+#check Katznelson.Eleven.Diagram
+#check Katznelson.Eleven.Diagram.common
+#check Katznelson.Eleven.Diagram.start_by
+#check Katznelson.Eleven.ChartsAt
+#check Katznelson.Eleven.separate_tests
+#check Katznelson.Eleven.ChartsAt.test
+#check Katznelson.Eleven.proposition22_2
+#check Katznelson.Eleven.Available.force
+
+-- Sections 23 and 24: simultaneous comparison devices
+#check Katznelson.Gears.Labels.directed
+#check Katznelson.Gears.Labels.all_tests
+#check Katznelson.Gears.chooseWheel
+#check Katznelson.Stages.Interval.separate
+#check Katznelson.Stages.Interval.lagRead
+#check Katznelson.Stages.schedule
+#check Katznelson.Watch.Flow.single
+#check Katznelson.Watch.Flow.paired
+
+-- Section 25: alternative uniform comparison and two tests
+#check Katznelson.Eleven.Near
+#check Katznelson.Eleven.Program.Runs.jump
+#check Katznelson.Eleven.Program.Runs.comparison
+#check Katznelson.Eleven.Tempo.comparisons
+#check Katznelson.Eleven.Device.Sound.local_step
+#check Katznelson.Eleven.Device.Sound.solo
+#check Katznelson.Eleven.Device.Sound.dual
+#check Katznelson.Eleven.Device.exact_lag
+#check Katznelson.Eleven.Tempo.two_tests
+#check Katznelson.Eleven.Tempo.vanishing
+#check Katznelson.Eleven.Tempo.first
+#check Katznelson.Eleven.Tempo.second
+#check Katznelson.Eleven.Tempo.separate
+#check Katznelson.Eleven.Tempo.positive
+#check Katznelson.FourCopies.update
+#check Katznelson.FourCopies.low_phase
+#check Katznelson.FourCopies.digit_step
+#check Katznelson.FourCopies.lemma25_1
+#check Katznelson.FourCopies.quiet_lag
+#check Katznelson.FourCopies.reverse_phase
+#check Katznelson.Eleven.Tempo.lemma25_2
+#check Katznelson.Eleven.Tempo.pure_one
+#check Katznelson.FourCopies.Radices
+#check Katznelson.FourCopies.Walk
+#check Katznelson.FourCopies.Walk.limited
+#check Katznelson.FourCopies.Walk.cut
+#check Katznelson.FourCopies.Walk.all_ranks
+#check Katznelson.FourCopies.Radices.before_lag
+#check Katznelson.Eleven.Loom.prefix_value
+#check Katznelson.Eleven.Tempo.Checks
+#check Katznelson.Eleven.Tempo.tested_near
+#check Katznelson.Eleven.Tempo.finite_comparison
+
+-- Section 26: profile assignment and uniqueness
+#check Katznelson.Eleven.Loom.engine
+#check Katznelson.Eleven.Refreshing.install
+#check Katznelson.Eleven.Tempo.settled_ae
+#check Katznelson.Eleven.Tempo.stable_assignment
+#check Katznelson.Eleven.Tempo.unique_profile
+#check Katznelson.Eleven.Tempo.classify
+
+-- Lemma 27.1 and Proposition 27.2: sphere tests and common bits
+#check Katznelson.Eleven.Charts.Atlas
+#check Katznelson.Eleven.Charts.lemma27_1
+#check Katznelson.Eleven.Charts.area_planes
+#check Katznelson.Eleven.Charts.chart_levels
+#check Katznelson.Eleven.Charts.overlap
+#check Katznelson.Eleven.Charts.exclude
+#check Katznelson.Eleven.Tempo.lit
+#check Katznelson.Eleven.Tempo.proposition27_2
+#check Katznelson.Eleven.Tempo.within
+#check Katznelson.Eleven.Tempo.thin
+
+-- Lemma 28.1 and the coding of measures
+#check Katznelson.Eleven.Tempo.lemma28_1
+#check Katznelson.Eleven.Tempo.lag_error
+#check Katznelson.Eleven.Tempo.Classifies.recover
+#check Katznelson.Eleven.Tempo.Classifies.transfer
+#check Katznelson.Eleven.Tempo.eleven
+#check Katznelson.Eleven.Tempo.avoids
+#check Katznelson.Eleven.Tempo.Classifies.result
+
+-- Corollary 29.1 and Question 29.2 (bounds only)
+#check Katznelson.Examples.corollary29_1
+#check Katznelson.Examples.bounded_finite
+#check Katznelson.Examples.bounded_limit
+#check Katznelson.Examples.bounded_all
+#check Katznelson.Eleven.Permit
+#check Katznelson.Eleven.loose
+#check Katznelson.Eleven.consecutive
+#check Katznelson.Eleven.cons11
+#check Katznelson.Eleven.needed_bohr
+#check Katznelson.Eleven.at_least_four
+#check Katznelson.Eleven.coverNumber
+#check Katznelson.Eleven.consecutiveNumber
+#check Katznelson.Eleven.range_cover
+#check Katznelson.Reading.odd_two
+#check Katznelson.Eleven.UniformFour
+#check Katznelson.Eleven.UniformFourConsecutive
+
+-- Section 30: open statement and proved measurable result
+#check Katznelson.Paper.Configurations.conjecture30_1
+#check Katznelson.TailBound.proposition30_2
 
 -- Kernel dependencies of the main statements
 #print axioms Katznelson.three_colors
@@ -596,6 +778,125 @@ set_option pp.fullNames true
 #print axioms Katznelson.countable_step
 #print axioms Katznelson.cantor_step
 
+#print axioms Katznelson.Stack.Clock.paperB
+#print axioms Katznelson.Stack.Clock.construction
+#print axioms Katznelson.Stack.Clock.trial_point
+#print axioms Katznelson.Stack.Clock.select
+#print axioms Katznelson.ShortCover.torus_rank
+#print axioms Katznelson.ShortCover.bohr_of_rank
+#print axioms Katznelson.ShortCover.optimalB
+#print axioms Katznelson.Revised.paperC_four
+#print axioms Katznelson.ZeroCase.Clock.obstruction
+#print axioms Katznelson.ZeroCase.Clock.admissible
+#print axioms Katznelson.ZeroCase.Clock.pointwise
+#print axioms Katznelson.ZeroCase.Clock.joint
+#print axioms Katznelson.ShortCover.optimalC
+#print axioms Katznelson.Revised.paperD_eleven
+#print axioms Katznelson.Eleven.Tempo.complete
+#print axioms Katznelson.Eleven.Tempo.antichain_result
+#print axioms Katznelson.Eleven.Tempo.words
+#print axioms Katznelson.ShortCover.lemma14_1
+#print axioms Katznelson.ShortCover.margin
+#print axioms Katznelson.ShortCover.f_cont
+#print axioms Katznelson.ShortCover.relation
+#print axioms Katznelson.ShortCover.not_all_zero
+#print axioms Katznelson.ShortCover.visit
+#print axioms Katznelson.ShortCover.uniform_visit
+#print axioms Katznelson.Stack.Clock.equation14_1
+#print axioms Katznelson.ZeroCase.Clock.model
+#print axioms Katznelson.ZeroCase.Clock.build
+#print axioms Katznelson.ZeroCase.Clock.observable_max
+#print axioms Katznelson.ZeroCase.Clock.window_limit
+#print axioms Katznelson.ZeroCase.Clock.revised_set
+#print axioms Katznelson.ZeroCase.Clock.equations
+#print axioms Katznelson.ZeroCase.Clock.same_window
+#print axioms Katznelson.ZeroCase.Clock.subadd
+#print axioms Katznelson.ZeroCase.Clock.fifth_window
+#print axioms Katznelson.ZeroCase.Clock.subwindow
+#print axioms Katznelson.ZeroCase.Clock.exact_windows
+#print axioms Katznelson.ZeroCase.Clock.equation21_2
+#print axioms Katznelson.ZeroCase.Clock.late
+#print axioms Katznelson.Lifting.Averaging.Positive.send_five
+#print axioms Katznelson.Lifting.Averaging.Positive.near_five
+#print axioms Katznelson.Eleven.Tempo.recode
+#print axioms Katznelson.Eleven.Directed.cross
+#print axioms Katznelson.Eleven.Directed.unique
+#print axioms Katznelson.Eleven.Directed.cardinal
+#print axioms Katznelson.Eleven.lemma22_1
+#print axioms Katznelson.Eleven.Diagram.common
+#print axioms Katznelson.Eleven.Diagram.start_by
+#print axioms Katznelson.Eleven.separate_tests
+#print axioms Katznelson.Eleven.ChartsAt.test
+#print axioms Katznelson.Eleven.proposition22_2
+#print axioms Katznelson.Eleven.Available.force
+#print axioms Katznelson.Gears.Labels.directed
+#print axioms Katznelson.Gears.Labels.all_tests
+#print axioms Katznelson.Gears.chooseWheel
+#print axioms Katznelson.Stages.Interval.separate
+#print axioms Katznelson.Stages.Interval.lagRead
+#print axioms Katznelson.Stages.schedule
+#print axioms Katznelson.Watch.Flow.single
+#print axioms Katznelson.Watch.Flow.paired
+#print axioms Katznelson.Eleven.Program.Runs.jump
+#print axioms Katznelson.Eleven.Program.Runs.comparison
+#print axioms Katznelson.Eleven.Tempo.comparisons
+#print axioms Katznelson.Eleven.Device.Sound.local_step
+#print axioms Katznelson.Eleven.Device.Sound.solo
+#print axioms Katznelson.Eleven.Device.Sound.dual
+#print axioms Katznelson.Eleven.Device.exact_lag
+#print axioms Katznelson.Eleven.Tempo.two_tests
+#print axioms Katznelson.Eleven.Tempo.vanishing
+#print axioms Katznelson.Eleven.Tempo.first
+#print axioms Katznelson.Eleven.Tempo.second
+#print axioms Katznelson.Eleven.Tempo.separate
+#print axioms Katznelson.Eleven.Tempo.positive
+#print axioms Katznelson.FourCopies.update
+#print axioms Katznelson.FourCopies.low_phase
+#print axioms Katznelson.FourCopies.digit_step
+#print axioms Katznelson.FourCopies.lemma25_1
+#print axioms Katznelson.FourCopies.quiet_lag
+#print axioms Katznelson.FourCopies.reverse_phase
+#print axioms Katznelson.Eleven.Tempo.lemma25_2
+#print axioms Katznelson.Eleven.Tempo.pure_one
+#print axioms Katznelson.FourCopies.Walk.limited
+#print axioms Katznelson.FourCopies.Walk.cut
+#print axioms Katznelson.FourCopies.Walk.all_ranks
+#print axioms Katznelson.FourCopies.Radices.before_lag
+#print axioms Katznelson.Eleven.Loom.prefix_value
+#print axioms Katznelson.Eleven.Tempo.tested_near
+#print axioms Katznelson.Eleven.Tempo.finite_comparison
+#print axioms Katznelson.Eleven.Loom.engine
+#print axioms Katznelson.Eleven.Refreshing.install
+#print axioms Katznelson.Eleven.Tempo.settled_ae
+#print axioms Katznelson.Eleven.Tempo.stable_assignment
+#print axioms Katznelson.Eleven.Tempo.unique_profile
+#print axioms Katznelson.Eleven.Tempo.classify
+#print axioms Katznelson.Eleven.Charts.lemma27_1
+#print axioms Katznelson.Eleven.Charts.area_planes
+#print axioms Katznelson.Eleven.Charts.chart_levels
+#print axioms Katznelson.Eleven.Charts.overlap
+#print axioms Katznelson.Eleven.Charts.exclude
+#print axioms Katznelson.Eleven.Tempo.proposition27_2
+#print axioms Katznelson.Eleven.Tempo.within
+#print axioms Katznelson.Eleven.Tempo.thin
+#print axioms Katznelson.Eleven.Tempo.lemma28_1
+#print axioms Katznelson.Eleven.Tempo.lag_error
+#print axioms Katznelson.Eleven.Tempo.Classifies.recover
+#print axioms Katznelson.Eleven.Tempo.Classifies.transfer
+#print axioms Katznelson.Eleven.Tempo.eleven
+#print axioms Katznelson.Eleven.Tempo.avoids
+#print axioms Katznelson.Eleven.Tempo.Classifies.result
+#print axioms Katznelson.Examples.corollary29_1
+#print axioms Katznelson.Examples.bounded_finite
+#print axioms Katznelson.Examples.bounded_limit
+#print axioms Katznelson.Examples.bounded_all
+#print axioms Katznelson.Eleven.cons11
+#print axioms Katznelson.Eleven.needed_bohr
+#print axioms Katznelson.Eleven.at_least_four
+#print axioms Katznelson.Eleven.range_cover
+#print axioms Katznelson.Reading.odd_two
+#print axioms Katznelson.TailBound.proposition30_2
+
 /-! ## Literal readings of the headline results
 These examples use the four theorems, with ordinary imports and no extra assumptions.
 The return and nonreturn conditions are printed out in the statements for comparison
@@ -664,14 +965,15 @@ example : ∀ n : ℕ, 0 < n → ∃ D : Set ℕ, 0 ∉ D ∧
         (μ : ProbabilityMeasure X) (he : (action T).ErgodicLaw μ),
         Strict T ∧ Distal (action T) ∧ RankLE (n+1) (action T) ∧ ¬ RankLE n (action T) ∧
         IsOpen U ∧ U.Nonempty ∧ 0 < (μ : Measure X) U ∧
+        (⋃ i : Fin 4, (T : X → X)^[i.val] ⁻¹' U) = Set.univ ∧
         (∀ t ∈ D, U ∩ (T : X → X)^[t] ⁻¹' U = ∅) ∧
         Ergodic T (μ : Measure X) ∧ CompactHeight (n+1) (measured he.1) ∧
         ¬ Mixture (FiniteRank n) (measured he.1) := by
   intro n hn
-  obtain ⟨D,h0,h1,h2,X,τ,c,m,b,hb,T,U,μ,he,hs,hd,⟨hr,hl⟩,ho,hu,rest⟩ := Submission.articleB n hn
+  obtain ⟨D,h0,h1,h2,X,τ,c,m,b,hb,T,U,μ,he,hs,hd,⟨hr,hl⟩,⟨ho,hu,hcover,hmiss⟩,rest⟩ := Submission.articleB n hn
   exact ⟨D,h0,fun Y hY => read_measure (h1 Y hY),@h2,X,τ,c,m,b,hb,T,U,μ,he,
     hs,hd,hr,hl (Nat.succ_ne_zero _),ho,hu,
-    (positive_open ((minimal_iff T).mpr hs.1) he.1 ho hu).2,rest⟩
+    (positive_open ((minimal_iff T).mpr hs.1) he.1 ho hu).2,hcover,hmiss,rest⟩
 
 open Dynamics UniformSpace
 open scoped Uniformity
@@ -700,10 +1002,11 @@ example : ∃ S : Set ℕ, 0 ∉ S ∧
         Ergodic T (μ : Measure X) ∧
         Ergodic (Prod.map T T) ((μ : Measure X).prod (μ : Measure X)) ∧
         coverEntropy T Set.univ = 0 ∧ IsOpen U ∧ U.Nonempty ∧ 0 < (μ : Measure X) U ∧
+        (⋃ i : Fin 4, (T : X → X)^[i.val] ⁻¹' U) = Set.univ ∧
         ∀ t ∈ S, U ∩ (T : X → X)^[t] ⁻¹' U = ∅ := by
-  obtain ⟨S,h0,h1,h2,h3,_,_,X,hc,hne,T,μ,U,hs,hr,hw,hsq,hent,ho,hu,hf⟩ := Submission.articleC
+  obtain ⟨S,h0,h1,h2,h3,_,_,X,hc,hne,T,μ,U,hs,hr,hw,hsq,hent,ho,hu,hcover,hf⟩ := Submission.articleC
   refine ⟨S,h0,fun Y hY => read_measure (h1 Y hY),@h2,?_,X,hc,hne,T,μ,U,hs,hr,hw.1,hsq,hent,ho,hu,
-    (positive_open ((minimal_iff T).mpr hs.1) ((ergodic_iff T μ).mpr hw.1).1 ho hu).2,hf⟩
+    (positive_open ((minimal_iff T).mpr hs.1) ((ergodic_iff T μ).mpr hw.1).1 ho hu).2,hcover,hf⟩
   intro Z τ c m A _ hd y V hv ℓ L
   obtain ⟨t,ht,hl,hq⟩ := h3 A hd y V hv (ℓ+1) (fun i => (i.val : ℤ)) (L+1)
   exact ⟨t,ht,hl,fun j _ hj => hq ⟨j,Nat.lt_succ_of_le hj⟩⟩
@@ -719,7 +1022,8 @@ example : ∀ P : Set (ℕ → Bool), P.Nonempty → IsClosed P →
         Nonempty (P ↪ {μ : ProbabilityMeasure X // Ergodic T (μ : Measure X)})) ∧
       ∃ Y : Binary, (∀ x, Dense (Set.range (fun n : ℤ => (shift Y ^ n) x))) ∧
         Nonempty (P ≃ₜ {μ : ProbabilityMeasure Y.states // Ergodic (shift Y) (μ : Measure _)}) ∧
-        Y.one.Nonempty ∧ ∀ r ∈ R, Y.one ∩ (shift Y : _ → _)^[r] ⁻¹' Y.one = ∅ :=
+        Y.one.Nonempty ∧ (∀ r ∈ R, Y.one ∩ (shift Y : _ → _)^[r] ⁻¹' Y.one = ∅) ∧
+        (⋃ i : Fin 11, (shift Y : _ → _)^[i.val] ⁻¹' Y.one) = Set.univ :=
   Submission.articleD
 
 end Katznelson.Reader

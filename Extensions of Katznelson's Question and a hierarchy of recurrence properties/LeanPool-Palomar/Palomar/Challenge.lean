@@ -33,7 +33,7 @@ def Budget : Prop := ∀ (p K m d : ℕ) [Fact p.Prime], 2 ≤ K →
     3*(K*(p-1))/p ≤ 3*K-1 ∧ ∀ c : Hamming.Word m p → Fin K,
       ∃ x y, x ≠ y ∧ Hamming.arc a d x y ∧ c x = c y
 
-/-! The 23 December 2026 version. The order of quantifiers in these
+/-! The 29 December 2026 version. The order of quantifiers in these
 propositions keeps each construction tied to a single set of times. -/
 
 open MeasureTheory Set Filter Topology TopologicalSpace
@@ -55,7 +55,7 @@ def ExactObstruction (n : ℕ) (D : Set ℕ) : Prop :=
     (T : X ≃ₜ X) (U : Set X) (μ : ProbabilityMeasure X)
     (he : (action T).ErgodicLaw μ),
     Strict T ∧ Distal (action T) ∧ ExactRank (n+1) (action T) ∧
-      IsOpen U ∧ U.Nonempty ∧ missed T D U ∧ Ergodic T (μ:Measure X) ∧
+      FourOpen T D U ∧ Ergodic T (μ:Measure X) ∧
       CompactHeight (n+1) (measured he.1) ∧ ¬ Mixture (FiniteRank n) (measured he.1)
 
 def ArticleB : Prop := ∀ n : ℕ, 0 < n →
@@ -65,13 +65,20 @@ def ArticleB : Prop := ∀ n : ℕ, 0 < n →
         (T : System X), T.Minimal → RankLE n T → OpenReturns D T) ∧
       ExactObstruction n D
 
+open Dynamics ZeroCase.Sections in
+def CoveredObstruction (S : Set ℕ) := ∃ (X : Set Ω) (_ : IsClosed X) (_ : X.Nonempty)
+    (F : X ≃ₜ X) (μ : ProbabilityMeasure X) (U : Set X),
+    Strict F ∧ Rigid F ∧ WeakMix F (μ : Measure X) ∧
+    Ergodic (Prod.map F F) ((μ : Measure X).prod (μ : Measure X)) ∧
+    coverEntropy F Set.univ = 0 ∧ FourOpen F S U
+
 def ArticleC : Prop :=
     ∃ S : Set ℕ, 0 ∉ S ∧
       (∀ Y, Mixture JoinedTower Y → AdmissibleReturns S Y) ∧
       (∀ {X : Type} [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X]
         (T : System X), T.Minimal → Distal T → OpenReturns S T) ∧
       LinearPointwise S ∧ JointPointwise S ∧
-      (∀ F, Works S F ↔ JointRoot F) ∧ ZeroCase.Sections.StrictObstruction S
+      (∀ F, Works S F ↔ JointRoot F) ∧ CoveredObstruction S
 
 def ArticleD : Prop := ∀ P : Set Profile, P.Nonempty → IsClosed P →
     ∃ R : Set ℕ, 0 ∉ R ∧
@@ -81,6 +88,7 @@ def ArticleD : Prop := ∀ P : Set Profile, P.Nonempty → IsClosed P →
         (∃ U, IsOpen U ∧ Set.Nonempty U ∧ missed T R U) →
           Nonempty (P ↪ ergodics T)) ∧
       ∃ Y : Binary, (∀ x, Dense (Set.range (fun n : ℤ => (shift Y ^ n) x))) ∧
-        Nonempty (P ≃ₜ ergodics (shift Y)) ∧ Y.one.Nonempty ∧ missed (shift Y) R Y.one
+        Nonempty (P ≃ₜ ergodics (shift Y)) ∧ Y.one.Nonempty ∧ missed (shift Y) R Y.one ∧
+          (⋃ i : Fin 11, (shift Y : Y.states → Y.states)^[i.val] ⁻¹' Y.one) = univ
 
 end Katznelson.Submission

@@ -1,5 +1,253 @@
 module
 
+import all Covers.Across
+import all Covers.Active
+import all Covers.Adapt
+import all Covers.Align
+import all Covers.AllLags
+import all Covers.Allowance
+import all Covers.AllSpins
+import all Covers.AllTests
+import all Covers.Alone
+import all Covers.Alter
+import all Covers.Anti
+import all Covers.Append
+import all Covers.Approx
+import all Covers.Arc
+import all Covers.Area
+import all Covers.Assembly
+import all Covers.Assign
+import all Covers.Atlas
+import all Covers.BadSet
+import all Covers.Baire
+import all Covers.BatchTests
+import all Covers.BeforeCoding
+import all Covers.Biased
+import all Covers.BitTail
+import all Covers.Blade
+import all Covers.Blend
+import all Covers.Bound29
+import all Covers.Boundary
+import all Covers.BoundaryWeight
+import all Covers.Boxes
+import all Covers.BPM
+import all Covers.Bud
+import all Covers.Build
+import all Covers.Bundle
+import all Covers.Calm
+import all Covers.Cap
+import all Covers.Cases
+import all Covers.Catalog
+import all Covers.Certain
+import all Covers.Change
+import all Covers.ChartAt
+import all Covers.Circuit
+import all Covers.Clamped
+import all Covers.Classified
+import all Covers.Cloud
+import all Covers.Coin
+import all Covers.Combined
+import all Covers.CommonBit
+import all Covers.CompareMoves
+import all Covers.CompleteTests
+import all Covers.Conditional
+import all Covers.Contrast
+import all Covers.Correct
+import all Covers.Costs
+import all Covers.Counting
+import all Covers.CountLaw
+import all Covers.Coupler
+import all Covers.CubeTurn
+import all Covers.CutOrbit
+import all Covers.Cuts
+import all Covers.CutTest
+import all Covers.Cycles
+import all Covers.Daily
+import all Covers.DeckLaw
+import all Covers.Decode
+import all Covers.Delay
+import all Covers.DeltaWindow
+import all Covers.DenseInt
+import all Covers.DetailedCarry
+import all Covers.Device
+import all Covers.DialClock
+import all Covers.Dichotomy
+import all Covers.Diff
+import all Covers.DigitStep
+import all Covers.DigitWord
+import all Covers.Dilation
+import all Covers.Directed
+import all Covers.Distal
+import all Covers.Drive
+import all Covers.Earlier
+import all Covers.Edge
+import all Covers.EditSlot
+import all Covers.ElevenCover
+import all Covers.Engine
+import all Covers.EntropyNumbers
+import all Covers.Estimate
+import all Covers.Events
+import all Covers.ExactLag
+import all Covers.ExactWindows
+import all Covers.Fan
+import all Covers.Feed
+import all Covers.Fifth
+import all Covers.Film
+import all Covers.FinalTurn
+import all Covers.FiniteTest
+import all Covers.Fits
+import all Covers.Fork
+import all Covers.Four
+import all Covers.FourWeights
+import all Covers.FreeChange
+import all Covers.Full
+import all Covers.GArm
+import all Covers.Gauge
+import all Covers.GFlow
+import all Covers.Gleam
+import all Covers.Glow
+import all Covers.GRoute
+import all Covers.GSample
+import all Covers.GStroke
+import all Covers.Hub
+import all Covers.HubCont
+import all Covers.Identify
+import all Covers.Increment
+import all Covers.Indexing
+import all Covers.Inside
+import all Covers.Integer
+import all Covers.Interval
+import all Covers.Labels
+import all Covers.Lag
+import all Covers.Laser
+import all Covers.Lenses
+import all Covers.Lift
+import all Covers.Link
+import all Covers.Links
+import all Covers.Longitude
+import all Covers.Loom
+import all Covers.LowPhase
+import all Covers.Mass
+import all Covers.MatchFour
+import all Covers.MeanGap
+import all Covers.Mesh
+import all Covers.MinCover
+import all Covers.ObservedDelta
+import all Covers.Obstruct
+import all Covers.Offset
+import all Covers.OneGrid
+import all Covers.Ops
+import all Covers.OrbitSpin
+import all Covers.Origin
+import all Covers.Pair
+import all Covers.Panels
+import all Covers.ParityMatch
+import all Covers.PickCorner
+import all Covers.Poly
+import all Covers.Positive
+import all Covers.PrefixTest
+import all Covers.Preserving
+import all Covers.Price
+import all Covers.Program
+import all Covers.Pulse
+import all Covers.PureTail
+import all Covers.Push
+import all Covers.Rack
+import all Covers.Radix
+import all Covers.Ramp
+import all Covers.Rank
+import all Covers.RankFormula
+import all Covers.Rate
+import all Covers.Ray
+import all Covers.Read
+import all Covers.Readout
+import all Covers.Recast
+import all Covers.Recent
+import all Covers.Recover
+import all Covers.Relay
+import all Covers.RelayCont
+import all Covers.Resampling
+import all Covers.Restrict
+import all Covers.RestrictCalm
+import all Covers.Reversal
+import all Covers.Rewind
+import all Covers.Ribbon
+import all Covers.Rise
+import all Covers.Risk
+import all Covers.Robust
+import all Covers.Roots
+import all Covers.Route
+import all Covers.Rows
+import all Covers.SameLevel
+import all Covers.SameWindow
+import all Covers.SampleStep
+import all Covers.Scale
+import all Covers.Script
+import all Covers.Select
+import all Covers.SelectLaw
+import all Covers.Send
+import all Covers.Separation
+import all Covers.Shade
+import all Covers.Shadow
+import all Covers.SharedValue
+import all Covers.Sharp
+import all Covers.Shield
+import all Covers.ShiftedMean
+import all Covers.ShiftV
+import all Covers.Side
+import all Covers.Signal
+import all Covers.Signals
+import all Covers.SignalsCont
+import all Covers.SignedRay
+import all Covers.Silence
+import all Covers.Singleton
+import all Covers.Socket
+import all Covers.Sound
+import all Covers.Specs
+import all Covers.Spills
+import all Covers.Splice
+import all Covers.Stage
+import all Covers.StageCont
+import all Covers.Start
+import all Covers.Strip
+import all Covers.Subtract
+import all Covers.Supply
+import all Covers.Swaps
+import all Covers.Sweep
+import all Covers.Tape
+import all Covers.Taper
+import all Covers.Tempo
+import all Covers.TestsAt
+import all Covers.ThreeApplications
+import all Covers.Threshold
+import all Covers.Tiny
+import all Covers.Together
+import all Covers.TopologyLaw
+import all Covers.Track
+import all Covers.Tracks
+import all Covers.Transfer
+import all Covers.Trial
+import all Covers.Turn
+import all Covers.TwoTests
+import all Covers.UniformClock
+import all Covers.UniformGrid
+import all Covers.UniqueProfile
+import all Covers.Upper
+import all Covers.UpperWord
+import all Covers.Variance
+import all Covers.VisitTests
+import all Covers.Watch
+import all Covers.Wave
+import all Covers.Weights
+import all Covers.WeightsCont
+import all Covers.Wheel
+import all Covers.WheelTurn
+import all Covers.Wind
+import all Covers.Window
+import all Covers.Wire
+import all Covers.WordBound
+import all Covers.Words
+import all Covers.ZeroRisk
 import all Katznelson
 import all Katznelson.AbelianHits
 import all Katznelson.ActualBand
@@ -2456,9 +2704,10 @@ open Lean Elab Command
 /- Multiple modules can emit a proof of the same equation or congruence
 lemma. Reconcile the raw module rows with the declarations in the merged
 environment. These checks are in addition to the kernel replay. -/
+set_option maxHeartbeats 800000 in
 private def certifyInventory (env : Environment) (nModules : Nat) : IO (Nat × Nat × Nat × Nat) := do
   let isOurs (m : Name) : Bool :=
-    [`Katznelson,`Revision,`NilBohr,`Szemeredi,`Witness,`Palomar].any (fun p => p.isPrefixOf m)
+    [`Katznelson,`Covers,`Revision,`NilBohr,`Szemeredi,`Witness,`Palomar].any (fun p => p.isPrefixOf m)
   let mut entries := 0
   let mut modules := 0
   let mut names : NameSet := {}
@@ -2515,7 +2764,7 @@ run_cmd do
   for (name, _) in env.constants.toList do
     if let some idx := env.getModuleIdxFor? name then
       if let some modName := env.allImportedModuleNames[idx.toNat]? then
-        if (`Katznelson).isPrefixOf modName || (`NilBohr).isPrefixOf modName || (`Palomar).isPrefixOf modName || (`Revision).isPrefixOf modName || (`Szemeredi).isPrefixOf modName || (`Witness).isPrefixOf modName then
+        if (`Katznelson).isPrefixOf modName || (`NilBohr).isPrefixOf modName || (`Palomar).isPrefixOf modName || (`Covers).isPrefixOf modName || (`Revision).isPrefixOf modName || (`Szemeredi).isPrefixOf modName || (`Witness).isPrefixOf modName then
           let unexpected := (← collectAxioms name).filter fun axiomName ↦ !allowed.contains axiomName
           unless unexpected.isEmpty do
             throwError "Unexpected axioms of {name}: {unexpected}"
@@ -2524,7 +2773,7 @@ run_cmd do
             privateChecked := privateChecked + 1
   unless checked > 0 && privateChecked > 0 do
     throwError "Missing project declarations or private proof declarations"
-  let (distinct,priv,_,_) ← certifyInventory env 2448
+  let (distinct,priv,_,_) ← certifyInventory env 2696
   unless distinct == checked && priv == privateChecked do
     throwError "Audit disagrees with module inventory"
   logInfo m!"Checked {checked} declarations, including {privateChecked} private names. Permitted axioms only."

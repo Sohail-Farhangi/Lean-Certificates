@@ -1,5 +1,5 @@
 name = "katznelson"
-version = "0.3.0"
+version = "0.4.0"
 defaultTargets = ["Katznelson"]
 requiresModuleSystem = true
 
@@ -26,6 +26,10 @@ leanOptions = { warningAsError = true }
 
 [[lean_lib]]
 name = "Revision"
+leanOptions = { warningAsError = true }
+
+[[lean_lib]]
+name = "Covers"
 leanOptions = { warningAsError = true }
 
 [[lean_lib]]

@@ -79,3 +79,17 @@ public import Revision.XTFinite
 public import Revision.XTStrict
 public import Revision.XTTest
 public import Revision.XWApplication
+public import Covers.AllLags
+public import Covers.BeforeCoding
+public import Covers.Boundary
+public import Covers.CompleteTests
+public import Covers.EntropyNumbers
+public import Covers.ExactWindows
+public import Covers.RankFormula
+public import Covers.Restrict
+public import Covers.SameWindow
+public import Covers.Sharp
+public import Covers.Singleton
+public import Covers.ThreeApplications
+public import Covers.WordBound
+public import Covers.Words

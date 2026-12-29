@@ -5,6 +5,11 @@ public import Revision.XNSynthesis
 public import Revision.PaperRank
 public import Revision.PaperDistal
 public import Revision.Boundaries
+public import Covers.Rank
+public import Covers.Distal
+public import Covers.Boundary
+public import Covers.Singleton
+public import Covers.Cases
 
 @[expose] public section
 namespace Katznelson.Submission
@@ -24,13 +29,13 @@ theorem budget : Budget := fun _ _ _ _ [_] hk hd hm _ ha =>
 and the two consequences for the same construction in Section 13. -/
 theorem articleA : ArticleA := Revised.fullA
 
-/-- Theorem B, one set at each positive rank. -/
-theorem articleB : ArticleB := fun _ h => Revised.paperB h
+/-- Theorem B, one set at each positive rank and four consecutive translates. -/
+theorem articleB : ArticleB := fun _ h => Stack.Clock.paperB h
 
-/-- Theorem C, with the pointwise and measurable conclusions on one S. -/
-theorem articleC : ArticleC := Revised.paperC
+/-- Theorem C, with the pointwise, measurable and four-cover conclusions on one S. -/
+theorem articleC : ArticleC := Revised.paperC_four
 
-/-- Theorem D: injection in one direction, homeomorphism for the example. -/
-theorem articleD : ArticleD := Revised.theoremD
+/-- Theorem D: injection in one direction, homeomorphism and an eleven-cover for the example. -/
+theorem articleD : ArticleD := Revised.paperD_eleven
 
 end Katznelson.Submission

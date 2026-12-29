@@ -161604,7 +161604,7 @@ def Budget : Prop := ∀ (p K m d : ℕ) [Fact p.Prime], 2 ≤ K →
     3*(K*(p-1))/p ≤ 3*K-1 ∧ ∀ c : Hamming.Word m p → Fin K,
       ∃ x y, x ≠ y ∧ Hamming.arc a d x y ∧ c x = c y
 
-/-! The 23 December 2026 version. The order of quantifiers in these
+/-! The 29 December 2026 version. The order of quantifiers in these
 propositions keeps each construction tied to a single set of times. -/
 
 open MeasureTheory Set Filter Topology TopologicalSpace
@@ -161626,7 +161626,7 @@ def ExactObstruction (n : ℕ) (D : Set ℕ) : Prop :=
     (T : X ≃ₜ X) (U : Set X) (μ : ProbabilityMeasure X)
     (he : (action T).ErgodicLaw μ),
     Strict T ∧ Distal (action T) ∧ ExactRank (n+1) (action T) ∧
-      IsOpen U ∧ U.Nonempty ∧ missed T D U ∧ Ergodic T (μ:Measure X) ∧
+      FourOpen T D U ∧ Ergodic T (μ:Measure X) ∧
       CompactHeight (n+1) (measured he.1) ∧ ¬ Mixture (FiniteRank n) (measured he.1)
 
 def ArticleB : Prop := ∀ n : ℕ, 0 < n →
@@ -161636,13 +161636,20 @@ def ArticleB : Prop := ∀ n : ℕ, 0 < n →
         (T : System X), T.Minimal → RankLE n T → OpenReturns D T) ∧
       ExactObstruction n D
 
+open Dynamics ZeroCase.Sections in
+def CoveredObstruction (S : Set ℕ) := ∃ (X : Set Ω) (_ : IsClosed X) (_ : X.Nonempty)
+    (F : X ≃ₜ X) (μ : ProbabilityMeasure X) (U : Set X),
+    Strict F ∧ Rigid F ∧ WeakMix F (μ : Measure X) ∧
+    Ergodic (Prod.map F F) ((μ : Measure X).prod (μ : Measure X)) ∧
+    coverEntropy F Set.univ = 0 ∧ FourOpen F S U
+
 def ArticleC : Prop :=
     ∃ S : Set ℕ, 0 ∉ S ∧
       (∀ Y, Mixture JoinedTower Y → AdmissibleReturns S Y) ∧
       (∀ {X : Type} [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X]
         (T : System X), T.Minimal → Distal T → OpenReturns S T) ∧
       LinearPointwise S ∧ JointPointwise S ∧
-      (∀ F, Works S F ↔ JointRoot F) ∧ ZeroCase.Sections.StrictObstruction S
+      (∀ F, Works S F ↔ JointRoot F) ∧ CoveredObstruction S
 
 def ArticleD : Prop := ∀ P : Set Profile, P.Nonempty → IsClosed P →
     ∃ R : Set ℕ, 0 ∉ R ∧
@@ -161652,9 +161659,13022 @@ def ArticleD : Prop := ∀ P : Set Profile, P.Nonempty → IsClosed P →
         (∃ U, IsOpen U ∧ Set.Nonempty U ∧ missed T R U) →
           Nonempty (P ↪ ergodics T)) ∧
       ∃ Y : Binary, (∀ x, Dense (Set.range (fun n : ℤ => (shift Y ^ n) x))) ∧
-        Nonempty (P ≃ₜ ergodics (shift Y)) ∧ Y.one.Nonempty ∧ missed (shift Y) R Y.one
+        Nonempty (P ≃ₜ ergodics (shift Y)) ∧ Y.one.Nonempty ∧ missed (shift Y) R Y.one ∧
+          (⋃ i : Fin 11, (shift Y : Y.states → Y.states)^[i.val] ⁻¹' Y.one) = univ
 
 end Katznelson.Submission
+end
+
+/-! ## Covers.Hub -/
+
+/-! Exact finite addresses with two overlapping real charts. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Hub
+open Set Filter Function Topology TopologicalSpace FiniteRotation Spin
+open scoped Quaternion
+
+variable {H : Type} [AddCommGroup H] [Fintype H]
+
+def N (H : Type) [Fintype H] := Nat.card H
+
+def name (z : ℝ) (g : H) (b : Bool) := slot (z*N H) b • g
+def weight (z : ℝ) (n : ℕ) (b : Bool) := wt (z*n) b
+
+theorem real_add (g : H) (b : Bool) {z w : ℝ} {m : ℤ}
+    (he : w*N H = z*N H + m) :
+    name w g b = name z g b + m • g ∧ weight w (N H) b = weight z (N H) b := by
+  constructor
+  · simp only [name,slot,he,add_sub_right_comm,round_add_intCast,add_smul]
+  have h := wt_change (z*N H) (w*N H) b m
+  rw [show w*N H-z*N H-(m:ℝ) = 0 by rw [he]; ring, abs_zero,mul_zero,abs_nonpos_iff,sub_eq_zero] at h
+  exact h
+
+def addr (g : H) (x : Torus) (b : Bool) := name (Spacer.lift x).choose g b
+def level (n : ℕ) (x : Torus) (b : Bool) := weight (Spacer.lift x).choose n b
+
+theorem peak (n : ℕ) (x : Torus) : Peaked (level n x) := wt_peak _
+
+theorem lives (g : H) {x : Torus} {z : ℝ} (h : (z:Torus) = x) (b : Bool) :
+    addr g x b = name z g b ∧ level (N H) x b = weight z (N H) b := by
+  have he : (((Spacer.lift x).choose - z:ℝ):Torus) = 0 := by
+    rw [AddCircle.coe_sub,(Spacer.lift x).choose_spec,h,sub_self]
+  obtain ⟨m,hm⟩ := (AddCircle.coe_eq_zero_iff (1:ℝ)).mp he
+  simp only [zsmul_eq_mul,mul_one] at hm
+  have eq : (Spacer.lift x).choose * N H = z*N H + (↑(m*(N H:ℤ)):ℝ) := by
+    push_cast
+    rw [hm]
+    ring
+  have hk : (N H : ℤ) • g = 0 := by
+    rw [natCast_zsmul,N,Nat.card_eq_fintype_card]; exact card_nsmul_eq_zero
+  have hu := real_add g b eq
+  rw [mul_smul,hk,smul_zero,add_zero] at hu
+  exact hu
+
+def token (d : Routing.Dial H) (u : H) : Torus := (((d.num u).val:ℝ)/N H:ℝ)
+
+theorem moved (d : Routing.Dial H) (x : Torus) (u : H) (b : Bool) :
+    addr d.base (x+token d u) b = addr d.base x b + u ∧
+    level (N H) (x+token d u) b = level (N H) x b := by
+  obtain ⟨z,rfl⟩ := Spacer.lift x
+  have hp : (0:ℝ) < N H := by exact_mod_cast Nat.card_pos (α:=H)
+  let w : ℝ := z + (d.num u).val / (N H:ℝ)
+  have he : w*N H = z*N H + ((↑(d.num u).val:ℤ):ℝ) := by
+    rw [Int.cast_natCast]
+    exact (add_mul _ _ _).trans (congrArg _ (div_mul_cancel₀ _ hp.ne'))
+  obtain ⟨h1,h2⟩ := lives d.base (z:=w) (x:=(z:Torus)+token d u) (AddCircle.coe_add _ _ _) b
+  obtain ⟨h3,h4⟩ := lives d.base (z:=z) rfl b
+  rw [h1,h2,h3,h4]
+  simpa only [natCast_zsmul,d.hit] using real_add d.base b he
+
+end Katznelson.Hub
+end
+end
+
+/-! ## Covers.HubCont -/
+
+/-! Continuity across changes of integer representatives. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Hub
+open Set Filter Function Topology TopologicalSpace FiniteRotation Spin
+open scoped Quaternion
+
+variable {H : Type} [AddCommGroup H] [Fintype H]
+
+omit [Fintype H] in
+theorem shared (g : H) (b : Bool) {x y : ℝ} (h : |y-x| ≤ 1/8)
+    {E : Type} [Zero E] {f : H → ℝ → E} (h0 : ∀ i, f i 0 = 0) :
+    ∃ i, f (slot y b • g) (wt y b) = f i (wt y b) ∧
+      f (slot x b • g) (wt x b) = f i (wt x b) := by
+  rcases (wt_peak x |>.1 b).1.eq_or_lt with hx|hx
+  · exact ⟨_, rfl, by rw [← hx,h0,h0]⟩
+  rcases (wt_peak y |>.1 b).1.eq_or_lt with hy|hy
+  · exact ⟨slot x b • g,by rw [← hy,h0,h0],rfl⟩
+  rw [slot_change (k:=0) hx hy (by simpa using h),add_zero]
+  exact ⟨_,rfl,rfl⟩
+
+theorem wt_cont (b : Bool) : Continuous (fun x => wt x b) := by
+  apply Metric.continuous_iff.mpr
+  intro x ε hε
+  refine ⟨ε/8,by positivity,fun y h => ?_⟩
+  rw [Real.dist_eq] at h ⊢
+  have h' := wt_change x y b 0
+  rw [Int.cast_zero,sub_zero] at h'
+  linarith
+
+theorem cont (g : H) (b : Bool) {E : Type} [Zero E] [MetricSpace E]
+    {f : H → ℝ → E} (h0 : ∀ i, f i 0 = 0) (hc : ∀ i, Continuous (f i)) :
+    Continuous fun x => f (addr g x b) (level (N H) x b) := by
+  let q : ℝ → Torus := fun z => (z:Torus)
+  have hq : IsQuotientMap q := QuotientAddGroup.isQuotientMap_mk _
+  apply hq.continuous_iff.mpr
+  have aux : Continuous (fun x : ℝ => f (slot x b • g) (wt x b)) := by
+    refine continuous_iff_continuousAt.mpr fun x => Metric.continuousAt_iff.mpr ?_
+    intro ε he
+    have hh : ∀ᶠ y in 𝓝 x, ∀ i, dist (f i (wt y b)) (f i (wt x b)) < ε :=
+      eventually_all.mpr fun i =>
+        ((hc i).comp (wt_cont b)).continuousAt.eventually (Metric.ball_mem_nhds _ he)
+    obtain ⟨δ,hd,hδ⟩ := Metric.eventually_nhds_iff.mp hh
+    refine ⟨min δ (1/8),lt_min hd (by norm_num),fun {y} hy => ?_⟩
+    obtain ⟨i,hi,hj⟩ := shared g b (by rw [← Real.dist_eq]; exact (lt_min_iff.mp hy).2.le :
+      |y-x| ≤ 1/8) h0
+    rw [hi,hj]
+    exact hδ (lt_min_iff.mp hy).1 i
+  apply (aux.comp (continuous_id.mul (continuous_const (y:=(N H : ℝ))))).congr
+  intro x
+  obtain ⟨h,k⟩ := lives g (z:=x) rfl b
+  exact (congrArg₂ (fun i r => f i r) h k).symm
+
+end Katznelson.Hub
+end
+end
+
+/-! ## Covers.Wheel -/
+
+/-! Appendix C with a prescribed cyclic output, rather than just a sign. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Gears
+open Finset Palette Probes Spin FiniteRotation Switches
+open scoped Real ComplexConjugate
+
+variable {I : Type} [Fintype I] {B : I → ℕ} {w : ∀ i, Fin (B i) → ℕ}
+    {β : I → ℝ} {K U M : ℕ} {δ : ℝ}
+
+structure Wheel (B : I → ℕ) (w : ∀ i, Fin (B i) → ℕ) (β : I → ℝ) (M K U : ℕ) (δ : ℝ) where
+  X : Type
+  Y : I → Type
+  T : Type
+  [gx : AddCommGroup X]
+  [fx : Fintype X]
+  [gy : ∀ i, AddCommGroup (Y i)]
+  [fy : ∀ i, Fintype (Y i)]
+  [ft : Fintype T]
+  [nt : Nonempty T]
+  cycle : IsAddCyclic (X × (∀ i, Y i))
+  fresh : Dials.Fresh (X × (∀ i, Y i)) U
+  mask : ∀ i, IsAddCyclic (Y i)
+  coprime : ∀ i j, i ≠ j → (Nat.card (Y i)).Coprime (Nat.card (Y j))
+  G : X → X → Prop
+  graph : High G K
+  loopless : ∀ x, ¬G x x
+  cayley : ∀ x y z, G x y → G (z+x) (z+y)
+  N : ℕ
+  lower : U < N
+  E : Blender (Cell B) M (δ/2)
+  ε : ℝ
+  η : ℝ
+  pos : 0 < ε
+  le : ε ≤ η
+  half : ε ≤ 1/2
+  gain : 2*ε ≤ E.tol
+  paid : η ≤ E.tol
+  precision : max (π/2 * η) η < δ
+  data : ∀ i, Channel G (Y i) T (w i) (β i) N E.s ε η
+
+attribute [instance] Wheel.gx Wheel.fx Wheel.gy Wheel.fy Wheel.ft Wheel.nt
+
+namespace Wheel
+variable (C : Wheel B w β M K U δ)
+abbrev MasksAt := ∀ i, C.Y i
+def board (x : C.X) (y : C.MasksAt) : Board B := fun i => (C.data i).line x (y i)
+def P (x : C.X) (y : C.MasksAt) := C.E.g (brightness (C.board x y)) (beams (C.board x y))
+def bad (x : C.X) (y : C.MasksAt) := light (C.board x y)
+end Wheel
+
+end Katznelson.Gears
+end
+end
+
+/-! ## Covers.Rack -/
+
+/-! Parameter bookkeeping for cyclic outputs. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Gears
+open Finset Palette Probes Spin FiniteRotation Switches
+open scoped Real ComplexConjugate
+
+variable {I : Type} [Fintype I] {B : I → ℕ} {w : ∀ i, Fin (B i) → ℕ}
+    {β : I → ℝ} {K U M : ℕ} {δ : ℝ}
+
+structure Rack (B : I → ℕ) (β : I → ℝ) (M K U : ℕ) (δ : ℝ) where
+  E : Blender (Cell B) M (δ/2)
+  η : ℝ
+  ε : ℝ
+  ν : ℝ
+  J : ℕ
+  H : ℕ
+  r : ℕ
+  T : ℕ
+  D : Reducer (Fin r) E.s η
+  q : Cell B → ℕ
+  pos : 0 < ε
+  le : ε ≤ η
+  half : ε ≤ 1/2
+  gain : 2*ε ≤ E.tol
+  paid : η ≤ E.tol
+  precision : max (π/2 * η) η < δ
+  toll : 0 < ν
+  hT : 0 < T
+  hJ : 6 ≤ J
+  hH : 0 < H
+  small : U < J
+  cells : Fintype.card (Cell B) < J
+  spec : ∀ i, 1/(T:ℝ) ≤ β i
+  count : r = rows (3*K) (4*J) H
+  cost : 2*((4*J:ℕ):ℝ)+2 ≤ ν*H
+  total : ∀ i, 2*π*(B i*ν) ≤ η
+  rate : 2*π*ν ≤ η
+  pi : π ≤ J
+  step : 1/(J:ℝ) ≤ η
+  tol : ε ≤ D.tol
+  small_primes : Dials.Strip q U
+  range : ∀ i, J^2 < q i ∧ q i ≤ J^6
+
+instance (S : Rack B β M K U δ) (j) : NeZero (S.q j) := ⟨(S.small_primes.prime _).ne_zero⟩
+
+
+end Katznelson.Gears
+end
+end
+
+/-! ## Covers.Assembly -/
+
+/-! Independent choice of finite sizes, including the delayed choice of the horizontal precision. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Gears
+open Finset Palette Probes Spin FiniteRotation Switches
+open scoped Real ComplexConjugate
+
+variable {I : Type} [Fintype I] {B : I → ℕ} {w : ∀ i, Fin (B i) → ℕ}
+    {β : I → ℝ} {K U M : ℕ} {δ : ℝ}
+
+theorem chooseRack [Nonempty I] (B : I → ℕ) (β : I → ℝ) (M K U : ℕ) (δ : ℝ)
+    (hm : 2 ≤ M) (hb : ∀ i, 0 < B i) (hβ : ∀ i, 0 < β i) (hδ : 0 < δ) :
+    Nonempty (Rack B β M K U δ) := by
+  obtain ⟨i⟩ := (inferInstance : Nonempty I)
+  have : Nonempty (Cell B) := ⟨⟨i,⟨0,hb i⟩⟩⟩
+  obtain ⟨E⟩ := blender (Cell B) hm (half_pos hδ)
+  obtain ⟨η,hη,ht,hp⟩ := set_phase hδ E.pos
+  obtain ⟨ν,hν,hr,hc⟩ := allot B hη
+  obtain ⟨T,hT,hs⟩ := accuracy β hβ
+  obtain ⟨J,hj,hJ,hpi,he⟩ := denominator (U + Fintype.card (Cell B)) hη
+  obtain ⟨H,hH,hf⟩ := factor hν (2*((4*J:ℕ):ℝ)+2)
+  let r := rows (3*K) (4*J) H
+  have hr' : 0 < r := by unfold r rows; positivity
+  have : Nonempty (Fin r) := ⟨⟨0,hr'⟩⟩
+  obtain ⟨D⟩ := reducer (Fin r) E.order hη
+  obtain ⟨ε,hε,hl,hu,hg,hx⟩ := set_horizontal E.pos hη D.pos
+  have hs' := Channels.base_power hJ 2 (by decide)
+  obtain ⟨q,hi,hq⟩ := fresh_primes hJ (show Fintype.card (Cell B) ≤ J^2 by omega)
+  exact ⟨⟨E,η,ε,ν,J,H,r,T,D,q,hε,hl,hu,hg,ht,hp,hν,hT,hJ,hH,by omega,by omega,
+    hs,rfl,hf,hc,hr,hpi,he,hx,⟨fun b => (hq b).1,hi,
+      fun b => lt_trans (by omega) (hq b).2.1⟩,fun b => (hq b).2⟩⟩
+
+open Dials
+variable (S : Rack B β M K U δ)
+    {N m A k : ℕ} {l : Probes.Axis S.r m → ℕ}
+    (L : Scale K (3*K) S.E.s N S.J S.H S.r m A k S.T S.ε S.η S.ν S.D l)
+
+def Rack.floor := S.J^6 + ∑ i, Fintype.card (Ringlets (slots S.q i))
+
+theorem Rack.small_cost (hN : S.floor < N) (i : I) :
+    Fintype.card (Ringlets (slots S.q i)) ≤ N := by
+  let f := fun i => Fintype.card (Ringlets (slots S.q i))
+  have h : f i ≤ ∑ j, f j := single_le_sum (f:=f) (fun _ _ => Nat.zero_le _) (mem_univ i)
+  exact h.trans ((Nat.le_add_left _ _).trans hN.le)
+
+theorem Rack.below (hN : S.floor < N) : S.J^6 < N :=
+  (Nat.le_add_right _ _).trans_lt hN
+
+theorem Rack.smaller (hN : S.floor < N) : S.J < N :=
+  (Channels.base_power S.hJ 6 (by decide)).trans_lt (S.below hN)
+
+include L in
+theorem Rack.supply (hN : S.floor < N) (hl : Function.Injective l) (hpr : ∀ i, (l i).Prime) :
+    ∃ p : Cell B → ℕ, Separate l p S.q U ∧
+      ∀ i, Eligible N S.J S.H k S.T S.η S.ν (β i) (slots p i) (slots S.q i) := by
+  have hm := S.smaller hN
+  have hu := S.small.trans hm
+  have h0 := Channels.base_power L.base 2 (by decide)
+  have hh := S.cells
+  obtain ⟨p,hi,hp⟩ := Channels.choices_large L.base L.long
+    (show Fintype.card (Cell B) ≤ N^2 by omega)
+  have hS : N ≤ (N^5)^2 := (Channels.base_power L.base 5 (by decide)).trans
+    (Channels.base_power (L.base.trans (Channels.base_power L.base 5 (by decide))) _ (by decide))
+  have hT : N^30 ≤ N^(20*((S.H+4*S.J)*k)) := by
+    apply Nat.pow_le_pow_right (by omega)
+    have h1 := Nat.le_mul_of_pos_right (S.H+4*S.J) L.pos
+    have ht := S.hJ
+    omega
+  have hq (i) := (S.range i).2.trans_lt (S.below hN)
+  have hx (j) := hS.trans_lt (L.lower j)
+  have hy (i) := hT.trans_lt (hp i).2.1
+  have hz (i) := (Channels.base_power L.base 30 (by decide)).trans_lt (hy i)
+  refine ⟨p,⟨⟨hpr,hl,fun j => hu.trans (hx j)⟩,⟨fun i => (hp i).1,hi,
+    fun i => hu.trans (hz i)⟩,S.small_primes,fun i j => (hq i).trans (hx j),
+    fun i j => (L.upper i).trans_lt (hy j),fun i j => (hq i).trans (hz j)⟩,?_⟩
+  exact fun i => ⟨fun j => (hp ⟨i,j⟩).2,S.small_cost hN i,S.spec i,S.pi,
+    fun j => (S.range ⟨i,j⟩).1,S.rate,S.total i⟩
+
+theorem assemble [Nonempty I] (hm : 2 ≤ M) (hK : 2 ≤ K) (hb : ∀ i, 0 < B i)
+    (hβ : ∀ i, 0 < β i) (hδ : 0 < δ) :
+    Nonempty (Wheel B w β M K U δ) := by
+  obtain ⟨S⟩ := chooseRack B β M K U δ hm hb hβ hδ
+  obtain ⟨N,m,A,k,l,hN,hi,hp,L⟩ := wide_grid S.D hK le_rfl S.count
+    (by have := S.hJ; omega) S.hH S.hT S.toll S.cost S.step S.pos S.tol S.floor
+  let : ∀ i, NeZero (l i) := fun i => ⟨(hp i).ne_zero⟩
+  let : Nonempty (Fin (N^6)) := ⟨⟨0,L.samples_pos⟩⟩
+  obtain ⟨p,sep,he⟩ := S.supply L hN hi hp
+  let : ∀ j, Fact (p j).Prime := fun j => ⟨sep.big.prime _⟩
+  have ht := sep.all
+  refine ⟨{ X := Grid l, Y := SetOfMasks p S.q, T := Fin (N^6)
+            cycle := ht.1, fresh := ht.2, mask := sep.mask, coprime := sep.different
+            G := Horiz l S.D.s (3*K) (N^5), graph := L.high, loopless := L.no_loops
+            cayley := ?_, N := N, lower := S.small.trans (S.smaller hN)
+            E := S.E, ε := S.ε, η := S.η, pos := S.pos, le := S.le, half := S.half
+            gain := S.gain, paid := S.paid, precision := S.precision
+            data := fun i => Classical.choice (L.channel (he i) (w i)) }⟩
+  intro x y z h
+  unfold Horiz
+  rwa [add_sub_add_left_eq_sub]
+end Katznelson.Gears
+end
+end
+
+/-! ## Covers.Counting -/
+
+/-! Sparse trigger estimates uniform in the output order. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Gears
+open Finset Palette Probes Spin FiniteRotation Switches
+open scoped Real ComplexConjugate
+
+variable {ξ : ℝ}
+variable {I : Type} [Fintype I] {B : I → ℕ} {w : ∀ i, Fin (B i) → ℕ}
+    {β : I → ℝ} {K U M : ℕ} {δ : ℝ}
+
+namespace Wheel
+variable (C : Wheel B w β M K U δ)
+
+def rare (x : C.X) (y : C.MasksAt) :=
+  ∃ c : Cell B, scores (C.board x y c.1) c.2 < 4
+
+theorem perMask (h : (Fintype.card (Cell B):ℝ) < ξ*C.N) (y : C.MasksAt) :
+    Less ξ (fun x => C.rare x y) :=
+  aggregate (P:=fun (c : Cell B) x => scores (C.board x y c.1) c.2 < 4)
+    (fun c => (C.data c.1).sparse' _ (y c.1)) (Nat.zero_lt_of_lt C.lower) h
+
+theorem perHigh [DecidableEq I] (h : (Fintype.card (Cell B):ℝ) < ξ*C.N) (x : C.X) :
+    Less ξ (fun y => C.rare x y) := by
+  classical
+  apply aggregate (P:=fun (c : Cell B) y => scores (C.board x y c.1) c.2 < 4)
+    _ (Nat.zero_lt_of_lt C.lower) h
+  exact fun c => ((C.data c.1).sparse c.2 x).pull
+    (fun y : C.MasksAt => y c.1) (fun v => Pi.single c.1 v) (fun _ _ => by simp)
+
+end Wheel
+
+end Katznelson.Gears
+end
+end
+
+/-! ## Covers.Combined -/
+
+/-! Simultaneous cyclic output, error and rarity control. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Gears
+open Finset Palette Probes Spin FiniteRotation Switches
+open scoped Real ComplexConjugate
+
+variable {ξ : ℝ}
+variable {I : Type} [Fintype I] {B : I → ℕ} {w : ∀ i, Fin (B i) → ℕ}
+    {β : I → ℝ} {K U M : ℕ} {δ : ℝ}
+
+namespace Wheel
+variable (C : Wheel B w β M K U δ)
+
+theorem trigger [Nonempty I] [DecidableEq I] (hB : ∀ i, 0 < B i)
+    (h : (Fintype.card (Cell B):ℝ) < ξ*C.N) :
+    Less ξ (fun v : C.X × C.MasksAt => C.bad v.1 v.2 = true) := by
+  apply sections
+  intro x A ha
+  apply C.perHigh h x A
+  intro y hy
+  obtain ⟨i⟩ := (inferInstance : Nonempty I)
+  let j : Fin (B i) := ⟨0,hB i⟩
+  exact ⟨⟨i,j⟩,((light_iff _).mp (ha y hy) i j).trans (by norm_num)⟩
+
+end Wheel
+
+theorem chooseWheel [Nonempty I] [DecidableEq I]
+    (B : I → ℕ) (w : ∀ i, Fin (B i) → ℕ) (β : I → ℝ) (K U : ℕ) {δ ξ : ℝ}
+    (hb : ∀ i, 0 < B i) (hβ : ∀ i, 0 < β i)
+    (hm : 2 ≤ M) (hK : 2 ≤ K) (hd : 0 < δ) (hx : 0 < ξ) :
+    ∃ U' ≥ U, ∃ C : Wheel B w β M K U' δ, (∀ x, Less ξ (C.rare x)) ∧
+      (∀ y, Less ξ (fun x => C.rare x y)) ∧
+      Less ξ (fun v : C.X × C.MasksAt => C.bad v.1 v.2 = true) := by
+  obtain ⟨A,hA⟩ := exists_nat_gt ((Fintype.card (Cell B):ℝ)/ξ)
+  obtain ⟨C⟩ := assemble (w:=w) (U:=max U A) hm hK hb hβ hd
+  have he : (Fintype.card (Cell B):ℝ) < ξ*C.N := by
+    rw [mul_comm,← div_lt_iff₀ hx]
+    exact hA.trans (by exact_mod_cast (le_max_right U A).trans_lt C.lower)
+  exact ⟨_,le_max_left _ _,C,C.perHigh he,C.perMask he,C.trigger hb he⟩
+
+variable (C : Wheel B w β M K U δ)
+
+omit [Fintype I] in
+theorem Wheel.high_cycle : IsAddCyclic C.X := (AddGroup.isAddCyclic_prod_iff.mp C.cycle).1
+
+omit [Fintype I] in
+theorem Wheel.mask_cycle : IsAddCyclic C.MasksAt :=
+  (AddGroup.isAddCyclic_prod_iff.mp C.cycle).2.1
+
+omit [Fintype I] in
+theorem Wheel.relative : (Nat.card C.X).Coprime (Nat.card C.MasksAt) :=
+  (AddGroup.isAddCyclic_prod_iff.mp C.cycle).2.2
+
+end Katznelson.Gears
+end
+end
+
+/-! ## Covers.Side -/
+
+/-! The cyclic high and vertical tests, with protection by an earlier status. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Gears
+open Finset Palette Probes Spin FiniteRotation Switches
+open scoped Real ComplexConjugate
+
+variable {I : Type} {B : I → ℕ} {w : ∀ i, Fin (B i) → ℕ}
+    {β : I → ℝ} {K U M : ℕ} {δ : ℝ}
+
+namespace Wheel
+variable (C : Wheel B w β M K U δ)
+
+theorem side {x x' : C.X} (h : C.G x x') (y : C.MasksAt) (i : I) :
+    Slide C.E.s C.ε C.η (C.board x y i) (C.board x' y i) :=
+  (C.data i).slide _ _ h _
+
+theorem horizontal {x x' : C.X} (h : C.G x x') (y : C.MasksAt) (i : I) (b : Fin (B i)) :
+    dist (port (C.board x' y i) b) (port (C.board x y i) b) < δ :=
+  ((C.side h y i).close C.pos.le b).trans_lt
+    ((max_le_max (mul_le_mul_of_nonneg_left C.le (by positivity : 0 ≤ π/2)) le_rfl).trans_lt
+      C.precision)
+
+theorem vertical {i : I} {b : Fin (B i)} {v : C.T} (x : C.X) {y z : C.MasksAt}
+    (h : z i = y i + (C.data i).step b v) (hs : ∀ j, j ≠ i → z j = y j) :
+    Lift i b (w i b) C.η (C.board x y) (C.board x z) := by
+  constructor
+  · intro j hj
+    simp only [board,hs j hj]
+  unfold board
+  rw [h]
+  exact (C.data i).push x (y i) b v
+
+theorem protected_step {i : I} {b : Fin (B i)} {x : C.X} {y z : C.MasksAt}
+    (h : Lift i b (w i b) C.η (C.board x y) (C.board x z))
+    (h2 : ∃ j < b, 2 ≤ scores (C.board x y i) j) :
+    C.P x z = C.P x y ∧ C.bad x z = false ∧ C.bad x y = false := by
+  obtain ⟨hb,he⟩ := h.erase h2
+  obtain ⟨j,hj,hp⟩ := h2
+  exact ⟨by rw [P,P,hb,he],light_off (hp.trans (h.action.same j hj.ne).1.ge),
+    light_off hp⟩
+
+end Wheel
+end Katznelson.Gears
+end
+end
+
+/-! ## Covers.Laser -/
+
+/-! Weighted high coordinates need the rotation only when both coefficients are nonzero. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Gears
+open Finset Palette Probes Spin FiniteRotation Switches
+open scoped Real ComplexConjugate
+
+variable {I : Type} {B : I → ℕ} {w : ∀ i, Fin (B i) → ℕ}
+    {β : I → ℝ} {K U M : ℕ} {δ : ℝ}
+
+namespace Wheel
+variable (C : Wheel B w β M K U δ)
+
+theorem prec : C.η < δ := (le_max_right _ _).trans_lt C.precision
+
+theorem spins {x x' : C.X} (h : C.G x x') {y : C.MasksAt}
+    (hf : Peaked (brightness (C.board x y))) (hg : Peaked (brightness (C.board x' y))) :
+    dist (C.P x' y) (twist M 1 * C.P x y) < δ := by
+  have hd := C.pos.trans (C.le.trans_lt C.prec)
+  apply lt_of_le_of_lt _ (show δ/2 < δ by linarith)
+  exact C.E.ok 1 _ _ _ _ hf hg
+    (fun c => (level_close C.pos.le (C.side h y c.1).score).trans C.gain)
+    (fun c hv hu => ((C.side h y c.1).output_close c.2 hv hu).trans C.paid)
+
+end Wheel
+
+end Katznelson.Gears
+end
+end
+
+/-! ## Covers.Indexing -/
+
+/-! Allocation of disjoint full blocks of bands for all eligible restrictions. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Gears
+open Finset Switches Routing
+open scoped ENNReal
+
+def width (i : ℕ) := (i+1)*q i
+def rangeB (t : ℕ) (i : Slot t) := width i.val
+
+def pick (i u : ℕ) : Fin (q i) → Fin (width i) := fun b =>
+  ⟨min i u * q i + b.val, by
+    have h := Nat.mul_le_mul_right (q i) (min_le_left i u)
+    unfold width
+    rw [Nat.succ_mul]
+    omega⟩
+
+theorem pick_mono (i u : ℕ) : StrictMono (pick i u) :=
+  fun _ _ h => Nat.add_lt_add_left h _
+
+def block {i : ℕ} (b : Fin (width i)) := b.val / q i
+
+theorem block_pick {i u : ℕ} (h : u ≤ i) (b : Fin (q i)) : block (pick i u b) = u := by
+  dsimp [block,pick]
+  rw [min_eq_right h, add_comm, Nat.add_mul_div_right _ _ (NeZero.pos _), Nat.div_eq_of_lt b.isLt,
+    zero_add]
+
+def tag (i l : ℕ) (b : Fin (width i)) := Nat.pair (Nat.pair i b.val) l
+
+theorem tag_injective {i l i' l' : ℕ} {b : Fin (width i)} {c : Fin (width i')}
+    (he : tag i l b = tag i' l' c) : i = i' ∧ b.val = c.val ∧ l = l' := by
+  unfold tag at he
+  simp only [Nat.pair_eq_pair] at he
+  tauto
+
+end Katznelson.Gears
+end
+end
+
+/-! ## Covers.Specs -/
+
+/-! Fabrication parameters are specified before the size recursion. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Gears
+open Finset Switches Routing
+open scoped ENNReal
+
+structure Specs where
+  M : ℕ → ℕ
+  order : ∀ t, 2 ≤ M t
+  W : ℕ → ℕ
+  δ : ℕ → ℝ
+  pos : ∀ t, 0 < δ t
+
+def periodsAt (r : Specs) (t : ℕ) (i : Slot t) (_ : Fin (rangeB t i)) := r.W t
+
+structure UnitAt (r : Specs) (t : ℕ) where
+  K : ℕ
+  U : ℕ
+  C : Wheel (rangeB t) (periodsAt r t) (tolerance t) (r.M t) K U (r.δ t)
+  rare : Less (dust t) (fun v : C.X × C.MasksAt => C.bad v.1 v.2 = true)
+
+variable (r : Specs)
+
+theorem make (t k u : ℕ) : ∃ A : UnitAt r t, k ≤ A.K ∧ u ≤ A.U := by
+  obtain ⟨_,h,C,_,_,hc⟩ := chooseWheel (rangeB t) (periodsAt r t) (tolerance t) (max k 2) u
+    (fun i => by unfold rangeB width q; positivity)
+    (fun i => by unfold tolerance q; positivity) (r.order t) (le_max_right _ _) (r.pos t)
+    (show 0 < dust t by unfold dust; positivity)
+  exact ⟨⟨_,_,C,hc⟩,le_max_left _ _,h⟩
+
+abbrev Factory (r : Specs) := ∀ t, UnitAt r t
+variable {r}
+def UnitAt.mass {t : ℕ} (A : UnitAt r t) :=
+  Nat.card (A.C.X × A.C.MasksAt)
+
+def UnitAt.budget {t : ℕ} (A : UnitAt r t) :=
+  max (q t) A.mass
+
+theorem UnitAt.high_bound {t : ℕ} (A : UnitAt r t) : Fintype.card A.C.X ≤ A.budget := by
+  have h : Nat.card A.C.X ≤ A.mass :=
+    Nat.card_le_card_of_injective (fun x => (x,(0:A.C.MasksAt))) (by
+      intro _ _ he; exact congrArg Prod.fst he)
+  rw [Nat.card_eq_fintype_card] at h
+  exact h.trans (le_max_right _ _)
+
+theorem UnitAt.mask_bound {t : ℕ} (A : UnitAt r t) (j : Slot t) :
+    Fintype.card (A.C.Y j) ≤ A.budget := by
+  have h := Fintype.card_le_of_injective
+    (fun z : A.C.Y j => ((0:A.C.X), (Pi.single j z : A.C.MasksAt))) (by
+      intro x y he
+      simpa using congrFun (congrArg Prod.snd he) j)
+  apply h.trans
+  exact (Nat.card_eq_fintype_card (α:=A.C.X × A.C.MasksAt)).symm.le.trans (le_max_right _ _)
+
+
+end Katznelson.Gears
+end
+end
+
+/-! ## Covers.Blade -/
+
+/-! Radial form of the cyclic sphere maps; the Euclidean radius is kept, even at zero. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Iris
+open Set Topology Filter Function Spin
+open scoped Quaternion
+
+abbrev Four := Bool × Bool
+abbrev Order := {m : ℕ // 2 ≤ m}
+
+structure Blade (m : Order) where
+  s : Order
+  f : UnitVector Four → Spin
+  cont : Continuous f
+  rot : ∀ n x, f (UnitVector.turn (n • root s.val) x) = twist m.val n * f x
+
+def blade (m : Order) : Blade m := Classical.choice (by
+  obtain ⟨s,hs,_,f,hf,he⟩ := finite_sphere Four m.property
+  exact ⟨⟨⟨s,hs⟩,f,hf,he⟩⟩)
+
+def up (m : Order) := (blade m).s
+
+def size (x : Four → ℂ) := ∑ i, ‖x i‖^2
+def len (x : Four → ℂ) := Real.sqrt (size x)
+
+theorem size_cont : Continuous size :=
+  continuous_finsetSum _ fun _ _ => (continuous_apply _).norm.pow 2
+
+theorem len_cont : Continuous len := size_cont.sqrt
+theorem len_sq (x : Four → ℂ) : len x^2 = size x :=
+  Real.sq_sqrt (Finset.sum_nonneg fun _ _ => sq_nonneg _)
+
+def normal (x : Four → ℂ) (h : len x ≠ 0) : UnitVector Four :=
+  ⟨fun i => x i / (len x:ℂ),by
+    simp only [norm_div,Complex.norm_real,div_pow,Real.norm_eq_abs,sq_abs,
+      ← Finset.sum_div,← show size x = ∑ i, ‖x i‖^2 from rfl,← len_sq]
+    exact div_self (pow_ne_zero _ h)⟩
+
+def extend (m : Order) (x : Four → ℂ) : ℍ := by
+  classical
+  exact if h : len x ≠ 0 then len x • ((blade m).f (normal x h)).val else 0
+
+theorem extend_norm (m : Order) (x : Four → ℂ) : ‖extend m x‖ = len x := by
+  unfold extend
+  split
+  · rw [norm_smul,Spin.norm,mul_one,Real.norm_of_nonneg (show 0 ≤ len x from Real.sqrt_nonneg _)]
+  rename_i h
+  rw [norm_zero,not_ne_iff.mp h]
+
+theorem extend_cont (m : Order) : Continuous (extend m) := by
+  apply continuous_iff_continuousAt.mpr
+  intro x
+  by_cases hx : len x = 0
+  · have he : extend m x = 0 := norm_eq_zero.mp ((extend_norm m x).trans hx)
+    rw [ContinuousAt,he,tendsto_zero_iff_norm_tendsto_zero]
+    simp only [extend_norm]
+    exact hx ▸ len_cont.tendsto x
+  let U := {x : Four → ℂ | len x ≠ 0}
+  have ho : IsOpen U := isOpen_ne_fun len_cont continuous_const
+  apply ContinuousOn.continuousAt (s:=U) _ (ho.mem_nhds hx)
+  rw [continuousOn_iff_continuous_domRestrict]
+  let g (x : U) := normal x.val x.property
+  have hc : Continuous (fun x : U => len x.val) := len_cont.comp continuous_subtype_val
+  have hg : Continuous g := (continuous_pi fun i =>
+    ((continuous_apply i).comp continuous_subtype_val).div
+      (Complex.continuous_ofReal.comp hc)
+      (fun x => Complex.ofReal_ne_zero.mpr x.property)).subtype_mk _
+  have he : U.domRestrict (extend m) = fun x : U => len x.val • ((blade m).f (g x)).val := by
+    ext x : 1
+    exact dite_eq_left x.property
+  rw [he]
+  exact hc.smul (((blade m).cont.comp hg).subtype_val)
+
+end Katznelson.Iris
+end
+end
+
+/-! ## Covers.WheelTurn -/
+
+/-! Rotation formula for all integer exponents. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Iris
+open Set Topology Filter Function Spin
+open scoped Quaternion
+
+def R (m : Order) (a : ℤ) (x : ℍ) : ℍ := (twist m.val a).val * x
+
+@[simp] theorem R_zero (m : Order) (a : ℤ) : R m a 0 = 0 := mul_zero _
+@[simp] theorem zero_R (m : Order) (x : ℍ) : R m 0 x = x := by simp [R]
+
+theorem R_smul (m : Order) (a : ℤ) (r : ℝ) (x : ℍ) :
+    R m a (r • x) = r • R m a x := mul_smul_comm _ _ _
+
+theorem R_swap (m : Order) (a : ℤ) (x y : ℍ) :
+    R m a (x*y) = R m a x * y := (mul_assoc ..).symm
+
+theorem extend_turn (m : Order) (a : ℤ) (x : Four → ℂ) :
+    extend m (fun i => ch a (root (up m).val) * x i) = R m a (extend m x) := by
+  let y := fun i => ch a (root (up m).val) * x i
+  have hl : len y = len x := by simp [y,len,size]
+  by_cases h : len x ≠ 0
+  · have hy := hl.trans_ne h
+    have hv : normal y hy = UnitVector.turn (a • root (up m).val) (normal x h) := by
+      apply Subtype.ext
+      funext i
+      simp only [normal,UnitVector.turn,hl]
+      simp [y,ch,mul_div_assoc]
+
+    change extend m y = _
+    unfold extend
+    rw [dite_eq_left hy,dite_eq_left h,hv,hl,up,(blade m).rot,R_smul,Metric.unitSphere.coe_mul]
+    rfl
+  have hy : ¬len y ≠ 0 := by rwa [hl]
+  change extend m y = _
+  unfold extend
+  rw [dite_eq_right hy,dite_eq_right h,R_zero]
+
+end Katznelson.Iris
+end
+end
+
+/-! ## Covers.Lenses -/
+
+/-! Complex coordinates for the two radial operations. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Iris
+open Set Topology Filter Function Spin
+open scoped Quaternion
+
+def coords (x : ℍ) (b : Bool) : ℂ :=
+  if b then ⟨x.imJ,x.imK⟩ else ⟨x.re,x.imI⟩
+
+theorem coords_cont (b : Bool) : Continuous (fun x => coords x b) := by
+  have h : (fun x => coords x b) = fun x =>
+      ((coords x b).re:ℂ) + (coords x b).im * Complex.I :=
+    funext fun _ => (Complex.re_add_im _).symm
+  rw [h]
+  cases b
+  · exact (Complex.continuous_ofReal.comp Quaternion.continuous_re).add
+      ((Complex.continuous_ofReal.comp Quaternion.continuous_imI).mul continuous_const)
+  exact (Complex.continuous_ofReal.comp Quaternion.continuous_imJ).add
+    ((Complex.continuous_ofReal.comp Quaternion.continuous_imK).mul continuous_const)
+
+theorem coords_norm (x : ℍ) : ∑ b, ‖coords x b‖^2 = ‖x‖^2 := by
+  rw [Fintype.sum_bool,add_comm]
+  exact (joinQ_norm (coords x false) (coords x true)).symm
+
+theorem coords_turn (m : Order) (a : ℤ) (x : ℍ) (b : Bool) :
+    coords (R m a x) b = ch a (root m.val) * coords x b := by
+  have h : R m a x = joinQ (ch a (root m.val) * coords x false)
+      (ch a (root m.val) * coords x true) := by
+    rw [joinQ_mul]
+    change (rot (a • root m.val)).val * x = (ch a (root m.val):ℍ) * x
+    simp [rot,ch]
+  rw [h]
+  cases b <;> rfl
+
+def join (a b : ℍ) : Four → ℂ :=
+  fun i => coords (if i.1 then b else a) i.2
+def tens (a b : ℍ) : Four → ℂ := fun i => coords a i.1 * coords b i.2
+
+theorem join_cont : Continuous (uncurry join) := by
+  apply continuous_pi
+  rintro ⟨b,i⟩
+  cases b
+  · exact (coords_cont i).comp continuous_fst
+  exact (coords_cont i).comp continuous_snd
+
+theorem tens_cont : Continuous (uncurry tens) :=
+  continuous_pi fun i =>
+    ((coords_cont i.1).comp continuous_fst).mul ((coords_cont i.2).comp continuous_snd)
+
+theorem join_size (a b : ℍ) : size (join a b) = ‖a‖^2 + ‖b‖^2 := by
+  rw [size,Fintype.sum_prod_type,Fintype.sum_bool]
+  change (∑ i, ‖coords b i‖^2) + (∑ i, ‖coords a i‖^2) = _
+  rw [coords_norm,coords_norm,add_comm]
+
+theorem tens_size (a b : ℍ) : size (tens a b) = ‖a‖^2 * ‖b‖^2 := by
+  simp only [size,Fintype.sum_prod_type,tens,norm_mul,mul_pow,
+    ← Finset.mul_sum,← Finset.sum_mul,coords_norm]
+
+end Katznelson.Iris
+end
+end
+
+/-! ## Covers.Ops -/
+
+/-! Addition of squared lengths and of character exponents. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Iris
+open Set Topology Filter Function Spin
+open scoped Quaternion
+
+def merge (m : Order) (x y : ℍ) := extend m (join x y)
+def cross (m : Order) (x y : ℍ) := extend m (tens x y)
+
+theorem merge_cont (m : Order) : Continuous (uncurry (merge m)) :=
+  (extend_cont m).comp join_cont
+
+theorem cross_cont (m : Order) : Continuous (uncurry (cross m)) :=
+  (extend_cont m).comp tens_cont
+
+theorem merge_sq (m : Order) (x y : ℍ) : ‖merge m x y‖^2 = ‖x‖^2 + ‖y‖^2 := by
+  rw [merge,extend_norm,len_sq,join_size]
+
+theorem cross_sq (m : Order) (x y : ℍ) : ‖cross m x y‖^2 = ‖x‖^2 * ‖y‖^2 := by
+  rw [cross,extend_norm,len_sq,tens_size]
+
+theorem merge_turn (m : Order) (a : ℤ) (x y : ℍ) :
+    merge m (R (up m) a x) (R (up m) a y) = R m a (merge m x y) := by
+  unfold merge
+  rw [← extend_turn]
+  congr 1
+  funext i
+  unfold join
+  split <;> exact coords_turn _ _ _ _
+
+theorem cross_turn (m : Order) (a b : ℤ) (x y : ℍ) :
+    cross m (R (up m) a x) (R (up m) b y) = R m (a+b) (cross m x y) := by
+  unfold cross
+  rw [← extend_turn]
+  congr 1
+  funext i
+  simp only [tens,coords_turn,ch_add]
+  ring
+
+end Katznelson.Iris
+end
+end
+
+/-! ## Covers.CubeTurn -/
+
+/-! Tensor product of an arbitrary finite family; a rotation on one factor is enough. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Iris
+open Set Topology Filter Function Spin
+open scoped Quaternion
+
+variable {I : Type} [Fintype I] [DecidableEq I]
+
+def cube (x : I → Spin) : UnitVector (I → Bool) :=
+  ⟨fun b => ∏ i, pixel (x i) (b i),by
+    simp only [norm_prod,← Finset.prod_pow]
+    rw [← Fintype.prod_sum (fun i b => ‖pixel (x i) b‖^2)]
+    have he (i : I) : ∑ b, ‖pixel (x i) b‖^2 = 1 := by
+      rw [Fintype.sum_bool,add_comm]
+      exact Spin.unit (x i)
+    simp only [he,Finset.prod_const_one]⟩
+
+theorem cube_cont : Continuous (cube (I:=I)) :=
+  (continuous_pi fun b => continuous_finsetProd _ fun i _ =>
+    (Tower.pixel_cont (b i)).comp (continuous_apply i)).subtype_mk _
+
+theorem cube_turn {m : ℕ} (a : ℤ) {x y : I → Spin} {j : I}
+    (h : y j = twist m a * x j) (e : ∀ i, i ≠ j → y i = x i) :
+    cube y = UnitVector.turn (a • root m) (cube x) := by
+  apply Subtype.ext
+  funext b
+  simp only [cube,UnitVector.turn]
+  rw [← Finset.mul_prod_erase _ _ (Finset.mem_univ j),
+    ← Finset.mul_prod_erase Finset.univ (fun i => pixel (x i) (b i)) (Finset.mem_univ j)]
+  have hp : (∏ i ∈ Finset.univ.erase j, pixel (y i) (b i)) =
+      ∏ i ∈ Finset.univ.erase j, pixel (x i) (b i) :=
+    Finset.prod_congr rfl fun i hi => by rw [e i (Finset.mem_erase.mp hi).1]
+  rw [hp,h,pixel_rotate,mul_assoc]
+  simp [ch]
+
+end Katznelson.Iris
+end
+end
+
+/-! ## Covers.Bundle -/
+
+/-! Many-argument fusion with a common order. A distinguished position carries the tail. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Iris
+open Set Topology Filter Function Spin
+open scoped Quaternion
+
+structure Bundle (n : ℕ) (m : Order) where
+  s : Order
+  fold : (Option (Fin n) → Spin) → Spin
+  cont : Continuous fold
+  turn : ∀ a : ℤ, ∀ (x y : Option (Fin n) → Spin) j, y j = twist s.val a * x j → (∀ i, i ≠ j → y i = x i) →
+    fold y = twist m.val a * fold x
+
+def bundle (n : ℕ) (m : Order) : Bundle n m := Classical.choice (by
+  obtain ⟨s,hs,_,f,hc,hr⟩ := finite_sphere (Option (Fin n) → Bool) m.property
+  refine ⟨⟨⟨s,hs⟩,fun x => f (cube x),hc.comp cube_cont,?_⟩⟩
+  intro a x y j h e
+  rw [cube_turn a h e,hr])
+
+namespace Bundle
+variable {n : ℕ} {m : Order} (B : Bundle n m)
+
+def fuse (x : Spin) (y : Fin n → Spin) := B.fold (fun i => i.elim x y)
+
+theorem fuse_cont : Continuous (uncurry B.fuse) := by
+  apply B.cont.comp
+  apply continuous_pi
+  rintro (_|i)
+  · exact continuous_fst
+  exact (continuous_apply i).comp continuous_snd
+
+theorem fuse_left (a : ℤ) (x : Spin) (y : Fin n → Spin) :
+    B.fuse (twist B.s.val a * x) y = twist m.val a * B.fuse x y := by
+  apply B.turn a _ _ none rfl
+  rintro (_|i) h
+  · exact (h rfl).elim
+  rfl
+
+theorem fuse_right (a : ℤ) (x : Spin) {y z : Fin n → Spin} {j : Fin n}
+    (h : z j = twist B.s.val a * y j) (e : ∀ i, i ≠ j → z i = y i) :
+    B.fuse x z = twist m.val a * B.fuse x y := by
+  apply B.turn a _ _ (some j) h
+  rintro (_|i) hi
+  · rfl
+  exact e i (fun hh => hi (congrArg some hh))
+
+end Bundle
+
+end Katznelson.Iris
+end
+end
+
+/-! ## Covers.Align -/
+
+/-! Unifying the boundary orders by passing unused inputs through a zero branch. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Iris
+open Set Topology Filter Function Spin
+open scoped Quaternion
+
+def unit (x : ℍ) (h : ‖x‖^2 = 1) : Spin :=
+  ⟨x,by rw [Metric.mem_sphere,dist_zero_right]; nlinarith [norm_nonneg x]⟩
+
+@[simp] theorem unit_val (x : ℍ) (h) : (unit x h).val = x := rfl
+
+def pad (m : Order) (x : ℍ) := merge m x 0
+
+theorem pad_cont (m : Order) : Continuous (pad m) :=
+  (merge_cont m).comp (f := fun x : ℍ => (x,(0:ℍ)))
+    (continuous_id.prodMk continuous_const)
+
+@[simp] theorem pad_sq (m : Order) (x : ℍ) : ‖pad m x‖^2 = ‖x‖^2 := by
+  simp only [pad,merge_sq,norm_zero,ne_eq,OfNat.ofNat_ne_zero,not_false_eq_true,
+    zero_pow,add_zero]
+
+theorem pad_turn (m : Order) (a : ℤ) (x : ℍ) :
+    pad m (R (up m) a x) = R m a (pad m x) := by
+  simpa only [pad,R_zero] using merge_turn m a x 0
+
+def lower (m : Order) (x : Spin) := unit (pad m x.val) (by rw [pad_sq,Spin.norm,one_pow])
+
+theorem lower_cont (m : Order) : Continuous (lower m) :=
+  ((pad_cont m).comp (continuous_subtype_val (p:=fun x : ℍ => x ∈ Spin))).subtype_mk _
+
+theorem lower_turn (m : Order) (a : ℤ) (x : Spin) :
+    lower m (twist (up m).val a * x) = twist m.val a * lower m x :=
+  Subtype.ext (pad_turn m a x.val)
+
+theorem R_hold (m : Order) (a : ℤ) (x : Spin) :
+    R m a x.val = (twist m.val a * x).val := rfl
+
+end Katznelson.Iris
+end
+end
+
+/-! ## Covers.Bud -/
+
+/-! Packed local input; zero continuation is a closed condition. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Iris
+open Set Topology Filter Function Spin
+open scoped Quaternion
+
+abbrev Bud := {x : ℍ × ℝ // ‖x.1‖^2 + x.2^2 = 1 ∧ 0 ≤ x.2}
+
+instance budPoint : Inhabited Bud := ⟨⟨(0,1),by simp⟩⟩
+instance budCompact : CompactSpace Bud := by
+  apply (isCompact_iff_compactSpace
+    (s := {x : ℍ × ℝ | ‖x.1‖^2 + x.2^2 = 1 ∧ 0 ≤ x.2})).mp
+  have hc : IsClosed {x : ℍ × ℝ | ‖x.1‖^2 + x.2^2 = 1 ∧ 0 ≤ x.2} :=
+    (isClosed_eq ((continuous_fst.norm.pow 2).add (continuous_snd.pow 2)) continuous_const).inter
+      (isClosed_le continuous_const continuous_snd)
+  apply ((isCompact_closedBall (0:ℍ) 1).prod (isCompact_Icc (a:=(0:ℝ)) (b:=1))).of_isClosed_subset hc
+  rintro ⟨x,t⟩ ⟨h,hp⟩
+  simp only [mem_prod,Metric.mem_closedBall,dist_zero_right,mem_Icc]
+  change ‖x‖^2 + t^2 = 1 at h
+  change 0 ≤ t at hp
+  exact ⟨by nlinarith [sq_nonneg t],hp,by nlinarith [sq_nonneg ‖x‖]⟩
+
+namespace Bud
+variable (b : Bud)
+def head := b.val.1
+def tail := b.val.2
+
+theorem rule : ‖b.head‖^2 + b.tail^2 = 1 := b.property.1
+
+theorem positive : 0 ≤ b.tail := b.property.2
+
+theorem head_cont : Continuous head := continuous_subtype_val.fst
+theorem tail_cont : Continuous tail := continuous_subtype_val.snd
+
+def blank : Bud := ⟨(0,1),by simp⟩
+
+def act (m : Order) (a : ℤ) : Bud :=
+  ⟨(R m a b.head,b.tail),by
+    refine ⟨?_,b.positive⟩
+    change ‖(twist m.val a).val * b.head‖^2 + b.tail^2 = _
+    rw [norm_mul,Spin.norm,one_mul,b.rule]⟩
+
+@[simp] theorem act_head (m : Order) (a : ℤ) : (b.act m a).head = R m a b.head := rfl
+@[simp] theorem act_tail (m : Order) (a : ℤ) : (b.act m a).tail = b.tail := rfl
+
+@[simp] theorem act_blank (m : Order) (a : ℤ) : blank.act m a = blank :=
+  Subtype.ext (Prod.ext (R_zero _ _) rfl)
+
+end Bud
+
+end Katznelson.Iris
+end
+end
+
+/-! ## Covers.Feed -/
+
+/-! If the local input fills the guard, the incoming direction is immaterial. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Iris
+open Set Topology Filter Function Spin
+open scoped Quaternion
+
+theorem sq_smul (r : ℝ) (x : ℍ) : ‖r • x‖^2 = r^2 * ‖x‖^2 := by
+  rw [norm_smul,mul_pow,Real.norm_eq_abs,sq_abs]
+
+def feed (m : Order) (b : Bud) (x : Spin) :=
+  Iris.unit (merge m b.head (b.tail • x.val)) (by
+    rw [merge_sq,sq_smul,Spin.norm,one_pow,mul_one,b.rule])
+
+theorem feed_cont (m : Order) : Continuous (uncurry (feed m)) := by
+  exact ((merge_cont m).comp (f := fun x : Bud × Spin =>
+    (x.1.head,x.1.tail • x.2.val))
+    ((Bud.head_cont.comp continuous_fst).prodMk
+    ((Bud.tail_cont.comp continuous_fst).smul continuous_snd.subtype_val))).subtype_mk _
+
+theorem feed_turn (m : Order) (b : Bud) (a : ℤ) (x : Spin) :
+    feed m (b.act (up m) a) (twist (up m).val a * x) = twist m.val a * feed m b x := by
+  apply Subtype.ext
+  change merge m (R (up m) a b.head) (b.tail • R (up m) a x.val) =
+    R m a (merge m b.head (b.tail • x.val))
+  rw [← R_smul,merge_turn]
+
+theorem feed_full (m : Order) (b : Bud) (a : ℤ) (x y : Spin) (h : b.tail = 0) :
+    feed m (b.act (up m) a) y = twist m.val a * feed m b x := by
+  rw [← feed_turn]
+  apply Subtype.ext
+  simp only [feed,unit_val,Bud.act_tail,h,zero_smul]
+
+end Katznelson.Iris
+end
+end
+
+/-! ## Covers.Cap -/
+
+/-! Packing two overlapping address copies into a normalized local signal. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Iris
+open Set Topology Filter Function Spin
+open scoped Quaternion
+
+def cap (x : ℍ) := (max 1 ‖x‖)⁻¹ • x
+def rem (x : ℍ) := Real.sqrt (1-‖cap x‖^2)
+
+theorem cap_cont : Continuous cap :=
+  ((continuous_const.max continuous_id.norm).inv₀ (fun _ => (lt_of_lt_of_le zero_lt_one
+    (le_max_left _ _)).ne')).smul continuous_id
+
+theorem cap_norm (x : ℍ) : ‖cap x‖ = ‖x‖ / max 1 ‖x‖ := by
+  rw [cap,norm_smul,norm_inv,Real.norm_of_nonneg (by positivity),div_eq_inv_mul]
+
+def pack (x : ℍ) : Bud := ⟨(cap x,rem x),by
+  have h : ‖cap x‖ ≤ 1 := by
+    rw [cap_norm,div_le_iff₀ (by positivity),one_mul]
+    exact le_max_right _ _
+  refine ⟨?_,Real.sqrt_nonneg _⟩
+  change ‖cap x‖^2 + rem x^2 = 1
+  rw [rem,Real.sq_sqrt (by nlinarith [norm_nonneg (cap x)])]; ring⟩
+
+theorem pack_cont : Continuous pack :=
+  (cap_cont.prodMk ((continuous_const.sub (cap_cont.norm.pow 2)).sqrt)).subtype_mk _
+
+theorem pack_full (x : ℍ) (h : 1 ≤ ‖x‖) : (pack x).tail = 0 := by
+  change Real.sqrt (1-‖cap x‖^2) = 0
+  rw [cap_norm,max_eq_right h,div_self (zero_lt_one.trans_le h).ne']
+  norm_num
+
+theorem pack_turn (m : Order) (a : ℤ) (x : ℍ) :
+    pack (R m a x) = (pack x).act m a := by
+  have h : ‖R m a x‖ = ‖x‖ := by
+    unfold R; rw [norm_mul,Spin.norm,one_mul]
+  apply Subtype.ext
+  apply Prod.ext
+  · change cap (R m a x) = R m a (cap x)
+    rw [cap,cap,h,R_smul]
+  · change rem (R m a x) = rem x
+    rw [rem,rem,cap_norm,cap_norm,h]
+
+abbrev Duo := Bool → ℍ
+
+def fuse (m : Order) (f : Duo) := pack (merge m (f false) (f true))
+
+theorem fuse_cont (m : Order) : Continuous (fuse m) :=
+  pack_cont.comp (f := fun v : Duo => merge m (v false) (v true))
+    ((merge_cont m).comp (f:=fun v : Duo => (v false,v true))
+      ((continuous_apply false).prodMk (continuous_apply true)))
+
+theorem fuse_full (m : Order) (f : Duo) (b : Bool) (h : ‖f b‖ = 1) : (fuse m f).tail = 0 := by
+  apply pack_full
+  have he := merge_sq m (f false) (f true)
+  cases b <;> rw [h] at he <;>
+    nlinarith [norm_nonneg (merge m (f false) (f true)),sq_nonneg ‖f false‖,sq_nonneg ‖f true‖]
+
+theorem fuse_turn (m : Order) (a : ℤ) (f : Duo) :
+    fuse m (fun b => R (up m) a (f b)) = (fuse m f).act m a := by
+  rw [fuse,merge_turn,pack_turn]; rfl
+
+end Katznelson.Iris
+end
+end
+
+/-! ## Covers.Glow -/
+
+/-! Continuous cutoff for the high signal, in terms of the maximum status. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Gears
+open Finset Palette Probes Spin FiniteRotation Switches Iris
+open scoped Real Quaternion
+
+variable {I : Type} [Fintype I] {B : I → ℕ} {f g : Board B}
+
+def strength (f : Board B) (c : Option (Cell B)) : ℝ :=
+  c.elim 0 (fun i => scores (f i.1) i.2)
+
+def height (f : Board B) := univ.sup' univ_nonempty (strength f)
+def glow (f : Board B) := clip (4 * height f - 7)
+
+theorem height_shift {ε : ℝ} (hp : 0 ≤ ε) (h : ∀ i j, scores (f i) j - scores (g i) j ≤ ε) :
+    height f - height g ≤ ε := by
+  rw [sub_le_iff_le_add']
+  apply sup'_le
+  intro c hc
+  refine le_trans ?_ (add_le_add_left (le_sup' (strength g) hc) ε)
+  rw [← sub_le_iff_le_add']
+  cases c with
+  | none => simpa [strength] using hp
+  | some i => exact h _ _
+
+theorem glow_diff {ε : ℝ} (hp : 0 ≤ ε) (h : ∀ i j, |scores (f i) j - scores (g i) j| ≤ ε) :
+    |glow f - glow g| ≤ 4*ε := by
+  apply clip_close
+  have h1 := height_shift hp (fun i j => (abs_sub_le_iff.mp (h i j)).1)
+  have h2 := height_shift hp (fun i j => (abs_sub_le_iff.mp (h i j)).2)
+  rw [abs_le]; constructor <;> linarith
+
+theorem glow_peak (h : glow f ≠ 0) : Peaked (brightness f) := by
+  apply Switches.peak
+  by_contra! hn
+  have hh : height f ≤ 3/2 := by
+    apply sup'_le
+    rintro (_|i) _
+    · change (0:ℝ) ≤ 3/2; norm_num
+    exact (hn i.1 i.2).le
+  exact h (clip_zero (by linarith))
+
+theorem glow_on (h : light f = false) : glow f = 1 := by
+  have he : ¬Switches.Bad f := fun hu => by rw [(light_iff _).mpr hu] at h; contradiction
+  simp only [Switches.Bad] at he
+  push Not at he
+  obtain ⟨i,j,hj⟩ := he
+  have hh : 2 ≤ height f :=
+    hj.trans (le_sup' (strength f) (mem_univ (some (⟨i,j⟩ : Cell B))))
+  exact clip_one (by linarith)
+
+end Katznelson.Gears
+end
+end
+
+/-! ## Covers.Price -/
+
+/-! Uniform transfer of the two input errors, independent of the address spaces. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Iris
+open Set Topology Filter Function Spin
+open scoped Quaternion
+
+def Capped (v : Duo) := ∀ b, ‖v b‖ ≤ 1
+
+def Price (m : Order) (δ ε : ℝ) :=
+  ∀ (v w : Duo), Capped v → Capped w → (∀ b, dist (v b) (w b) ≤ 5*δ) →
+    dist (fuse m v) (fuse m w) < ε
+
+theorem price (m : Order) {ε : ℝ} (he : 0 < ε) :
+    ∃ r > 0, ∀ δ ≤ r, Price m δ ε := by
+  let C := Metric.closedBall (0:Duo) 1
+  have hc : IsCompact C := isCompact_closedBall _ _
+  have hm {v : Duo} (h : Capped v) : v ∈ C := by
+    unfold C
+    rw [Metric.mem_closedBall,dist_zero_right,pi_norm_le_iff_of_nonneg zero_le_one]
+    exact h
+  obtain ⟨r,hr,h⟩ := Metric.uniformContinuousOn_iff.mp
+    (hc.uniformContinuousOn_of_continuous (fuse_cont m).continuousOn) ε he
+  refine ⟨r/6,by positivity,fun δ hd v w hv hw hg => h _ (hm hv) _ (hm hw) ?_⟩
+  rw [dist_pi_lt_iff hr]
+  exact fun b => (hg b).trans_lt (by linarith)
+
+end Katznelson.Iris
+end
+end
+
+/-! ## Covers.Taper -/
+
+/-! Quaternion estimates allowing either input coefficient to vanish. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Gears
+open Finset Palette Probes Spin FiniteRotation Switches Iris
+open scoped Real Quaternion
+
+def taper (r : ℝ) (x : Spin) : ℍ := r • x.val
+
+theorem taper_norm {r : ℝ} (h : 0 ≤ r) (x : Spin) : ‖taper r x‖ = r := by
+  rw [taper,norm_smul,Spin.norm,mul_one,Real.norm_of_nonneg h]
+
+theorem taper_turn (m : Order) (r : ℝ) (x : Spin) :
+    R m 1 (taper r x) = taper r (twist m.val 1 * x) := R_smul _ _ _ _
+
+theorem taper_dist (r s : ℝ) (x : Spin) :
+    dist (taper r x) (taper s x) = |r-s| := by
+  rw [taper,taper,dist_eq_norm,← sub_smul,norm_smul,Spin.norm,mul_one,Real.norm_eq_abs]
+
+theorem taper_error {r s δ : ℝ} {x y : Spin} (hr : r ∈ Set.Icc (0:ℝ) 1)
+    (hd : 0 < δ) (hq : |r-s| ≤ 4*δ)
+    (he : r ≠ 0 → s ≠ 0 → dist x y ≤ δ) :
+    dist (taper r x) (taper s y) ≤ 5*δ := by
+  by_cases h : r = 0
+  · rw [show taper r x = taper r y by simp [h,taper],taper_dist]; linarith
+  by_cases k : s = 0
+  · rw [show taper s y = taper s x by simp [k,taper],taper_dist]; linarith
+  apply (dist_triangle _ (taper r y) _).trans
+  rw [taper_dist, taper, taper,dist_eq_norm,← smul_sub,norm_smul,Real.norm_of_nonneg hr.1]
+  have hj : ‖x.val-y.val‖ ≤ δ := by rw [← dist_eq_norm]; exact he h k
+  linarith [mul_le_of_le_one_left (norm_nonneg (x.val-y.val)) hr.2]
+
+theorem shrink {r : ℝ} {x y : ℍ} (hr : r ∈ Set.Icc (0:ℝ) 1) :
+    dist (r • x) (r • y) ≤ dist x y := by
+  rw [dist_eq_norm,dist_eq_norm,← smul_sub,norm_smul,Real.norm_of_nonneg hr.1]
+  exact mul_le_of_le_one_left (norm_nonneg _) hr.2
+
+end Katznelson.Gears
+end
+end
+
+/-! ## Covers.Gleam -/
+
+/-! The address cutoff saturates earlier on the guard than on the high signal. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Gears
+open Finset Palette Probes Spin FiniteRotation Switches Iris
+open scoped Real Quaternion
+
+def gleam (p : Gate) := taper (Switches.clip p.1.val) p.2
+def bright (r : ℝ) (p : Gate) := Switches.clip (2*r) • gleam p
+def dimmer (r : ℝ) := Switches.clip (2*r-1)
+
+theorem dimmer_full {r : ℝ} (h : dimmer r ≠ 0) : Switches.clip (2*r) = 1 :=
+  Switches.clip_one (by by_contra! he; exact h (Switches.clip_zero (by linarith)))
+
+theorem bright_on {p : Gate} {r : ℝ} (h : dimmer r ≠ 0) (hp : p.1 = full) :
+    ‖bright r p‖ = 1 := by
+  rw [bright,dimmer_full h,one_smul,gleam,taper_norm (Switches.clip_mem _).1,hp]
+  exact Switches.clip_one (show (1:ℝ) ≤ π/2 by rw [← Real.sin_pi_div_two]; exact Real.sin_le (by positivity))
+
+theorem bright_norm (p : Gate) (r : ℝ) : ‖bright r p‖ ≤ 1 := by
+  rw [bright,norm_smul,Real.norm_of_nonneg (Switches.clip_mem _).1,gleam,
+    taper_norm (Switches.clip_mem _).1]
+  exact (mul_le_of_le_one_left (Switches.clip_mem _).1 (Switches.clip_mem _).2).trans
+    (Switches.clip_mem _).2
+
+theorem bright_dist {p q : Gate} {δ : ℝ} (hd : 0 < δ) (h : Palette.Close δ p q) (r : ℝ) :
+    dist (bright r p) (bright r q) ≤ 5*δ := by
+  apply (shrink (Switches.clip_mem _)).trans
+  rcases h with hh|⟨hp,hq⟩
+  · rw [Prod.dist_eq,max_lt_iff,Subtype.dist_eq,Real.dist_eq] at hh
+    exact taper_error (Switches.clip_mem _) hd
+      (Switches.clip_close (hh.1.le.trans (by linarith))) (fun _ _ => hh.2.le)
+  simp only [gleam,taper,hp,hq,shut,Switches.clip_zero le_rfl,zero_smul,dist_self]
+  positivity
+
+theorem bright_turn (m : Order) (p : Gate) (r : ℝ) :
+    R m 1 (bright r p) = bright r (p.1, twist m.val 1 * p.2) := by
+  rw [bright,gleam,R_smul,taper_turn]; rfl
+
+theorem clip_cont : Continuous Switches.clip :=
+  continuous_const.min (continuous_const.max continuous_id)
+
+end Katznelson.Gears
+end
+end
+
+/-! ## Covers.Wire -/
+
+/-! A dial drives all the masks and the high coordinate in a rank. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Gears
+open Finset Palette Probes Spin FiniteRotation Switches Iris
+open scoped Real Quaternion
+
+open Routing
+namespace UnitAt
+variable {r : Specs} {t : ℕ} (A : UnitAt r t)
+
+abbrev H := A.C.X × A.C.MasksAt
+def dial : Dial A.H := Classical.choice (Routing.dial A.C.cycle)
+abbrev point := Hub.addr A.dial.base
+abbrev wt := Hub.level (Hub.N A.H)
+abbrev face (u : A.H) := A.C.board u.1 u.2
+
+abbrev Plug (t : ℕ) := Switches.Cell (rangeB t)
+def hi (u : A.H) (w : ℝ) := dimmer w • taper (glow (A.face u)) (A.C.P u.1 u.2)
+def gate (c : Plug t) (u : A.H) (w : ℝ) := bright w (Switches.port (A.face u c.1) c.2)
+
+def hill (x : Torus) : Duo := fun b => A.hi (A.point x b) (A.wt x b)
+def wire (x : Torus) (c : Plug t) : Duo := fun b => A.gate c (A.point x b) (A.wt x b)
+
+theorem hill_cont : Continuous A.hill := by
+  apply continuous_pi
+  intro b
+  apply Hub.cont A.dial.base b (f:=A.hi)
+  · intro u
+    simp [hi,dimmer,Switches.clip]
+  intro u
+  exact (clip_cont.comp ((continuous_const.mul continuous_id).sub continuous_const)).smul
+    continuous_const
+
+theorem wire_cont (c : Plug t) : Continuous fun x => A.wire x c := by
+  apply continuous_pi
+  intro b
+  apply Hub.cont A.dial.base b (f:=A.gate c)
+  · intro u
+    simp [gate,bright,Switches.clip]
+  intro u
+  exact (clip_cont.comp (continuous_const.mul continuous_id)).smul continuous_const
+
+theorem hill_bound (x : Torus) : Capped (A.hill x) := by
+  intro b
+  rw [hill,hi,dimmer,glow,norm_smul,Real.norm_of_nonneg (Switches.clip_mem _).1,
+    taper_norm (Switches.clip_mem _).1]
+  exact (mul_le_of_le_one_left (Switches.clip_mem _).1 (Switches.clip_mem _).2).trans
+    (Switches.clip_mem _).2
+
+theorem wire_bound (x : Torus) (c : Plug t) : Capped (A.wire x c) :=
+  fun _ => bright_norm _ _
+
+theorem hill_on {x : Torus} {b : Bool} (h : A.wt x b = 1)
+    (hu : light (A.face (A.point x b)) = false) : ‖A.hill x b‖ = 1 := by
+  rw [hill,hi,h,glow_on hu,dimmer,Switches.clip_one (by norm_num),one_smul,
+    taper_norm zero_le_one]
+
+theorem move (x : Torus) (u : A.H) (b : Bool) :
+    A.point (x+Hub.token A.dial u) b = A.point x b + u ∧ A.wt (x+Hub.token A.dial u) b = A.wt x b :=
+  Hub.moved _ _ _ _
+
+end UnitAt
+
+end Katznelson.Gears
+end
+end
+
+/-! ## Covers.Across -/
+
+/-! Simultaneous rotation of the high signal and approximate invariance on every wire. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Gears
+open Finset Palette Probes Spin FiniteRotation Switches Iris
+open scoped Real Quaternion
+
+open Routing
+namespace UnitAt
+variable {r : Specs} {t : ℕ} (A : UnitAt r t)
+
+theorem hi_arc {x y : A.C.X} (h : A.C.G x y) (z : A.C.MasksAt) (w : ℝ) (m : Order)
+    (hm : r.M t = m.val) :
+    dist (A.hi (y,z) w) (R m 1 (A.hi (x,z) w)) ≤ 5*r.δ t := by
+  rw [hi,hi,R_smul,taper_turn,← hm]
+  apply (shrink (Switches.clip_mem _)).trans
+  exact taper_error (Switches.clip_mem _) (r.pos t)
+    ((glow_diff A.C.pos.le (fun i => (A.C.side h z i).score)).trans
+      (mul_le_mul_of_nonneg_left (A.C.le.trans A.C.prec.le) (by norm_num)))
+    (fun hg hf => (A.C.spins h (glow_peak hf) (glow_peak hg)).le)
+
+def Across (u v : A.H) := A.C.G u.1 v.1 ∧ u.2 = v.2
+
+def Arc (x y : Torus) := ∀ b, A.Across (A.point x b) (A.point y b) ∧ A.wt y b = A.wt x b
+
+theorem arc_hill {x y : Torus} (h : A.Arc x y) (m : Order) (hm : r.M t = m.val) (b : Bool) :
+    dist (A.hill y b) (R m 1 (A.hill x b)) ≤ 5*r.δ t := by
+  obtain ⟨⟨hg,hs⟩,he⟩ := h b
+  rw [hill,hill,he,show A.point y b = ((A.point y b).1,(A.point y b).2) from rfl,← hs]
+  exact A.hi_arc hg _ _ _ hm
+
+theorem arc_wire {x y : Torus} (h : A.Arc x y) (c : Plug t) (b : Bool) :
+    dist (A.wire y c b) (A.wire x c b) ≤ 5*r.δ t := by
+  obtain ⟨⟨hg,hs⟩,he⟩ := h b
+  rw [wire,wire,he,show A.point y b = ((A.point y b).1,(A.point y b).2) from rfl,← hs]
+  exact bright_dist (r.pos t) (Or.inl (A.C.horizontal hg _ _ _)) _
+
+end UnitAt
+
+end Katznelson.Gears
+end
+end
+
+/-! ## Covers.Loom -/
+
+/-! A compact inverse sequence with independent control coordinates at each level. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+
+abbrev Dial := ℕ → Torus
+abbrev Deck := ℕ → Dial
+
+structure Loom where
+  B : ℕ → Type
+  [tp : ∀ j, TopologicalSpace (B j)]
+  [cp : ∀ j, CompactSpace (B j)]
+  [mt : ∀ j, MetrizableSpace (B j)]
+  [ne : ∀ j, Nonempty (B j)]
+  step : ∀ j, Dial → B (j+1) → B j
+  cont : ∀ j, Continuous (Function.uncurry (step j))
+
+attribute [instance] Loom.tp Loom.cp Loom.mt Loom.ne
+
+namespace Loom
+variable (S : Loom)
+abbrev States := ∀ t, S.B t
+abbrev Row := Deck × S.States
+def link (j : ℕ) := {x : S.Row | x.2 j = S.step j (x.1 j) (x.2 (j+1))}
+def rows : Set S.Row := ⋂ j, S.link j
+abbrev Space := ↥S.rows
+
+theorem link_closed (j : ℕ) : IsClosed (S.link j) :=
+  let c : Continuous (fun x : S.Row => (x.1 j,x.2 (j+1))) :=
+    ((continuous_apply j).comp continuous_fst).prodMk
+      ((continuous_apply (j+1)).comp continuous_snd)
+  isClosed_eq ((continuous_apply j).comp continuous_snd) ((S.cont j).comp c)
+
+theorem closed : IsClosed S.rows := isClosed_iInter S.link_closed
+
+instance compact : CompactSpace S.Space := isCompact_iff_compactSpace.mp S.closed.isCompact
+
+def go : ℕ → ∀ j, S.Row → S.B j
+  | 0,j,x => x.2 j
+  | k+1,j,x => S.step j (x.1 j) (go k (j+1) x)
+
+theorem go_cont (k j : ℕ) : Continuous (S.go k j) := by
+  induction k generalizing j with
+  | zero => exact (continuous_apply _).comp continuous_snd
+  | succ k ih =>
+    exact (S.cont j).comp (((continuous_apply j).comp continuous_fst).prodMk (ih (j+1)))
+
+def fold (n : ℕ) (x : S.Row) : S.Row := (x.1,fun j => S.go (n-j) j x)
+
+theorem fold_cont (n : ℕ) : Continuous (S.fold n) :=
+  continuous_fst.prodMk (continuous_pi fun j => S.go_cont (n-j) j)
+
+theorem after {n j : ℕ} (hj : n ≤ j) (x : S.Row) : (S.fold n x).2 j = x.2 j := by
+  simp only [fold,Nat.sub_eq_zero_of_le hj,go]
+
+theorem before {n j : ℕ} (hj : j < n) (x : S.Row) : S.fold n x ∈ S.link j := by
+  change S.go (n-j) j x = S.step j _ (S.go (n-(j+1)) (j+1) x)
+  rw [show n-j = n-(j+1)+1 by omega,go]
+  rfl
+end Loom
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.Rows -/
+
+/-! Compactness, uniqueness given a tail and the finite substitution maps. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Loom
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Eleven
+
+variable (S : Loom)
+
+instance inhabited : Nonempty S.Space := by
+  let K := fun n : ℕ => ⋂ j < n, S.link j
+  have hc : ∀ n, IsClosed (K n) :=
+    fun n => isClosed_iInter fun j => isClosed_iInter fun _ => S.link_closed j
+  have ha : Antitone K := fun _ _ h _ hx =>
+    Set.mem_iInter₂.mpr fun j hj => Set.mem_iInter₂.mp hx j (lt_of_lt_of_le hj h)
+  let x : S.Row := Classical.arbitrary _
+  obtain ⟨y,hy⟩ := IsCompact.nonempty_iInter_of_directed_nonempty_isCompact_isClosed K
+    (fun i j => ⟨max i j,ha (le_max_left _ _),ha (le_max_right _ _)⟩)
+    (fun n => ⟨S.fold n x,Set.mem_iInter₂.mpr fun _ h => S.before h x⟩)
+    (fun n => (hc n).isCompact) hc
+  exact ⟨⟨y,Set.mem_iInter.mpr fun j => Set.mem_iInter₂.mp (Set.mem_iInter.mp hy (j+1)) j
+    (Nat.lt_succ_self j)⟩⟩
+
+abbrev inp (x : S.Space) := x.val.1
+abbrev st (x : S.Space) := x.val.2
+
+theorem eqn (x : S.Space) (t : ℕ) :
+    S.st x t = S.step t (S.inp x t) (S.st x (t+1)) :=
+  Set.mem_iInter.mp x.property t
+
+theorem coincide {x y : S.Space} (ha : S.inp x = S.inp y) {n : ℕ}
+    (hb : ∀ j ≥ n, S.st x j = S.st y j) : x = y := by
+  have h (k j : ℕ) (hj : n ≤ j+k) : S.st x j = S.st y j := by
+    induction k generalizing j with
+    | zero => exact hb j (by omega)
+    | succ k ih => rw [S.eqn x j,S.eqn y j,ha,ih (j+1) (by omega)]
+  exact Subtype.ext (Prod.ext ha (funext fun j => h n j (by omega)))
+
+def FiniteAt (n : ℕ) (a : Deck) : Prop := ∀ j ≥ n, a j = 0
+
+def act (n : ℕ) (a : Deck) (ha : FiniteAt n a) (x : S.Space) : S.Space :=
+  ⟨S.fold n (a + S.inp x, S.st x),Set.mem_iInter.mpr fun j => by
+    by_cases h : j < n
+    · exact S.before h _
+    change (S.fold n _).2 j = S.step j ((a+S.inp x) j) ((S.fold n _).2 (j+1))
+    rw [S.after (not_lt.mp h),S.after (by omega : n ≤ j+1),Pi.add_apply,ha j (not_lt.mp h),
+      zero_add]
+    exact S.eqn x j⟩
+
+@[simp] theorem act_inp {n a ha} (x : S.Space) :
+    S.inp (S.act n a ha x) = a + S.inp x := rfl
+theorem act_st {n a ha} (x : S.Space) {j : ℕ} (hj : n ≤ j) :
+    S.st (S.act n a ha x) j = S.st x j := S.after hj _
+
+end Katznelson.Eleven.Loom
+end
+end
+
+/-! ## Covers.Turn -/
+
+/-! Finite changes of controls act by commuting homeomorphisms. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Loom
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Eleven
+
+variable (S : Loom)
+
+variable {n m : ℕ} {a b : Deck}
+
+theorem move_cont {Z : Type} [TopologicalSpace Z] {u : Z → Deck} {v : Z → S.Space}
+    (hu : Continuous u) (hv : Continuous v) (he : ∀ z, FiniteAt n (u z)) :
+    Continuous (fun z => S.act n (u z) (he z) (v z)) :=
+  ((S.fold_cont n).comp
+    ((hu.add hv.subtype_val.fst).prodMk hv.subtype_val.snd)).subtype_mk _
+
+theorem minus (ha : FiniteAt n a) : FiniteAt n (-a) :=
+  fun j hj => by rw [Pi.neg_apply,ha j hj,neg_zero]
+
+theorem cancel {ha : FiniteAt n a} {hb : FiniteAt n b} (he : a + b = 0)
+    (x : S.Space) : S.act n a ha (S.act n b hb x) = x := by
+  apply S.coincide (n:=n)
+  · rw [act_inp,act_inp,← add_assoc,he,zero_add]
+  exact fun j hj => by rw [act_st _ _ hj,act_st _ _ hj]
+
+def turn (n : ℕ) (a : Deck) (ha : FiniteAt n a) : Motion S.Space :=
+  (⟨⟨S.act n a ha,S.act n (-a) (minus ha),
+    S.cancel (neg_add_cancel a),S.cancel (add_neg_cancel a)⟩,
+    S.move_cont continuous_const continuous_id (fun _ => ha),
+    S.move_cont continuous_const continuous_id (fun _ => minus ha)⟩ : S.Space ≃ₜ S.Space)
+
+theorem turn_add (ha : FiniteAt n a) (hb : FiniteAt m b) {k : ℕ} (he : FiniteAt k (a+b)) :
+    S.turn k (a+b) he = S.turn n a ha * S.turn m b hb := by
+  apply eq_of_home
+  intro x
+  change S.act k _ he x = S.act n a ha (S.act m b hb x)
+  apply S.coincide (n:=n+m+k)
+  · rw [act_inp,act_inp,act_inp,add_assoc]
+  intro j hj
+  rw [S.act_st _ (by omega : k ≤ j),S.act_st _ (by omega : n ≤ j),S.act_st _ (by omega : m ≤ j)]
+
+@[simp] theorem turn_zero (h : FiniteAt n 0) : S.turn n 0 h = 1 := by
+  apply eq_of_home
+  intro x
+  exact S.coincide (n:=n) (by change 0 + S.inp x = S.inp x; rw [zero_add])
+    (fun j hj => S.act_st (ha:=h) x hj)
+
+theorem turn_cont {Z : Type} [TopologicalSpace Z] {u : Z → Deck} (hu : Continuous u)
+    (he : ∀ z, FiniteAt n (u z)) : Continuous (fun z => S.turn n (u z) (he z)) := by
+  have h {v : Z → Deck} (hv : Continuous v) (e : ∀ z, FiniteAt n (v z)) :
+      Continuous fun z => front (S.turn n (v z) (e z)) :=
+    (⟨_,S.move_cont (hv.comp continuous_fst) continuous_snd
+      (fun zx => e zx.1)⟩ : C(Z × S.Space,S.Space)).curry.continuous
+  rw [emb.continuous_iff]
+  exact (h hu he).prodMk (h hu.neg (fun z => minus (he z)))
+
+end Katznelson.Eleven.Loom
+end
+end
+
+/-! ## Covers.Baire -/
+
+/-! Dense positive powers in a Polish closure of compatible torus actions. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+
+variable {G : Type} [Group G] [TopologicalSpace G] [IsTopologicalGroup G]
+    [T2Space G] [SecondCountableTopology G] [IsCompletelyMetrizableSpace G]
+
+def Balls (D : Set G) (V : Set G) := {g : closure D | ∃ n : ℕ, g.val ^ n ∈ V}
+
+omit [T2Space G] [SecondCountableTopology G] [IsCompletelyMetrizableSpace G] in
+theorem balls_open (D : Set G) {V : Set G} (ho : IsOpen V) : IsOpen (Balls D V) := by
+  have e : Balls D V = ⋃ n : ℕ, (fun g : closure D => g.val ^ n) ⁻¹' V := by
+    ext x; simp [Balls]
+  rw [e]
+  exact isOpen_iUnion fun n => ho.preimage (continuous_subtype_val.pow n)
+
+def CanTurn (D : Set G) : Prop :=
+  ∀ a ∈ D, ∀ b ∈ D, ∀ U ∈ 𝓝 a, ∃ y ∈ U ∩ D, ∃ n : ℕ, y^n = b
+
+omit [T2Space G] [SecondCountableTopology G] [IsCompletelyMetrizableSpace G]
+    [IsTopologicalGroup G] in
+theorem balls_dense {D V : Set G} (h : CanTurn D) (he : (V ∩ D).Nonempty) :
+    Dense (Balls D V) := by
+  obtain ⟨b,hb,hb'⟩ := he
+  intro g
+  rw [IsInducing.subtypeVal.closure_eq_preimage_closure_image]
+  apply closure_minimal _ isClosed_closure g.property
+  intro a ha
+  rw [mem_closure_iff_nhds]
+  intro U hU
+  obtain ⟨y,⟨hy,hd⟩,n,rfl⟩ := h a ha b hb' U hU
+  exact ⟨y,hy,⟨⟨y,subset_closure hd⟩,⟨n,hb⟩,rfl⟩⟩
+
+omit [T2Space G] in
+theorem generate {D U : Set G} (h : CanTurn D) (h1 : (1:G) ∈ D)
+    (hU : U ∈ 𝓝 (1:G)) :
+    ∃ g ∈ U ∩ closure D, D ⊆ closure (Set.range fun n : ℕ => g^n) := by
+  let S := ↥(countableBasis G)
+  let _ : Countable S := countable_countableBasis G
+  let _ : IsCompletelyMetrizableSpace (closure D) := isClosed_closure.isCompletelyMetrizableSpace
+  have he : ∀ᶠ g in residual (↥(closure D)), ∀ V : S,
+      (V.val ∩ D).Nonempty → g ∈ Balls D V.val := by
+    refine eventually_countable_forall.mpr fun V => ?_
+    by_cases hv : (V.val ∩ D).Nonempty
+    · exact Filter.mem_of_superset (residual_of_dense_open (balls_open D (isOpen_of_mem_countableBasis V.property))
+        (balls_dense h hv)) fun _ hx _ => hx
+    exact Eventually.of_forall fun _ hc => (hv hc).elim
+  have hd := dense_of_mem_residual he
+  let y : closure D := ⟨1,subset_closure h1⟩
+  obtain ⟨g,hg,hb⟩ := mem_closure_iff_nhds.mp (hd y) _
+    ((continuous_subtype_val.tendsto y) hU)
+  refine ⟨g.val,⟨hg,g.property⟩,fun a ha => mem_closure_iff.mpr ?_⟩
+  intro V ho hv
+  obtain ⟨W,hw,hw',hs⟩ := (isBasis_countableBasis G).exists_subset_of_mem_open hv ho
+  obtain ⟨n,hn⟩ := hb ⟨W,hw⟩ ⟨a,hw',ha⟩
+  exact ⟨_,hs hn,⟨n,rfl⟩⟩
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.Tiny -/
+
+/-! Small roots in tori; arbitrary products are allowed. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+
+theorem representative (t : Torus) : ∃ r : ℝ, r ∈ Ico (0:ℝ) 1 ∧ (r:Torus) = t := by
+  obtain ⟨x,hx⟩ := (show Surjective (fun y : ℝ => (y:Torus)) from
+    QuotientAddGroup.mk_surjective) t
+  refine ⟨Int.fract x,⟨Int.fract_nonneg x,Int.fract_lt_one x⟩,?_⟩
+  have h : ((⌊x⌋:ℝ):Torus) = 0 := (AddCircle.coe_eq_zero_iff 1).mpr ⟨⌊x⌋,by simp⟩
+  rw [Int.fract,AddCircle.coe_sub,h,sub_zero]
+  exact hx
+
+def small (n : ℕ) (x : Torus) : Torus := (((representative x).choose/(n:ℝ) : ℝ):Torus)
+
+theorem n_small {n : ℕ} (hn : 0 < n) (x : Torus) : n • small n x = x := by
+  rw [small,← AddCircle.coe_nsmul,nsmul_eq_mul,mul_div_cancel₀ _ (by positivity)]
+  exact (representative x).choose_spec.2
+
+theorem shrinking (x : ℕ → Torus) : Tendsto (fun n => small n (x n)) atTop (𝓝 0) := by
+  have he : Tendsto (fun n : ℕ => (representative (x n)).choose/(n:ℝ)) atTop (𝓝 0) := by
+    refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds
+      ((tendsto_const_nhds (x:=(1:ℝ))).div_atTop tendsto_natCast_atTop_atTop) ?_ ?_
+    · exact fun n => div_nonneg (representative _).choose_spec.1.1 (by positivity)
+    exact fun n => div_le_div_of_nonneg_right (representative _).choose_spec.1.2.le (by positivity)
+  have hc : Continuous (fun r : ℝ => (r:Torus)) := AddCircle.continuous_mk' 1
+  have hh : Tendsto (fun n => small n (x n)) atTop (𝓝 ((0:ℝ):Torus)) :=
+    (hc.tendsto _).comp he
+  rwa [AddCircle.coe_zero] at hh
+
+theorem small_roots {ι : Type} (a b : ι → Torus) {U : Set (ι → Torus)} (hU : U ∈ 𝓝 a) :
+    ∃ y ∈ U, ∃ n : ℕ, n • y = b := by
+  let x (n : ℕ) (i : ι) := small n (b i - n • a i)
+  have hx : Tendsto x atTop (𝓝 0) := tendsto_pi_nhds.mpr fun i => shrinking _
+  have ha : Tendsto (fun n => a + x n) atTop (𝓝 a) := by
+    simpa only [add_zero] using (tendsto_const_nhds (x:=a)).add hx
+  obtain ⟨n,h,hn⟩ := ((ha.eventually hU).and (eventually_gt_atTop 0)).exists
+  refine ⟨_,h,n,?_⟩
+  funext i
+  simp only [Pi.smul_apply,Pi.add_apply,smul_add,x,n_small hn,add_sub_cancel]
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.Ray -/
+
+/-! Density of a cyclic subgroup of the uniform closure of the finite moves. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Loom
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Eleven
+
+variable (S : Loom)
+
+def cut (n : ℕ) (a : Deck) : Deck := fun j => if j < n then a j else 0
+
+theorem outside (n : ℕ) (a : Deck) : FiniteAt n (cut n a) :=
+  fun _ hj => ite_eq_right (not_lt.mpr hj)
+
+theorem cut_cont (n : ℕ) : Continuous (cut n) := by
+  apply continuous_pi
+  intro j
+  by_cases h : j < n
+  · simp only [cut,h,ite_true]; exact continuous_apply _
+  simp only [cut,h,ite_false]; exact continuous_const
+
+def ray (n : ℕ) (a : Deck) := S.turn n _ (outside n a)
+
+theorem continuous_ray (n : ℕ) : Continuous (S.ray n) := S.turn_cont (cut_cont _) (outside n)
+
+theorem same {n m : ℕ} {a b : Deck} (ha : FiniteAt n a) (hb : FiniteAt m b) (e : a = b) :
+    S.turn n a ha = S.turn m b hb := by
+  apply eq_of_home
+  intro x
+  change S.act n a ha x = S.act m b hb x
+  apply S.coincide (n:=n+m)
+  · rw [act_inp,act_inp,e]
+  intro j hj
+  rw [S.act_st _ (by omega : n ≤ j),S.act_st _ (by omega : m ≤ j)]
+
+theorem ray_eq {n : ℕ} {a : Deck} (ha : FiniteAt n a) :
+    S.ray n a = S.turn n a ha := by
+  have e : cut n a = a := funext fun j => by
+    by_cases h : j < n
+    · exact ite_eq_left h
+    exact (ite_eq_right h).trans (ha j (not_lt.mp h)).symm
+  exact S.same (outside _ _) ha e
+
+theorem ray_add (n : ℕ) (a b : Deck) : S.ray n (a+b) = S.ray n a * S.ray n b := by
+  have e : cut n (a+b) = cut n a + cut n b := funext fun j => by
+    by_cases h : j < n <;> simp [cut,h]
+  have hd : FiniteAt n (cut n a + cut n b) := e ▸ outside n (a+b)
+  exact (S.same (outside n (a+b)) hd e).trans (S.turn_add (outside n a) (outside n b) hd)
+
+theorem ray_pow (n : ℕ) (a : Deck) (k : ℕ) : S.ray n (k • a) = S.ray n a ^ k := by
+  induction k with
+  | zero =>
+    have hz : FiniteAt n 0 := fun _ _ => rfl
+    rw [zero_smul,pow_zero]
+    exact (S.ray_eq hz).trans (S.turn_zero hz)
+  | succ k ih => rw [succ_nsmul,ray_add,ih,pow_succ]
+
+def moves := {f | ∃ n a ha, f = S.turn n a ha}
+
+theorem possible : CanTurn S.moves := by
+  rintro _ ⟨m,a,ha,rfl⟩ _ ⟨n,b,hb,rfl⟩ U hU
+  let N := m+n
+  have lift (c : Deck) (hc : FiniteAt N c) {i} (h : FiniteAt i c) :
+      S.ray N c = S.turn i c h := (S.ray_eq hc).trans (S.same hc h rfl)
+  rw [← lift a (fun j hj => ha j (by unfold N at hj; omega)) ha] at hU
+  have hu := (S.continuous_ray N).continuousAt.preimage_mem_nhds hU
+  let pack (u : ℕ × ℕ → Torus) : Deck := fun i j => u (i,j)
+  have hp : Continuous pack := continuous_pi fun i => continuous_pi fun j => continuous_apply _
+  obtain ⟨y,hy,k,he⟩ := small_roots (uncurry a) (uncurry b)
+    (U:=pack ⁻¹' (S.ray N ⁻¹' U)) ((hp.tendsto (uncurry a)) hu)
+  refine ⟨_,⟨hy,N,_,outside N (pack y),rfl⟩,k,?_⟩
+  rw [← ray_pow,show k • pack y = b from congrArg pack he]
+  exact lift b (fun j hj => hb j (by unfold N at hj; omega)) hb
+
+end Katznelson.Eleven.Loom
+end
+end
+
+/-! ## Covers.Engine -/
+
+/-! A generator can be taken arbitrarily close to the identity, with all finite changes in its uniform power closure. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Loom
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Eleven
+
+variable (S : Loom)
+
+scoped instance rowMeas : MeasurableSpace S.Space := borel _
+scoped instance rowBorel : BorelSpace S.Space := ⟨rfl⟩
+
+theorem ray_mem (n : ℕ) (a : Deck) : S.ray n a ∈ S.moves :=
+  ⟨n,_,outside n a,rfl⟩
+
+theorem one_mem : (1 : Motion S.Space) ∈ S.moves := by
+  have h : FiniteAt 0 0 := fun _ _ => rfl
+  exact ⟨0,0,h,(S.turn_zero h).symm⟩
+
+structure Engine where
+  T : Motion S.Space
+  approx : T ∈ closure S.moves
+  dense : S.moves ⊆ closure (Set.range fun n : ℕ => T ^ n)
+
+theorem engine {U : Set (Motion S.Space)} (hU : U ∈ 𝓝 1) :
+    ∃ E : S.Engine, E.T ∈ U := by
+  let _ := metrizableSpaceMetric S.Space
+  obtain ⟨g,⟨hg,hd⟩,he⟩ := generate S.possible S.one_mem hU
+  exact ⟨⟨g,hd,he⟩,hg⟩
+
+theorem commute {f g : Motion S.Space} (hf : f ∈ S.moves) (hg : g ∈ S.moves) :
+    Commute f g := by
+  obtain ⟨n,a,ha,rfl⟩ := hf
+  obtain ⟨m,b,hb,rfl⟩ := hg
+  have he : FiniteAt (n+m) (a+b) := fun j hj => by
+    rw [Pi.add_apply,ha j (by omega),hb j (by omega),zero_add]
+  have he' : FiniteAt (n+m) (b+a) := add_comm a b ▸ he
+  exact ((S.turn_add ha hb he).symm.trans
+    (S.same he he' (add_comm a b))).trans (S.turn_add hb ha he')
+
+theorem Engine.comm {S : Loom} (E : S.Engine) {f : Motion S.Space} (hf : f ∈ S.moves) :
+    Commute f E.T :=
+  closure_minimal (s:=S.moves) (t:={g | f*g = g*f}) (fun _ hg => S.commute hf hg)
+    (isClosed_eq (continuous_const.mul continuous_id) (continuous_id.mul continuous_const)) E.approx
+
+end Katznelson.Eleven.Loom
+end
+end
+
+/-! ## Covers.Preserving -/
+
+/-! Invariance extends from the powers to their uniform closure. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+
+variable {X : Type} [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X]
+  [MeasurableSpace X] [BorelSpace X] (μ : ProbabilityMeasure X)
+
+theorem int_cont : Continuous fun f : C(X,ℝ) => ∫ x, f x ∂(μ:Measure X) := by
+  apply LipschitzWith.continuous (K:=1)
+  apply LipschitzWith.of_dist_le_mul
+  intro f g
+  rw [NNReal.coe_one,one_mul,Real.dist_eq,
+    ← integral_sub (f.continuous.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _))
+      (g.continuous.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _))]
+  rw [← Real.norm_eq_abs]
+  simpa only [probReal_univ,mul_one] using
+    (norm_integral_le_of_norm_le_const (μ:=(μ:Measure X)) (f:=fun x => f x - g x)
+      (ae_of_all _ (fun x => by rw [← dist_eq_norm]; exact ContinuousMap.dist_apply_le_dist x)))
+
+theorem closed_preserving : IsClosed {g : Motion X |
+    MeasurePreserving g.home (μ : Measure X) μ} := by
+  let K (f : C(X,ℝ)) := {g : Motion X | (∫ x, f (g.home x) ∂(μ:Measure X)) =
+    ∫ x, f x ∂(μ:Measure X)}
+  have hc : IsClosed (⋂ f, K f) := isClosed_iInter fun f =>
+    isClosed_eq ((int_cont μ).comp ((ContinuousMap.continuous_postcomp f).comp
+      (Motion.emb (Y:=X)).continuous.fst)) continuous_const
+  convert hc using 1
+  ext g
+  constructor
+  · intro h
+    exact mem_iInter.mpr fun f => (show MeasurePreserving g.home (μ:Measure X) μ from h).integral_comp
+      g.home.measurableEmbedding f
+  intro h
+  refine ⟨g.home.measurable,Measure.ext_of_integral_eq_on_compactlySupported fun f => ?_⟩
+  exact (integral_map g.home.measurable.aemeasurable
+    f.continuous.aestronglyMeasurable).trans (mem_iInter.mp h f.toContinuousMap)
+
+theorem preserves {g : Motion X}
+    (hg : MeasurePreserving g.home (μ:Measure X) μ) {f : Motion X}
+    (hf : f ∈ closure (Set.range fun n : ℕ => g ^ n)) :
+    MeasurePreserving f.home (μ:Measure X) μ := by
+  apply closure_minimal _ (closed_preserving μ) hf
+  rintro _ ⟨n,rfl⟩
+  change MeasurePreserving (g^n).home (μ:Measure X) μ
+  induction n with
+  | zero => rw [pow_zero]; exact MeasurePreserving.id _
+  | succ n ih => rw [pow_succ]; exact ih.comp hg
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.Approx -/
+
+/-! Uniform control of observables when finite motions are replaced by integer powers. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+
+variable {X : Type} [TopologicalSpace X]
+    {Y : Type} [PseudoMetricSpace Y] (F : X → Y)
+
+def Close (ε : ℝ) (f g : Motion X) := ∀ x, dist (F (f.home x)) (F (g.home x)) < ε
+
+variable {F} {a b c : Motion X} {ε δ : ℝ}
+
+theorem Close.trans (h : Close F ε a b) (h' : Close F δ b c) :
+    Close F (ε+δ) a c :=
+  fun x => (dist_triangle _ _ _).trans_lt (add_lt_add (h x) (h' x))
+
+theorem Close.right (h : Close F ε a b) (c : Motion X) :
+    Close F ε (a*c) (b*c) := fun x => h (c.home x)
+
+theorem Close.product {d : Motion X} (h : Close F ε a b) (h' : Close F δ c d)
+    (he : Commute b c) (hf : Commute b d) : Close F (ε+δ) (a*c) (b*d) := by
+  apply (h.right c).trans
+  rw [he.eq,hf.eq]
+  exact h'.right b
+
+theorem Close.inv (h : Close F ε a b) (e : Commute a b) :
+    Close F ε a⁻¹ b⁻¹ := by
+  have t := (h.right (a⁻¹ * b⁻¹))
+  rw [mul_inv_cancel_left,← mul_assoc b,← e.inv_left.eq,mul_assoc,mul_inv_cancel, mul_one] at t
+  exact fun x => (dist_comm _ _).trans_lt (t x)
+
+variable [CompactSpace X] [T2Space X]
+
+theorem close_nhds (hf : Continuous F) (he : 0 < ε) (g : Motion X) :
+    ∀ᶠ a in 𝓝 g, Close F ε a g := by
+  have hc : Continuous (fun p : Motion X × X => dist (F (p.1.home p.2)) (F (g.home p.2))) :=
+    (hf.comp (eval_cont continuous_fst continuous_snd)).dist
+      (hf.comp (g.home.continuous.comp continuous_snd))
+  exact Stack.tube hc (fun _ => by simpa)
+
+theorem realize {S : Loom} (E : S.Engine) {f : S.Space → Y} (hf : Continuous f)
+    {g : Motion S.Space} (hg : g ∈ S.moves) (he : 0 < ε) :
+    ∃ n : ℕ, Close f ε (E.T^n) g := by
+  obtain ⟨_,h,⟨n,rfl⟩⟩ := mem_closure_iff_nhds.mp (E.dense hg) _ (close_nhds hf he g)
+  exact ⟨n,h⟩
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.Cycles -/
+
+/-! Adjoining an eleven-level clock does not sacrifice the full group of changes. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Loom
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Eleven
+
+variable (S : Loom)
+
+def root11 (a : Deck) : Deck := fun i j => small 11 (a i j)
+
+theorem power11 (a : Deck) : (11:ℕ) • root11 a = a :=
+  funext fun i => funext fun j => n_small (by decide) _
+
+theorem Engine.mult {S : Loom} (E : S.Engine) {f : Motion S.Space} (hf : f ∈ S.moves) :
+    f ∈ closure (Set.range fun n : ℕ => E.T^(11*n)) := by
+  obtain ⟨n,a,h,rfl⟩ := hf
+  rw [← S.ray_eq h,← power11 a,ray_pow]
+  have hh : Continuous (fun t : Motion S.Space => t^11) := continuous_id.pow _
+  apply map_mem_closure hh (E.dense (S.ray_mem n (root11 a)))
+  rintro _ ⟨i,rfl⟩
+  exact ⟨i,by dsimp; rw [← pow_mul,mul_comm]⟩
+
+theorem Engine.stable {S : Loom} (E : S.Engine) {μ : ProbabilityMeasure S.Space}
+    (hμ : (Paper.action E.T.home).InvariantLaw μ) {g : Motion S.Space} (hg : g ∈ S.moves) :
+    MeasurePreserving g.home (μ:Measure S.Space) μ := by
+  apply preserves μ _ (E.dense hg)
+  have h := hμ 1
+  change MeasurePreserving (⇑(E.T.home ^ (1:ℤ))) _ _ at h
+  rwa [zpow_one] at h
+
+theorem Engine.pick {S : Loom} (E : S.Engine) {Y : Type} [PseudoMetricSpace Y]
+    {f : S.Space → Y} (hf : Continuous f)
+    {g : Motion S.Space} (hg : g ∈ S.moves) {ε : ℝ} (he : 0 < ε) :
+    ∃ n : ℕ, Close f ε (E.T^(11*n)) g := by
+  obtain ⟨_,h,⟨n,rfl⟩⟩ := mem_closure_iff_nhds.mp (E.mult hg) _ (close_nhds hf he g)
+  exact ⟨n,h⟩
+
+end Katznelson.Eleven.Loom
+end
+end
+
+/-! ## Covers.Links -/
+
+/-! Restriction to a block preserves the one-exception Fourier estimate, even for empty products. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Gears
+open Finset Switches Routing
+open scoped ENNReal
+
+variable {r : Specs} {S : Set Profile} (P : Plan S) (A : Factory r) (n i : ℕ)
+
+abbrev Mask (u : Active P n i) := (A u.val.val).C.Y (slot u.property.1)
+abbrev Ticket (u : Active P n i) := (A u.val.val).C.T
+abbrev LabelAt := ZMod (q i) × ∀ u : Active P n i, Mask P A n i u
+
+def stride (u : Active P n i) : Fin (width i) → Ticket P A n i u → Mask P A n i u :=
+  ((A u.val.val).C.data (slot u.property.1)).step
+
+def steps (j : ℕ) := Channels.simultaneous (fun u b => stride P A n i u (pick i j b))
+
+def link (j : ℕ) : LabelAt P A n i → LabelAt P A n i → Prop :=
+  Channels.edges (Channels.combine (Channels.mixed (steps P A n i j)))
+
+theorem density (j : ℕ) : Thin (link P A n i j) (η i) := by
+  apply Channels.low_ratio (NeZero.pos _) (lower i)
+  apply Channels.joint
+  intro u ψ
+  have hf := ((A u.val.val).C.data (slot u.property.1)).fair ψ
+  exact ⟨fun b => hf.bounded _,fun _ _ h => hf.early _ _ (pick_mono i j h)⟩
+
+end Katznelson.Gears
+end
+end
+
+/-! ## Covers.Panels -/
+
+/-! Directed comparison: the auxiliary graph may depend on the test; the orbit measures cannot. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Function MeasureTheory Filter Topology Set TopologicalSpace
+open scoped ENNReal
+
+structure Diagram (D : ℕ → Archive) (L : ℕ → ℕ) (η : ℕ → ℝ≥0∞) (p : Profile) (m : ℕ) where
+  A : Fin m → Type
+  B : Fin m → Type
+  [finA : ∀ i, Fintype (A i)]
+  [finB : ∀ i, Fintype (B i)]
+  [neA : ∀ i, Nonempty (A i)]
+  [neB : ∀ i, Nonempty (B i)]
+  high : ∀ i, A i → A i → Prop
+  aux : ℕ → ∀ i, B i → B i → Prop
+  label : Tuple A → Tuple B → ℤ
+  size : ∀ i, High (high i)
+    (2 ^ (m ^ 3 * Fintype.card (Tuple B) * Fintype.card (Later A i)))
+  thin : ∀ u i, Thin (aux u i) (η i.val)
+  realize : ∀ u (x : Tuple A) (y : Tuple B) i a b, high i (x i) a → aux u i (y i) b →
+    (D u).step L p i.val (label (update x i a) (update y i b) - label x y)
+
+attribute [instance] Diagram.finA Diagram.finB Diagram.neA Diagram.neB
+
+
+variable {D : ℕ → Archive} {L : ℕ → ℕ} {η : ℕ → ℝ≥0∞} {p : Profile} {m : ℕ}
+variable {X : Type} [TopologicalSpace X] {T : System X}
+
+def Avoids (D : ℕ → Archive) (L : ℕ → ℕ) (p : Profile) (T : System X)
+    (E : ℕ → ℕ → Set X) : Prop :=
+  ∀ j i t, (D (Nat.unpair j).1).step L p i t → ∀ x ∈ E j i, T t x ∉ E j i
+
+namespace Diagram
+
+theorem common (d : Diagram D L η p m) (T : System X) (w : X)
+    (E : ℕ → ℕ → Set X) (ha : Avoids D L p T E) :
+    ∃ x : Tuple d.A, ∀ (j i s : Fin m) (y : Tuple d.B) (u v : d.B i),
+      d.aux (Nat.unpair j.val).1 i u v →
+      T (d.label x (update y i u) + s.val) w ∈ E j i →
+      T (d.label x (update y i v) + s.val) w ∉ E j i := by
+  classical
+  let ListType := Tuple d.B → Fin m → Fin m → Fin m → Bool
+  let f : Tuple d.A → ListType := fun x y j i s =>
+    decide (T (d.label x y + s.val) w ∈ E j i)
+  have hsize (i : Fin m) : High (d.high i)
+      (Fintype.card ListType ^ Fintype.card (Later d.A i)) := by
+    have he : Fintype.card ListType = 2 ^ (m^3 * Fintype.card (Tuple d.B)) := by
+      simp only [ListType,Fintype.card_fun, Fintype.card_bool,Fintype.card_fin,← pow_mul]
+      congr 1
+      ring
+    rw [he,← pow_mul]
+    exact d.size i
+  obtain ⟨x,hx⟩ := freeze hsize f
+  refine ⟨x,?_⟩
+  intro j i s y u v he hu hv
+  obtain ⟨a,ha',hf⟩ := hx i
+  have hr := d.realize (Nat.unpair j.val).1 x (update y i u) i a v ha' (by rw [update_self]; exact he)
+  rw [update_idem] at hr
+  have hg := congrFun (congrFun (congrFun (congrFun hf (update y i v)) j) i) s
+  simp only [f,decide_eq_decide] at hg
+  apply ha j i _ hr _ hu
+  rw [← T.add,← add_assoc, sub_add_cancel]
+  exact hg.mp hv
+
+variable [MeasurableSpace X] [BorelSpace X] [MetrizableSpace X]
+
+theorem start_by {n : ℕ} (d : Diagram D L η p (n+1))
+    {ε : ℕ → ℕ → ℝ≥0∞} (small : ∀ u i, Thin (d.aux u i) (ε u i.val))
+    (T : System X) (w : X)
+    (E : ℕ → ℕ → Set X) (ha : Avoids D L p T E) :
+    ∃ μ : ProbabilityMeasure X, ∀ j ≤ n, ∀ i ≤ n,
+      (T.orbitLaw μ n : Measure X) (E j i) ≤ ε (Nat.unpair j).1 i := by
+  obtain ⟨x,hx⟩ := d.common T w E ha
+  let pt (y : Tuple d.B) := T (d.label x y) w
+  refine ⟨sample pt, fun j hj i hi => ?_⟩
+  apply mix_bound
+  intro s hs
+  let i' : Fin (n+1) := ⟨i,by omega⟩
+  let j' : Fin (n+1) := ⟨j,by omega⟩
+  let s' : Fin (n+1) := ⟨s,Finset.mem_range.mp hs⟩
+  let dest := fun y => T (d.label x y + s) w
+  have he : T.translates (sample pt) s = sample dest := by
+    unfold System.translates sample
+    rw [mix_map _ _ (T.cont _).measurable]
+    have he' (y : Tuple d.B) : (point (pt y)).map (T s) = point (dest y) := by
+      rw [point_map (T.cont _).measurable, show T s (pt y) = dest y by
+        unfold pt dest; rw [← T.add,add_comm]]
+    simp_rw [he']
+  rw [he]
+  exact thin_sample (small (Nat.unpair j).1 i') dest _ (hx j' i' s')
+
+theorem start {n : ℕ} (d : Diagram D L η p (n+1)) (T : System X) (w : X)
+    (E : ℕ → ℕ → Set X) (ha : Avoids D L p T E) :
+    ∃ μ : ProbabilityMeasure X, ∀ j ≤ n, ∀ i ≤ n,
+      (T.orbitLaw μ n : Measure X) (E j i) ≤ η i :=
+  d.start_by (ε := fun _ => η) d.thin T w E ha
+end Diagram
+
+def Available (D : ℕ → Archive) (L : ℕ → ℕ) (η : ℕ → ℝ≥0∞) (p : Profile) :=
+  ∀ m, 0 < m → Nonempty (Diagram D L η p m)
+
+theorem Available.test [MeasurableSpace X] [BorelSpace X] [MetrizableSpace X]
+    [CompactSpace X] [Nonempty X] (hd : Available D L η p) (hη : ∑' i, η i ≠ ∞)
+    {E : ℕ → ℕ → Set X} (ho : ∀ j i, IsOpen (E j i)) (ha : Avoids D L p T E) :
+    ∃ μ, T.ErgodicLaw μ ∧ ∀ j, Tendsto (fun i => (μ : Measure X) (E j i)) atTop (𝓝 0) := by
+  obtain ⟨w⟩ := ‹Nonempty X›
+  choose ρ hρ using fun n =>
+    (Classical.choice (hd (n+1) (by omega))).start T w E ha
+  obtain ⟨limit,hi,φ,hφ,hw⟩ := T.weak_limit ρ
+  apply System.ergodic_tests ho hη hi
+  intro j i
+  apply (ProbabilityMeasure.le_liminf_measure_open_of_tendsto hw (ho j i)).trans
+  refine liminf_le_of_frequently_le ?_
+  exact Eventually.frequently ((hφ.tendsto_atTop.eventually (eventually_ge_atTop (max j i))).mono
+    (fun n hn => hρ (φ n) j ((le_max_left _ _).trans hn) i ((le_max_right _ _).trans hn)))
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.Directed -/
+
+/-! Forcing all directed tail relations at once. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Function MeasureTheory Filter Topology Set TopologicalSpace
+open scoped ENNReal
+
+variable {D : ℕ → Archive} {L : ℕ → ℕ} {η : ℕ → ℝ≥0∞} {R : Set ℕ}
+    {X : Type} [TopologicalSpace X] {T : System X}
+
+/-- Every earlier zero can choose its own restricted family of later ones. -/
+structure Directed (D : ℕ → Archive) (R : Set ℕ) : Prop where
+  same : ∀ u, (D u).question = (D 0).question
+  repeatQ : (D 0).Repeats
+  pos : 0 ∉ R
+  follow : ∀ a ∈ (D 0).records, a.bit = false → ∃ u N, ∀ b ∈ (D u).records,
+    N ≤ b.first → (D 0).question a.first = (D u).question b.first → b.bit = true →
+      (a.d-b.d).natAbs ∈ R
+
+theorem Directed.cross [CompactSpace X] [T2Space X] (d : Directed D R)
+    (hm : T.Minimal) (hbad : ¬ T.Recurrent R) (k : ℕ) :
+    Disjoint ((D 0).relation T k false) (⋂ u, (D u).relation T k true) := by
+  apply disjoint_iff_forall_ne.mpr
+  rintro p hp _ hq rfl
+  apply hbad
+  intro U ho hu
+  obtain ⟨V,hv,⟨x,hx⟩,hproj⟩ := System.projection_open
+    (M := (D 0).relation T k false ∩ ⋂ u, (D u).relation T k true) hm ⟨p,hp,hq⟩
+    (((D 0).relation_closed T k false).inter (isClosed_iInter fun u =>
+      (D u).relation_closed T k true))
+    (fun j _ h => ⟨(D 0).relation_invariant T k false j h.1,mem_iInter.mpr fun u =>
+      (D u).relation_invariant T k true j (mem_iInter.mp h.2 u)⟩)
+    ho hu
+  obtain ⟨y,hy,hm0,_⟩ := hproj x hx
+  obtain ⟨a,ha,ka,ba,_,x',hx',hu'⟩ := (D 0).approximate T hm0 hv ho hx hy 0
+  obtain ⟨u,N,hs⟩ := d.follow a ha ba
+  obtain ⟨w,hw,_,hm1⟩ := hproj x' hx'
+  obtain ⟨b,hb,kb,bb,hl,z,⟨_,hz⟩,ht⟩ := (D u).approximate T (mem_iInter.mp hm1 u)
+    (hv.inter (ho.preimage (T.cont a.d))) ho ⟨hx',hu'⟩ hw N
+  exact System.return_abs (a := a.d) (b := b.d) (x := z)
+    (hs b hb hl (ka.trans kb.symm) bb) d.pos hz ht
+
+variable [MeasurableSpace X] [BorelSpace X] [MetrizableSpace X] [CompactSpace X]
+
+def Good (D : ℕ → Archive) (T : System X) (L : ℕ → ℕ) (p : Profile)
+    (μ : ProbabilityMeasure X) := ∀ u, Carries (D u) T L p μ
+
+theorem Available.force [Nonempty X] {p : Profile} (h : Available D L η p)
+    (hη : ∑' i, η i ≠ ∞) (T : System X) :
+    ∃ μ, T.ErgodicLaw μ ∧ Good D T L p μ := by
+  obtain ⟨b⟩ := rectangles X
+  let E (j : ℕ) := bad (D (Nat.unpair j).1) T p L b (Nat.unpair j).2
+  obtain ⟨μ,he,ht⟩ := h.test hη (T := T) (E := E)
+    (fun j => bad_open _ T p L b _) (fun j => bad_avoids _ T p L b _)
+  refine ⟨μ,he,fun u => supports _ T p L b fun j => ?_⟩
+  simpa only [E,Nat.unpair_pair] using ht (Nat.pair u j)
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.Identify -/
+
+/-! Identification from a common limit and directed crossing. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Function MeasureTheory Filter Topology Set TopologicalSpace
+open scoped ENNReal
+
+variable {D : ℕ → Archive} {L : ℕ → ℕ} {R : Set ℕ}
+    {X : Type} [TopologicalSpace X] [MeasurableSpace X] [BorelSpace X]
+    [MetrizableSpace X] [CompactSpace X] {T : System X}
+
+theorem Directed.cannot (d : Directed D R) (hm : T.Minimal) (hbad : ¬ T.Recurrent R)
+    {p q : Profile} {μ : ProbabilityMeasure X} (hp : Good D T L p μ) (hq : Good D T L q μ)
+    {k : ℕ} (a : p k = false) (b : q k = true) : False := by
+  obtain ⟨φ,hφ,hk,ν,hv⟩ := graph_cluster d.repeatQ T μ L k
+  have ones : ∀ᵐ z ∂(ν : Measure (X × X)), ∀ u, z ∈ (D u).relation T k true := by
+    apply ae_all_iff.mpr
+    intro u
+    rw [← b]
+    exact hq u k φ hφ (by rw [d.same u]; exact hk) ν hv
+  obtain ⟨z,hz,hz'⟩ := ((hp 0 k φ hφ hk ν hv).and ones).exists
+  rw [a] at hz
+  exact disjoint_left.mp (d.cross hm hbad k) hz (mem_iInter.mpr hz')
+
+theorem Directed.unique (d : Directed D R) (hm : T.Minimal) (hbad : ¬ T.Recurrent R)
+    {p q : Profile} {μ : ProbabilityMeasure X} (hp : Good D T L p μ)
+    (hq : Good D T L q μ) : p = q := by
+  funext k
+  cases h : p k <;> cases h' : q k
+  · rfl
+  · exact (d.cannot hm hbad hp hq h h').elim
+  · exact (d.cannot hm hbad hq hp h' h).elim
+  · rfl
+
+theorem Directed.cardinal [Nonempty X] {P : Set Profile} (d : Directed D R)
+    (hm : T.Minimal) (hbad : ¬ T.Recurrent R)
+    {η : ℕ → ℝ≥0∞} (hη : ∑' i, η i ≠ ∞)
+    (h : ∀ p ∈ P, Available D L η p) :
+    Nonempty (P ↪ T.Boundary) := by
+  choose f hf hc using fun p : P => (h p.val p.property).force hη T
+  refine ⟨⟨fun p => ⟨f p,hf p⟩,?_⟩⟩
+  intro p q he
+  have he' : f p = f q := congrArg Subtype.val he
+  have hs := hc p
+  rw [he'] at hs
+  exact Subtype.ext (d.unique hm hbad hs (hc q))
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.Edge -/
+
+/-! Records retain the test index and the physical band, not just the endpoints. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Gears
+open Finset Switches Routing
+open scoped ENNReal
+
+variable {r : Specs} {S : Set Profile} {P : Plan S} {A : Factory r}
+
+structure Jump (P : Plan S) (A : Factory r) where
+  u : ℕ
+  n : ℕ
+  i : ℕ
+  lt : i < n
+  x : (A (start n+i)).C.X
+  y : (A (start n+i)).C.X
+  v : LabelAt P A n i
+  w : LabelAt P A n i
+  edge : (A (start n+i)).C.G x y
+  arc : link P A n i u v w
+
+namespace Jump
+variable (s : Jump P A)
+abbrev l := start s.n+s.i
+abbrev bit := P.p s.n (ask s.i)
+theorem before : s.i < s.l := by
+  have := s.lt
+  have := reach s.n
+  unfold l; omega
+
+def b : Fin (width s.i) := pick s.i s.u s.arc.choose.2.1
+
+theorem id_block (hu : s.u ≤ s.i) : block s.b = s.u := block_pick hu _
+
+theorem shift (z : Active P s.n s.i) :
+    ∃ v, s.w.2 z = s.v.2 z + stride P A s.n s.i z s.b v := by
+  refine ⟨s.arc.choose.2.2 z,?_⟩
+  exact congrFun (congrArg Prod.snd s.arc.choose_spec) z
+
+def Next (a d : Jump P A) := a.bit = false ∧ d.bit = true ∧
+  a.l < d.i ∧ ask a.i = ask d.i ∧ block d.b = tag a.i a.l a.b
+
+end Jump
+
+end Katznelson.Gears
+end
+end
+
+/-! ## Covers.Supply -/
+
+/-! Reverse induction in each batch: only the already selected mask dimensions enter the bounds. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Gears
+open Finset Switches Routing
+open scoped ENNReal
+
+variable {r : Specs}
+def boundAt (t : ℕ) (f : ∀ s, rev s < rev t → UnitAt r s) :=
+  max 2 (univ.sup fun j : Fin (rev t) =>
+    (f (rev j.val) (by rw [Routing.twice]; exact j.isLt)).budget)
+
+theorem budget_le (t : ℕ) (f : ∀ s, rev s < rev t → UnitAt r s)
+    (s : ℕ) (hs : rev s < rev t) : (f s hs).budget ≤ boundAt t f := by
+  apply le_trans _ (le_max_right ..)
+  have h := le_sup (f:=fun j : Fin (rev t) =>
+    (f (rev j.val) (by rw [Routing.twice]; exact j.isLt)).budget) (mem_univ (⟨rev s,hs⟩ : Fin (rev t)))
+  have he (a b : ℕ) (e : a = b) (ha : rev a < rev t) (hb : rev b < rev t) :
+      (f a ha).budget = (f b hb).budget := by subst b; rfl
+  exact le_trans (he s _ (Routing.twice s).symm hs (by rw [Routing.twice]; exact hs)).le h
+
+def supplyAt (r : Specs) (t : ℕ) : UnitAt r t :=
+  let u := boundAt t (fun s _ => supplyAt r s)
+  (make r t (cap t u) u).choose
+termination_by rev t
+
+def Supplied (A : Factory r) := ∀ t, ∃ u ≥ 2, (∀ s, rev s < rev t → (A s).budget ≤ u) ∧
+    u ≤ (A t).U ∧ cap t u ≤ (A t).K
+
+variable (r)
+theorem supplied : Supplied (supplyAt r) := by
+  intro t
+  let u := boundAt t (fun s _ => supplyAt r s)
+  have he : supplyAt r t = (make r t (cap t u) u).choose := by
+    conv => lhs; rw [supplyAt]
+  exact ⟨u,le_max_left _ _,budget_le t _,by rw [he]; exact (make r t (cap t u) u).choose_spec.2,
+    by rw [he]; exact (make r t (cap t u) u).choose_spec.1⟩
+
+
+end Katznelson.Gears
+end
+end
+
+/-! ## Covers.Bound29 -/
+
+/-! Exact size bound for the product of simultaneous restrictions. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Gears
+open Finset Switches Routing
+open scoped ENNReal
+
+variable {r : Specs}
+variable {S : Set Profile} (P : Plan S) (A : Factory r) {n m t u : ℕ}
+
+abbrev TopAt (A : Factory r) (m n : ℕ) (i : Fin m) := (A (start n+i.val)).C.X
+abbrev BaseAt (P : Plan S) (A : Factory r) (m n : ℕ) (i : Fin m) := LabelAt P A n i.val
+
+theorem cardBase (hm : m ≤ n) (ht : start n ≤ t) (hu : 2 ≤ u)
+    (hh : ∀ s, s < start n → (A s).budget ≤ u) :
+    Fintype.card (Tuple (BaseAt P A m n)) ≤ (u*u^t)^t := by
+  have hn := reach n
+  apply many (BaseAt P A m n) (by positivity) (by rw [Fintype.card_fin]; omega)
+  intro j
+  change Fintype.card (ZMod (q j.val) × ∀ w, Mask P A n j.val w) ≤ _
+  rw [Fintype.card_prod,ZMod.card]
+  apply Nat.mul_le_mul
+  · exact (le_max_left _ _).trans (hh j.val (by omega))
+  apply many (Mask P A n j.val) (by omega)
+  · exact (Fintype.card_subtype_le _).trans (by rw [Fintype.card_fin]; exact ht)
+  intro w
+  exact ((A w.val.val).mask_bound _).trans (hh _ w.val.isLt)
+
+theorem cardTail (hm : m ≤ n) (j : Fin m) (hu : 2 ≤ u)
+    (hh : ∀ s, rev s < rev (start n+j.val) → (A s).budget ≤ u) :
+    Fintype.card (Later (TopAt A m n) j) ≤ u^(start n+j.val) := by
+  apply many (fun k : {k : Fin m // j < k} => TopAt A m n k.val) (by omega)
+  · exact (Fintype.card_subtype_le _).trans (by rw [Fintype.card_fin]; have := reach n; omega)
+  intro k
+  exact (A _).high_bound.trans (hh _ (earlier k.property (by omega)))
+
+theorem needed (h : Supplied A) (hm : m ≤ n) (j : Fin m) :
+    High (A (start n+j.val)).C.G
+      (2^(m^3 * Fintype.card (Tuple (BaseAt P A m n)) *
+        Fintype.card (Later (TopAt A m n) j))) := by
+  obtain ⟨u,hu,hh,_,hk⟩ := h (start n+j.val)
+  apply (A _).C.graph.any
+  rw [Fintype.card_fin]
+  apply le_trans _ hk
+  apply Nat.pow_le_pow_right (by decide)
+  apply Nat.mul_le_mul _ (cardTail A hm j hu hh)
+  apply Nat.mul_le_mul (Nat.pow_le_pow_left (by have := reach n; omega) _)
+  apply cardBase P A hm (by omega) hu
+  intro s hs
+  apply hh
+  rw [at_rev (show j.val ≤ n by omega)]
+  exact (prior hs).trans_le (Nat.le_add_right _ _)
+
+
+end Katznelson.Gears
+end
+end
+
+/-! ## Covers.Labels -/
+
+/-! One set of integer distances, selected by directed comparisons. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Gears
+open Finset Switches Routing
+open scoped ENNReal
+
+variable {r : Specs} {S : Set Profile} {P : Plan S} {A : Factory r}
+
+structure Labels (P : Plan S) (A : Factory r) where
+  L : ℕ → ℕ
+  V : ∀ n i, (A (start n+i)).C.X → LabelAt P A n i → ℤ
+
+namespace Labels
+variable (h : Labels P A)
+def num (s : Jump P A) := (h.L s.i:ℤ) +
+    (h.V s.n s.i s.y s.w - h.V s.n s.i s.x s.v)
+
+def record (s : Jump P A) : Record :=
+  ⟨h.num s,s.i,s.l,s.bit,s.before⟩
+
+def log (u : ℕ) : Archive :=
+  ⟨ask,{a | ∃ s : Jump P A, s.u = u ∧ h.record s = a}⟩
+
+def R := {n : ℕ | ∃ a d : Jump P A, a.Next d ∧ n = (h.num a - h.num d).natAbs}
+
+theorem directed (hp : 0 ∉ h.R) : Eleven.Directed h.log h.R where
+  same := fun _ => rfl
+  repeatQ := repeats
+  pos := hp
+  follow := by
+    rintro _ ⟨a,_,rfl⟩ ha
+    let u := tag a.i a.l a.b
+    refine ⟨u,max u (a.l+1),?_⟩
+    rintro _ ⟨d,hd,rfl⟩ h1 hk hb
+    change max u (a.l+1) ≤ d.i at h1
+    obtain ⟨hu,hl⟩ := max_le_iff.mp h1
+    exact ⟨a,d,⟨ha,hb,hl,hk,(d.id_block (hd.le.trans hu)).trans hd⟩,rfl⟩
+
+end Labels
+
+end Katznelson.Gears
+end
+end
+
+/-! ## Covers.AllTests -/
+
+/-! Simultaneous availability, including all restrictions and all finite prefixes. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Gears
+open Finset Switches Routing
+open scoped ENNReal
+
+open Function
+variable {r : Specs} {S : Set Profile} {P : Plan S} {A : Factory r}
+
+namespace Labels
+variable (h : Labels P A) {m n : ℕ}
+
+def table (x : Tuple (TopAt A m n)) (v : Tuple (BaseAt P A m n)) : ℤ :=
+  ∑ i : Fin m, h.V n i.val (x i) (v i)
+
+theorem one_term (x : Tuple (TopAt A m n)) (v : Tuple (BaseAt P A m n)) (j : Fin m)
+    (y : TopAt A m n j) (w : BaseAt P A m n j) :
+    h.table (update x j y) (update v j w) - h.table x v =
+    h.V n j.val y w - h.V n j.val (x j) (v j) := by
+  unfold table
+  rw [← sum_sub_distrib,sum_eq_single j]
+  · rw [update_self,update_self]
+  · intro i _ hi
+    rw [update_of_ne hi,update_of_ne hi,sub_self]
+  simp
+
+
+theorem all_tests (hh : Supplied A) (p : Profile) (hp : p ∈ S) :
+    Eleven.Available h.log h.L η p := by
+  intro m _
+  obtain ⟨n,hn,hp'⟩ := P.visits m p hp
+  refine ⟨{ A := TopAt A m n
+            B := BaseAt P A m n
+            high := fun i => (A (start n+i.val)).C.G
+            aux := fun u i => link P A n i.val u
+            label := h.table
+            size := needed P A hh hn
+            thin := fun _ _ => density _ _ _ _ _
+            realize := ?_ }⟩
+  intro u x v i y w e a
+  let s : Jump P A := ⟨u,n,i.val,i.isLt.trans_le hn,x i,y,v i,w,e,a⟩
+  refine ⟨h.record s,⟨s,rfl,rfl⟩,rfl,hp' _ i.isLt,?_⟩
+  rw [one_term]; rfl
+
+end Labels
+
+end Katznelson.Gears
+end
+end
+
+/-! ## Covers.Integer -/
+
+/-! Integer approximation of finite comparisons, with opposite orientations for the two answers. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom
+
+def sign {α : Type} [Neg α] (b : Bool) (a : α) := if b then -a else a
+
+theorem sign_sign {α : Type} [InvolutiveNeg α] (b : Bool) (a : α) :
+    sign b (sign b a) = a := by cases b <;> simp [sign]
+
+theorem sign_sub {α : Type} [AddCommGroup α] (b : Bool) (a c : α) :
+    sign b (a-c) = sign b a - sign b c := by
+  unfold sign; split <;> abel
+
+theorem sign_add {α : Type} [AddCommGroup α] (b : Bool) (a c : α) :
+    sign b (a+c) = sign b a + sign b c := by
+  unfold sign; split <;> abel
+
+variable {S : Loom} {Y : Type} [PseudoMetricSpace Y] {f : S.Space → Y}
+  {ε δ : ℝ} {i j : ℤ} {g h : Motion S.Space} {E : S.Engine}
+
+structure Near (E : S.Engine) (f : S.Space → Y) (ε : ℝ) (i : ℤ) (g : Motion S.Space) : Prop where
+  div : 11 ∣ i
+  ideal : g ∈ S.moves
+  close : Close f ε (E.T ^ i) g
+
+theorem Near.neg (a : Near E f ε i g) : Near E f ε (-i) g⁻¹ := by
+  refine ⟨dvd_neg.mpr a.div,?_,by rw [zpow_neg]; exact a.close.inv ((E.comm a.ideal).symm.zpow_left i)⟩
+  obtain ⟨n,v,hv,he⟩ := a.ideal
+  rw [← S.ray_eq hv] at he
+  have h1 := S.ray_pow n v 0
+  rw [zero_smul,pow_zero] at h1
+  have he' : g⁻¹ = S.ray n (-v) := by
+    rw [he]
+    apply inv_eq_of_mul_eq_one_right
+    rw [← S.ray_add,add_neg_cancel,h1]
+  rw [he']
+  exact S.ray_mem _ _
+
+theorem Near.add (a : Near E f ε i g) (b : Near E f δ j h) :
+    Near E f (ε+δ) (i+j) (g*h) := by
+  refine ⟨dvd_add a.div b.div,?_,?_⟩
+  · obtain ⟨n,v,hv,he⟩ := a.ideal
+    obtain ⟨m,w,hw,he'⟩ := b.ideal
+    have hs : FiniteAt (n+m) (v+w) := fun l hl => by
+      rw [Pi.add_apply,hv _ (by omega),hw _ (by omega),add_zero]
+    exact ⟨_,_,hs,by rw [he,he',S.turn_add hv hw hs]⟩
+  rw [zpow_add]
+  exact a.close.product b.close ((E.comm a.ideal).zpow_right j) (S.commute a.ideal b.ideal)
+
+theorem Near.sub (a : Near E f ε i g) (b : Near E f δ j h) :
+    Near E f (ε+δ) (i-j) (g*h⁻¹) := by rw [sub_eq_add_neg]; exact a.add b.neg
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.Lag -/
+
+/-! The common lag uses shrinking tolerances; the vertex offsets may use one fixed tolerance. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom
+
+variable {S : Loom} {Y : Type} [PseudoMetricSpace Y] {f : S.Space → Y}
+  {ε : ℝ} {i : ℤ} {E : S.Engine}
+
+theorem Loom.ray_inv (S : Loom) (n : ℕ) (v : Deck) :
+    S.ray n (-v) = (S.ray n v)⁻¹ := by
+  have h := S.ray_pow n v 0
+  rw [zero_smul,pow_zero] at h
+  apply eq_inv_of_mul_eq_one_left
+  rw [← S.ray_add,neg_add_cancel,h]
+
+theorem Near.sign_it {n : ℕ} {v : Deck} (a : Near E f ε i (S.ray n v)) (b : Bool) :
+    Near E f ε (sign b i) (S.ray n (sign b v)) := by
+  cases b
+  · exact a
+  simp only [sign,ite_true,Loom.ray_inv]
+  exact a.neg
+
+theorem Near.obtain_nat (E : S.Engine) (hf : Continuous f) (he : 0 < ε)
+    (n : ℕ) (v : Deck) :
+    ∃ i : ℕ, Near E f ε i (S.ray n v) := by
+  obtain ⟨k,hk⟩ := E.pick hf (S.ray_mem n v) he
+  refine ⟨11*k,⟨by exact_mod_cast dvd_mul_right 11 k,S.ray_mem _ _,?_⟩⟩
+  rw [zpow_natCast]
+  exact hk
+
+theorem Near.enlarge {n m : ℕ} (hn : n ≤ m) {v : Deck} (hv : FiniteAt n v)
+    (a : Near E f ε i (S.ray n v)) : Near E f ε i (S.ray m v) := by
+  have hm : FiniteAt m v := fun t ht => hv t (hn.trans ht)
+  rwa [S.ray_eq hm,S.same hm hv rfl,← S.ray_eq hv]
+
+variable {r : Specs} {P₀ : Set Profile} {P : Plan P₀} {A : Factory r}
+
+structure Program (P : Plan P₀) (A : Factory r) where
+  low : ℕ → Deck
+  bound : ∀ i, FiniteAt (i+1) (low i)
+  place : ∀ n i, (A (start n+i)).C.X → LabelAt P A n i → Deck
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.Program -/
+
+/-! Uniform realization at multiples of eleven and the signed comparison identity. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom
+
+variable {r : Specs} {P₀ : Set Profile} {P : Plan P₀} {A : Factory r}
+    {S : Loom} {Y : Type} [PseudoMetricSpace Y] {f : S.Space → Y}
+    {ε : ℝ} {E : S.Engine}
+
+def tol (ε : ℝ) (i : ℕ) := ε/((i:ℝ)+1)
+
+theorem tol_le (h : 0 < ε) (i : ℕ) : tol ε i ≤ ε :=
+  div_le_self h.le (by simp)
+
+theorem tol_vanish (ε : ℝ) : Tendsto (tol ε) atTop (𝓝 0) :=
+  tendsto_const_nhds.div_atTop (tendsto_atTop_add_const_right _ _ tendsto_natCast_atTop_atTop)
+
+namespace Program
+variable (p : Program P A)
+
+def move (s : Jump P A) := sign s.bit (p.low s.i) +
+  (p.place s.n s.i s.y s.w - p.place s.n s.i s.x s.v)
+
+structure Runs (E : S.Engine) (f : S.Space → Y) (ε : ℝ) (h : Labels P A) : Prop where
+  lag : ∀ i, Near E f (tol ε i) (h.L i) (S.ray (i+1) (p.low i))
+  vertex : ∀ n i x v, Near E f ε (sign (P.p n (ask i)) (h.V n i x v))
+    (S.ray (start n+i+1) (p.place n i x v))
+
+theorem run (E : S.Engine) (hf : Continuous f) (he : 0 < ε) :
+    ∃ h, p.Runs E f ε h := by
+  choose L hL using fun i => Near.obtain_nat E hf
+    (show 0 < tol ε i by unfold tol; positivity) (i+1) (p.low i)
+  choose V hV using fun n i x v => Near.obtain_nat E hf he (start n+i+1) (p.place n i x v)
+  refine ⟨⟨L,fun n i x v => sign (P.p n (ask i)) (V n i x v:ℤ)⟩,hL,?_⟩
+  intro n i x v
+  rw [sign_sign]
+  exact hV n i x v
+
+variable {p} {h : Labels P A}
+
+theorem Runs.jump (hr : p.Runs E f ε h) (he : 0 < ε) (s : Jump P A) :
+    Near E f (3*ε) (sign s.bit (h.num s)) (S.ray (s.l+1) (p.move s)) := by
+  have hc := s.before
+  have hL := (hr.lag s.i).enlarge (show s.i+1 ≤ s.l+1 by omega) (p.bound s.i)
+  have ha := (hL.sign_it s.bit).add
+    ((hr.vertex s.n s.i s.y s.w).sub (hr.vertex s.n s.i s.x s.v))
+  rw [Labels.num,sign_add,sign_sub,move,S.ray_add,sub_eq_add_neg (p.place _ _ _ _),
+    S.ray_add,S.ray_inv]
+  exact ⟨ha.div,ha.ideal,fun x => (ha.close x).trans_le (by linarith [tol_le he s.i])⟩
+
+theorem Runs.comparison (hr : p.Runs E f ε h) (he : 0 < ε) {a d : Jump P A} (hN : a.Next d) :
+    Near E f (6*ε) (h.num a - h.num d)
+      (S.ray (a.l+1) (p.move a) * S.ray (d.l+1) (p.move d)) := by
+  have ha := (hr.jump he a).add (hr.jump he d)
+  simp only [hN.1,hN.2.1,sign,Bool.false_eq_true,ite_false,ite_true,← sub_eq_add_neg] at ha
+  rwa [show 6*ε = 3*ε+3*ε by ring]
+
+end Program
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.Cloud -/
+
+/-! Profile probabilities by their clopen coordinates. Compactness makes finite additivity sufficient. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Belief
+open Set Filter Topology Function TopologicalSpace Routing
+
+abbrev Event := Clopens Profile
+abbrev Weight := Event → ℝ
+
+def Legal (S : Set Profile) (x : Weight) :=
+  (∀ C, x C ∈ Icc 0 1) ∧ x ⊤ = 1 ∧ (∀ C : Event, Disjoint (C:Set Profile) S → x C = 0) ∧
+    ∀ C D : Event, x C = x (C ⊓ D) + x (C ⊓ Dᶜ)
+
+abbrev Law (S : Set Profile) := {x : Weight // Legal S x}
+
+/-- Compact clopens are finite unions of basic opens from a countable base. -/
+instance countEvents : Countable Event := by
+  have hh (s : Event) : ∃ t : Finset (countableBasis Profile),
+      s.carrier = (SetLike.coe t).sUnion :=
+    eq_sUnion_finset_of_isTopologicalBasis_of_isCompact_open _ (isBasis_countableBasis Profile)
+      s.carrier s.2.1.isCompact s.2.2
+  let F (c : Event) := (hh c).choose
+  have hi : Injective F := by
+    intro c d e
+    ext1
+    change c.carrier = d.carrier
+    change (hh c).choose = (hh d).choose at e
+    rw [(hh c).choose_spec,(hh d).choose_spec,e]
+  exact hi.countable
+
+theorem closed_all {ι : Sort*} {Q : Weight → ι → Prop}
+    (h : ∀ i, IsClosed {x | Q x i}) : IsClosed {x | ∀ i, Q x i} := by
+  rw [show {x | ∀ i, Q x i} = ⋂ i, {x | Q x i} by ext; simp]
+  exact isClosed_iInter h
+
+instance compact (S : Set Profile) : CompactSpace (Law S) := by
+  apply (isCompact_iff_compactSpace (s:={x | Legal S x})).mp
+  let B := {x : Weight | ∀ C, x C ∈ Icc 0 1}
+  have hc : IsCompact B := isCompact_pi_infinite (fun _ => isCompact_Icc)
+  refine hc.of_isClosed_subset ?_ (fun x (h : Legal S x) => h.1)
+  exact hc.isClosed.inter ((isClosed_eq (continuous_apply _) continuous_const).inter
+    ((closed_all fun C => closed_all fun _ =>
+      isClosed_eq (continuous_apply C) continuous_const).inter
+    (closed_all fun C => closed_all fun D =>
+      isClosed_eq (continuous_apply C)
+        ((continuous_apply (C ⊓ D)).add (continuous_apply (C ⊓ Dᶜ))))))
+
+end Katznelson.Belief
+end
+end
+
+/-! ## Covers.Mass -/
+
+/-! Clopen splitting, evaluation and unit masses. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Belief
+open Set Filter Topology Function TopologicalSpace Routing
+
+namespace Law
+variable {S : Set Profile}
+
+abbrev mass (μ : Law S) := μ.val
+
+theorem bound (μ : Law S) (D : Event) : μ.mass D ∈ Icc 0 1 := μ.property.1 _
+
+theorem mass_top (μ : Law S) : μ.mass ⊤ = 1 := μ.property.2.1
+
+theorem split (μ : Law S) (C D : Event) :
+    μ.mass C = μ.mass (C ⊓ D) + μ.mass (C ⊓ Dᶜ) := μ.property.2.2.2 _ _
+
+theorem le_left (μ : Law S) (C D : Event) : μ.mass (C ⊓ D) ≤ μ.mass C :=
+  (le_add_of_nonneg_right (μ.bound (C ⊓ Dᶜ)).1).trans_eq (μ.split C D).symm
+
+theorem le_right (μ : Law S) (C D : Event) : μ.mass (C ⊓ D) ≤ μ.mass D :=
+  by rw [inf_comm]; exact μ.le_left _ _
+
+theorem sum (μ : Law S) (C : Event) : μ.mass C + μ.mass Cᶜ = 1 := by
+  simpa only [top_inf_eq,μ.mass_top] using (μ.split ⊤ C).symm
+
+theorem eval (C : Event) : Continuous (fun μ : Law S => μ.mass C) :=
+  (continuous_apply C).comp continuous_subtype_val
+
+open Classical in
+def hit (p : Profile) (C : Event) : ℝ := if p ∈ C then 1 else 0
+
+theorem hit_yes {p : Profile} {C : Event} (h : p ∈ C) : hit p C = 1 := by
+  simp only [hit,ite_eq_left h]
+
+theorem hit_no {p : Profile} {C : Event} (h : p ∉ C) : hit p C = 0 := by
+  simp only [hit,ite_eq_right h]
+
+def point (p : S) : Law S :=
+  ⟨hit p.val,by
+    refine ⟨fun C => ?_,hit_yes (C:=⊤) trivial,fun C h =>
+      hit_no (fun he => disjoint_left.mp h he p.property),fun C D => ?_⟩
+    · unfold hit; split <;> simp
+    by_cases h : p.val ∈ D
+    · have h₁ : p.val ∈ C ⊓ D ↔ p.val ∈ C := and_iff_left h
+      have h₂ : p.val ∉ C ⊓ Dᶜ := fun he => he.2 h
+      rw [hit_no h₂, add_zero]
+      unfold hit; split_ifs <;> tauto
+    have h₁ : p.val ∉ C ⊓ D := fun he => h he.2
+    have h₂ : p.val ∈ C ⊓ Dᶜ ↔ p.val ∈ C := and_iff_left h
+    rw [hit_no h₁, zero_add]
+    unfold hit; split_ifs <;> tauto⟩
+
+end Law
+
+end Katznelson.Belief
+end
+end
+
+/-! ## Covers.Events -/
+
+/-! The point-mass embedding and its separating coordinates. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Belief
+open Set Filter Topology Function TopologicalSpace Routing
+
+namespace Law
+variable {S : Set Profile}
+
+def bit (i : ℕ) (b : Bool) : Event :=
+  ⟨(fun p : Profile => p i) ⁻¹' {b}, (isClopen_discrete _).preimage (continuous_apply _)⟩
+
+@[simp] theorem in_bit (i : ℕ) (b : Bool) (p : Profile) : p ∈ bit i b ↔ p i = b := Iff.rfl
+
+theorem bit_flip (i : ℕ) (b : Bool) : (bit i b)ᶜ = bit i (!b) := by
+  apply Clopens.ext
+  ext p
+  change (¬p i = b) ↔ p i = (!b)
+  cases b <;> cases p i <;> decide
+
+theorem point_cont : Continuous (point (S:=S)) := by
+  apply Continuous.subtype_mk
+  apply continuous_pi
+  intro C
+  apply continuous_iff_continuousAt.mpr
+  intro p
+  have hc : IsClopen ((Subtype.val : S → Profile) ⁻¹' (C:Set Profile)) :=
+    C.isClopen.preimage continuous_subtype_val
+  by_cases hp : p.val ∈ C
+  · apply (continuousAt_const (y:=(1:ℝ))).congr
+    filter_upwards [hc.2.mem_nhds (show p ∈ _ from hp)] with q hq using (hit_yes hq).symm
+  apply (continuousAt_const (y:=(0:ℝ))).congr
+  filter_upwards [hc.1.isOpen_compl.mem_nhds (show p ∈ _ from hp)] with q hq using (hit_no hq).symm
+
+theorem point_injective : Injective (point (S:=S)) := by
+  intro p q he
+  apply Subtype.ext
+  funext i
+  by_contra hn
+  have hh : hit p.val (bit i (p.val i)) = hit q.val (bit i (p.val i)) :=
+    congrFun (congrArg Subtype.val he) _
+  rw [hit_yes (show p.val ∈ bit i (p.val i) from rfl),
+    hit_no (show q.val ∉ bit i (p.val i) from Ne.symm hn)] at hh
+  exact one_ne_zero hh
+
+end Law
+
+end Katznelson.Belief
+end
+end
+
+/-! ## Covers.Certain -/
+
+/-! Purity on the one-bit cylinders suffices, also for profiles on the boundary of the closed set. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Belief
+open Set Filter Topology Function TopologicalSpace Routing
+
+namespace Law
+variable {S : Set Profile}
+
+theorem keep {μ : Law S} {D : Event} (h : μ.mass D = 1) (C : Event) :
+    μ.mass (C ⊓ D) = μ.mass C := by
+  linarith [μ.sum D, μ.le_right C Dᶜ, (μ.bound (C ⊓ Dᶜ)).1,μ.split C D]
+
+theorem inside {μ : Law S} {p : Profile} (hs : IsClosed S)
+    (h : ∀ i, μ.mass (bit i (p i)) = 1) {C : Event} (hc : 0 < μ.mass C) :
+    p ∈ S ∧ p ∈ C := by
+  classical
+  have hi (F : Finset ℕ) (D : Event) (hd : 0 < μ.mass D) :
+      ∃ q ∈ S, q ∈ D ∧ ∀ i ∈ F, q i = p i := by
+    induction F using Finset.induction_on generalizing D with
+    | empty =>
+      by_contra! hn
+      exact ne_of_gt hd (μ.property.2.2.1 D
+        (disjoint_left.mpr (fun _ hD hS => by simpa using hn _ hS hD)))
+    | @insert i F _ ih =>
+      obtain ⟨q,hq,⟨hD,hb⟩,hx⟩ := ih (D ⊓ bit i (p i)) (by rw [keep (h i)]; exact hd)
+      exact ⟨q,hq,hD,fun j hj => (Finset.mem_insert.mp hj).elim
+        (fun e => e.symm ▸ (show q i = p i from hb)) (hx j)⟩
+  obtain ⟨q,⟨hq,hq'⟩,hh⟩ := (hs.isCompact.inter_right C.isClopen.1).inter_iInter_nonempty
+    (fun i => (bit i (p i):Set Profile)) (fun i => (bit _ _).isClopen.1) (by
+      intro F
+      obtain ⟨q,hq,hd,hf⟩ := hi F C hc
+      exact ⟨q,⟨hq,hd⟩,mem_iInter₂.mpr hf⟩)
+  have he : q = p := funext fun i => mem_iInter.mp hh i
+  exact he ▸ And.intro hq hq'
+
+theorem pure {μ : Law S} (hs : IsClosed S)
+    (h : ∀ i, μ.mass (bit i true) * (1-μ.mass (bit i true)) = 0) :
+    ∃ p : S, μ = point p := by
+  have hh (i : ℕ) : ∃ b, μ.mass (bit i b) = 1 := by
+    rcases mul_eq_zero.mp (h i) with he|he
+    · have ht := μ.sum (bit i true)
+      rw [bit_flip,he,zero_add] at ht
+      exact ⟨false,ht⟩
+    exact ⟨true,by linarith⟩
+  choose p hp using hh
+  have hm := (inside hs hp (C:=⊤) (by rw [μ.mass_top]; norm_num)).1
+  refine ⟨⟨p,hm⟩,Subtype.ext (funext fun C => ?_)⟩
+  change μ.mass C = hit p C
+  by_cases he : p ∈ C
+  · rw [hit_yes he]
+    have hd : μ.mass Cᶜ ≤ 0 := not_lt.mp fun h' => (inside hs hp h').2 he
+    linarith [μ.sum C, (μ.bound C).2]
+  rw [hit_no he]
+  exact le_antisymm (not_lt.mp fun h' => he (inside hs hp h').2) (μ.bound C).1
+
+end Law
+
+end Katznelson.Belief
+end
+end
+
+/-! ## Covers.Coin -/
+
+/-! The fair signed update and the domination needed at zero masses. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Belief
+open Set Filter Topology Function TopologicalSpace Routing
+
+namespace Law
+variable {S : Set Profile}
+
+theorem certify {x : Weight} (h0 : ∀ C, 0 ≤ x C) (h1 : x ⊤ = 1)
+    (hs : ∀ C : Event, Disjoint (C:Set Profile) S → x C = 0)
+    (hd : ∀ C D, x C = x (C ⊓ D) + x (C ⊓ Dᶜ)) : Legal S x := by
+  refine ⟨fun C => ⟨h0 C,?_⟩,h1,hs,hd⟩
+  have h := hd ⊤ C
+  rw [top_inf_eq,top_inf_eq,h1] at h
+  linarith [h0 Cᶜ]
+
+def cov (μ : Law S) (C D : Event) := μ.mass (C ⊓ D) - μ.mass C * μ.mass D
+def value (μ : Law S) (D : Event) (s : ℝ) (C : Event) := μ.mass C + s * μ.cov C D
+
+theorem cov_sq (μ : Law S) (D : Event) :
+    μ.cov D D = μ.mass D * (1-μ.mass D) := by rw [cov,inf_idem]; ring
+
+theorem cov_bounds (μ : Law S) (C D : Event) :
+    |μ.cov C D| ≤ μ.mass C := by
+  have h := μ.bound C
+  have d := μ.bound D
+  have hh := μ.le_left C D
+  have hp := (μ.bound (C ⊓ D)).1
+  unfold cov
+  exact abs_le.mpr ⟨by nlinarith [h.1,d.2], by nlinarith [h.1,d.1]⟩
+
+theorem tilt_bounds (μ : Law S) (D : Event) {s : ℝ} (hs : |s| ≤ 1) (C : Event) :
+    0 ≤ μ.value D s C ∧ μ.value D s C ≤ 2 * μ.mass C := by
+  have h : |s * μ.cov C D| ≤ μ.mass C := by
+    rw [abs_mul]
+    exact (mul_le_of_le_one_left (abs_nonneg _) hs).trans (μ.cov_bounds C D)
+  unfold value
+  obtain ⟨ha,hb⟩ := abs_le.mp h
+  constructor <;> linarith
+
+end Law
+
+end Katznelson.Belief
+end
+end
+
+/-! ## Covers.Biased -/
+
+/-! Continuous probability update. The sign acts only on the covariance, and fixes every point mass. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Belief
+open Set Filter Topology Function TopologicalSpace Routing
+
+namespace Law
+variable {S : Set Profile}
+
+abbrev Coin := {s : ℝ // |s| ≤ 1}
+
+def biased (μ : Law S) (D : Event) (s : Coin) : Law S :=
+  ⟨μ.value D s, certify (fun C => (μ.tilt_bounds D s.property C).1)
+    (by simp [value,cov,μ.mass_top])
+    (fun C h => by
+      have h1 : μ.mass C = 0 := μ.property.2.2.1 C h
+      obtain ⟨a,b⟩ := μ.tilt_bounds D s.property C
+      rw [h1,mul_zero] at b
+      exact le_antisymm b a)
+    (fun C E => by
+      unfold value cov
+      have h := μ.split (C ⊓ D) E
+      rw [inf_right_comm C D E,inf_right_comm C D Eᶜ] at h
+      rw [μ.split C E,h]; ring)⟩
+
+theorem biased_cont (D : Event) :
+    Continuous (fun x : Law S × Coin => x.1.biased D x.2) :=
+  (continuous_pi fun C => ((eval C).comp continuous_fst).add
+    (continuous_snd.subtype_val.mul (((eval (C ⊓ D)).comp continuous_fst).sub
+      (((eval C).comp continuous_fst).mul ((eval D).comp continuous_fst))))).subtype_mk _
+
+theorem unmoved (p : S) (C D : Event) : (point p).cov C D = 0 := by
+  change hit p.val (C ⊓ D) - hit p.val C * hit p.val D = 0
+  by_cases h : p.val ∈ D
+  · rw [hit_yes h,mul_one,sub_eq_zero]
+    have h' : p.val ∈ C ⊓ D ↔ p.val ∈ C := and_iff_left h
+    unfold hit; split_ifs <;> tauto
+  rw [hit_no h,hit_no (show p.val ∉ C ⊓ D from fun he => h he.2),mul_zero,sub_zero]
+
+@[simp] theorem biased_point (p : S) (D : Event) (s : Coin) :
+    (point p).biased D s = point p := by
+  apply Subtype.ext
+  funext C
+  change (point p).value D s C = (point p).mass C
+  rw [value,unmoved,mul_zero,add_zero]
+
+instance coinCompact : CompactSpace Coin :=
+  (isCompact_iff_compactSpace (s:={x : ℝ | |x| ≤ 1})).mp
+    (by
+      rw [show {x : ℝ | |x| ≤ 1} = Icc (-1) 1 by ext; simp only [mem_ofPred,mem_Icc,abs_le]]
+      exact isCompact_Icc)
+
+instance coinPoint : Inhabited Coin := ⟨⟨0,by norm_num⟩⟩
+
+end Law
+
+end Katznelson.Belief
+end
+end
+
+/-! ## Covers.Blend -/
+
+/-! The reset probability is the squared tail of the packed high signal. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Belief
+open Set Filter Topology Function TopologicalSpace Routing
+
+open Iris
+namespace Law
+variable {S : Set Profile}
+
+def blend (p : S) (b : Bud) (μ : Law S) : Law S :=
+  ⟨fun C => b.tail^2 * (point p).mass C + ‖b.head‖^2 * μ.mass C,certify
+    (fun C => add_nonneg (mul_nonneg (sq_nonneg _) ((point p).bound C).1)
+      (mul_nonneg (sq_nonneg _) (μ.bound C).1))
+    (by rw [mass_top,mass_top,mul_one,mul_one,add_comm,b.rule])
+    (fun C h => by
+      have ha : μ.mass C = 0 := μ.property.2.2.1 C h
+      have hb : (point p).mass C = 0 := (point p).property.2.2.1 C h
+      rw [ha,hb,mul_zero,mul_zero,add_zero])
+    (fun C D => by rw [μ.split C D,(point p).split C D]; ring)⟩
+
+@[simp] theorem blend_zero (p : S) {b : Bud} (h : b.tail = 0) (μ : Law S) :
+    blend p b μ = μ := by
+  have hh := b.rule
+  rw [h,zero_pow (by decide : 2 ≠ 0),add_zero] at hh
+  apply Subtype.ext
+  funext C
+  change b.tail^2 * _ + ‖b.head‖^2 * μ.mass C = μ.mass C
+  rw [h,hh,zero_pow (by decide : 2 ≠ 0),zero_mul,zero_add,one_mul]
+
+theorem blend_cont (p : S) :
+    Continuous (fun x : Bud × Law S => blend p x.1 x.2) :=
+  (continuous_pi fun C => (((Bud.tail_cont.comp continuous_fst).pow 2).mul
+    (continuous_const (y:=(point p).mass C))).add
+    (((Bud.head_cont.comp continuous_fst).norm.pow 2).mul ((eval C).comp continuous_snd))).subtype_mk _
+
+theorem blend_act (p : S) (b : Bud) (m : Iris.Order) (a : ℤ) (μ : Law S) :
+    blend p (b.act m a) μ = blend p b μ := by
+  have h : ‖(b.act m a).head‖^2 = ‖b.head‖^2 := by
+    have he := (b.act m a).rule
+    rw [Bud.act_tail] at he
+    linarith [b.rule]
+  apply Subtype.ext
+  funext C
+  simp only [blend,Bud.act_tail,h]
+
+end Law
+
+end Katznelson.Belief
+end
+end
+
+/-! ## Covers.Ribbon -/
+
+/-! Compact state space of answer amplitudes with a common underlying probability. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Answer
+open Set Topology Filter Function TopologicalSpace Spin Iris Routing Belief Belief.Law
+open scoped Quaternion
+
+abbrev Site := ℕ × Bool
+abbrev Threads := Site → ℍ
+def test (v : Site) := bit (ask v.1) v.2
+
+def valid {S : Set Profile} (x : Law S × Threads) :=
+  ∀ v, ‖x.2 v‖^2 = x.1.mass (test v)
+abbrev Ribbon (S : Set Profile) := {x : Law S × Threads // valid x}
+
+namespace Ribbon
+variable {S : Set Profile}
+abbrev prob (x : Ribbon S) := x.val.1
+abbrev lane (x : Ribbon S) := x.val.2
+theorem rule (x : Ribbon S) (v : Site) : ‖x.lane v‖^2 = x.prob.mass (test v) := x.property v
+
+theorem prob_cont : Continuous (prob (S:=S)) := continuous_subtype_val.fst
+theorem lanes_cont : Continuous (lane (S:=S)) := continuous_subtype_val.snd
+theorem lane_cont (v : Site) : Continuous (fun x : Ribbon S => x.lane v) :=
+  (continuous_apply _).comp lanes_cont
+
+instance compact : CompactSpace (Ribbon S) := by
+  apply (isCompact_iff_compactSpace (s:={x : Law S × Threads | valid x})).mp
+  have hc : IsCompact {x : Threads | ∀ v, x v ∈ Metric.closedBall (0:ℍ) 1} :=
+    isCompact_pi_infinite fun _ => isCompact_closedBall _ _
+  refine ((isCompact_univ (X:=Law S)).prod hc).of_isClosed_subset ?_ ?_
+  · have he : {x : Law S × Threads | valid x} =
+        ⋂ v, {x : Law S × Threads | ‖x.2 v‖^2 = x.1.mass (test v)} := by ext; simp [valid]
+    rw [he]
+    exact isClosed_iInter fun v => isClosed_eq
+      (((continuous_apply v).comp continuous_snd).norm.pow 2) ((Law.eval _).comp continuous_fst)
+  intro x hx
+  refine ⟨trivial,fun v => ?_⟩
+  rw [Metric.mem_closedBall,dist_zero_right]
+  have hh := (hx v).le.trans (x.1.bound _).2
+  nlinarith
+
+def flat (μ : Law S) : Ribbon S := ⟨(μ,fun v => Real.sqrt (μ.mass (test v)) • (1:ℍ)),by
+  intro v
+  change ‖Real.sqrt (μ.mass (test v)) • (1:ℍ)‖^2 = _
+  rw [sq_smul,norm_one,one_pow,mul_one,Real.sq_sqrt (μ.bound _).1]
+  ⟩
+
+theorem flat_cont : Continuous (flat (S:=S)) :=
+  (continuous_id.prodMk (continuous_pi fun v =>
+    (Law.eval (test v)).sqrt.smul (continuous_const (y:=(1:ℍ))))).subtype_mk _
+
+instance nonempty [Nonempty S] : Nonempty (Ribbon S) :=
+  ⟨flat (Law.point (Classical.arbitrary _))⟩
+
+end Ribbon
+end Katznelson.Answer
+end
+end
+
+/-! ## Covers.Alter -/
+
+/-! Continuity of the normalization on its constrained domain, with the zero-mass convention. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Answer
+open Set Topology Filter Function TopologicalSpace Spin Iris Routing Belief Belief.Law
+open scoped Quaternion
+
+def alter (z : ℍ) (w : ℝ) := (Real.sqrt w / ‖z‖) • z
+
+theorem alter_sq {z : ℍ} {w : ℝ} (hw : 0 ≤ w) (h : w ≤ 2*‖z‖^2) :
+    ‖alter z w‖^2 = w := by
+  by_cases hz : ‖z‖ = 0
+  · rw [hz] at h
+    have he : w = 0 := by nlinarith
+    simp [alter,he]
+  rw [alter,sq_smul,div_pow,Real.sq_sqrt hw,div_mul_cancel₀ _ (pow_ne_zero _ hz)]
+
+theorem alter_turn (m : Iris.Order) (a : ℤ) (z : ℍ) (w : ℝ) :
+    alter (R m a z) w = R m a (alter z w) := by
+  have he : ‖R m a z‖ = ‖z‖ := by rw [R,norm_mul,Spin.norm,one_mul]
+  rw [alter,he,alter,R_smul]
+
+theorem alter_cont {X : Type} [TopologicalSpace X] {z : X → ℍ} {w : X → ℝ}
+    (hz : Continuous z) (hw : Continuous w) (hn : ∀ x, 0 ≤ w x)
+    (hb : ∀ x, w x ≤ 2*‖z x‖^2) : Continuous (fun x => alter (z x) (w x)) := by
+  apply continuous_iff_continuousAt.mpr
+  intro x
+  by_cases h : ‖z x‖ = 0
+  · have he : alter (z x) (w x) = 0 := by simp [alter,h]
+    have hh : w x = 0 := by nlinarith [hn x,hb x]
+
+    change Tendsto (fun y => alter (z y) (w y)) (𝓝 x) (𝓝 (alter (z x) (w x)))
+    rw [he,tendsto_zero_iff_norm_tendsto_zero]
+    have ht (y : X) : ‖alter (z y) (w y)‖ = Real.sqrt (w y) := by
+      exact (Real.sqrt_sq (norm_nonneg _)).symm.trans (congrArg Real.sqrt (alter_sq (hn y) (hb y)))
+    simp only [ht]
+    simpa only [hh,Real.sqrt_zero] using hw.sqrt.tendsto x
+  exact (hw.sqrt.continuousAt.div hz.norm.continuousAt h).smul hz.continuousAt
+
+end Katznelson.Answer
+end
+end
+
+/-! ## Covers.Weights -/
+
+/-! Answer recursion: moment identities for the reset, pole and reweighted incoming amplitude. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Answer
+open Set Topology Filter Function TopologicalSpace Spin Iris Routing Belief Belief.Law
+open scoped Quaternion
+
+def four : Iris.Order := ⟨4,by decide⟩
+def order : ℕ → Iris.Order
+  | 0 => four
+  | t+1 => up (up (up (up (order t))))
+
+abbrev lowerAt (t : ℕ) := up (order t)
+abbrev common (t : ℕ) := up (lowerAt t)
+abbrev before (t : ℕ) := up (common t)
+abbrev incoming (t : ℕ) := up (before t)
+
+theorem order_succ (t : ℕ) : order (t+1) = incoming t := by rw [order]
+
+def question (t : ℕ) := bit (ask t) true
+
+abbrev Settings := Torus × Bud × Coin
+
+variable {S : Set Profile} (t : ℕ) (p : S)
+
+def conditional (s : Settings) (x : Ribbon S) :=
+  x.prob.biased (question t) s.2.2
+
+def profile (s : Settings) (x : Ribbon S) := blend p s.2.1 (conditional t s x)
+
+def reset (v : Site) (s : Settings) : ℍ :=
+  if p.val (ask v.1) = v.2 then s.2.1.tail • (1:ℍ) else 0
+
+def pole (v : Site) (s : Settings) : ℍ :=
+  if role t = v.1 ∧ p.val (ask v.1) ≠ v.2 then s.2.1.head else ‖s.2.1.head‖ • (1:ℍ)
+
+theorem reset_len (v : Site) (s : Settings) :
+    ‖reset p v s‖^2 = s.2.1.tail^2 * (Law.point p).mass (test v) := by
+  change _ = _ * hit p.val (test v)
+  unfold reset
+  split
+  · rename_i h
+    rw [hit_yes (C:=test v) (p:=p.val) h,sq_smul,norm_one,one_pow]
+  rename_i h
+  rw [hit_no (C:=test v) (p:=p.val) h]
+  simp
+
+theorem pole_len (v : Site) (s : Settings) :
+    ‖pole t p v s‖^2 = ‖s.2.1.head‖^2 := by
+  unfold pole
+  split
+  · rfl
+  rw [sq_smul,norm_one,one_pow,mul_one]
+
+theorem bounded (v : Site) (s : Settings) (x : Ribbon S) :
+    (conditional t s x).mass (test v) ≤ 2 * ‖x.lane v‖^2 := by
+  rw [x.rule]
+  exact (x.prob.tilt_bounds (question t) s.2.2.property _).2
+
+end Katznelson.Answer
+end
+end
+
+/-! ## Covers.Signals -/
+
+/-! The two output stages and the boundary state sent to the next earlier rank. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Answer
+open Set Topology Filter Function TopologicalSpace Spin Iris Routing Belief Belief.Law
+open scoped Quaternion
+
+variable {S : Set Profile} (t : ℕ) (p : S)
+
+def Y (s : Settings) (x : Ribbon S) (v : Site) :=
+  alter (x.lane v) ((conditional t s x).mass (test v))
+
+def V (s : Settings) (x : Ribbon S) (v : Site) :=
+  merge (common t) (reset p v s)
+    (Iris.cross (before t) (Y t s x v) (pole t p v s))
+
+theorem V_norm (s : Settings) (x : Ribbon S) (v : Site) :
+    ‖V t p s x v‖^2 = (profile t p s x).mass (test v) := by
+  rw [V,merge_sq,reset_len,cross_sq,pole_len,Y,alter_sq ((conditional t s x).bound _).1
+    (bounded t v s x),mul_comm ((conditional t s x).mass _)]
+  rfl
+
+def bank (s : Settings) (x : Ribbon S) : Ribbon S :=
+  ⟨(profile t p s x,fun v => pad (order t) (pad (lowerAt t) (V t p s x v))),by
+    intro v
+    exact (pad_sq _ _).trans ((pad_sq _ _).trans (V_norm t p s x v))⟩
+
+def joint (s : Settings) (x : Ribbon S) :=
+  merge (lowerAt t) (V t p s x (t,false)) ((rot s.1).val * V t p s x (t,true))
+
+theorem joint_len (s : Settings) (x : Ribbon S) : ‖joint t p s x‖^2 = 1 := by
+  rw [joint,merge_sq,norm_mul,Spin.norm,one_mul,V_norm,V_norm]
+  have h := (profile t p s x).sum (bit (ask t) false)
+  rw [bit_flip] at h
+  exact h
+
+def out (s : Settings) (x : Ribbon S) (d : Spin) : Spin :=
+  Iris.unit (Iris.cross (order t) (joint t p s x)
+    (pad (lowerAt t) (pad (common t) (pad (before t) d.val)))) (by
+    rw [cross_sq,joint_len,pad_sq,pad_sq,pad_sq,Spin.norm,one_pow,mul_one])
+
+end Katznelson.Answer
+end
+end
+
+/-! ## Covers.Change -/
+
+/-! Pure rotations of an ideal input preserve the update law. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Answer
+open Set Topology Filter Function TopologicalSpace Spin Iris Routing Belief Belief.Law
+open scoped Quaternion
+
+def change (t : ℕ) (lo hi : ℤ) (s : Settings) : Settings :=
+  (lo • root (common t).val + s.1,s.2.1.act (order (t+1)) hi,s.2.2)
+
+@[simp] theorem unchanged (t : ℕ) (s : Settings) : change t 0 0 s = s := by
+  simp only [change,zero_smul,zero_add]
+  exact Prod.ext rfl (Prod.ext (Subtype.ext (Prod.ext (zero_R _ _) rfl)) rfl)
+
+variable {S : Set Profile} {t : ℕ} {p : S} {x y : Ribbon S} {s : Settings}
+
+def spark (t : ℕ) (p : S) (v : Site) (hi : ℤ) : ℤ :=
+  if role t = v.1 ∧ p.val (ask v.1) ≠ v.2 then hi else 0
+
+theorem pole_change (t : ℕ) (p : S) (v : Site) (s : Settings) (lo hi : ℤ) :
+    pole t p v (change t lo hi s) = R (incoming t) (spark t p v hi) (pole t p v s) := by
+  have he : ‖(s.2.1.act (order (t+1)) hi).head‖ = ‖s.2.1.head‖ := by
+    rw [Bud.act_head,R,norm_mul,Spin.norm,one_mul]
+  unfold pole spark
+  split
+  · rw [change,order_succ]; rfl
+  rw [zero_R]
+  exact congrArg (· • (1:ℍ)) he
+
+theorem same_profile (t : ℕ) (p : S) (s : Settings) (lo hi : ℤ) (h : y.prob = x.prob) :
+    profile t p (change t lo hi s) y = profile t p s x := by
+  simp only [profile,conditional,change,h,blend_act]
+
+theorem Y_change (t : ℕ) (s : Settings) (lo hi a : ℤ) (v : Site)
+    (hp : y.prob = x.prob) (hd : y.lane v = R (order (t+1)) a (x.lane v)) :
+    Y t (change t lo hi s) y v = R (incoming t) a (Y t s x v) := by
+  simp only [Y,conditional,change,hp,hd,order_succ,alter_turn]
+
+end Katznelson.Answer
+end
+end
+
+/-! ## Covers.ShiftV -/
+
+/-! Passing a prescribed power to a weighted coordinate with zero reset. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Answer
+open Set Topology Filter Function TopologicalSpace Spin Iris Routing Belief Belief.Law
+open scoped Quaternion
+
+variable {S : Set Profile} {t : ℕ} {p : S} {x y : Ribbon S} {s : Settings}
+
+theorem V_change {a b : ℤ} {v : Site} (lo hi : ℤ)
+    (hp : y.prob = x.prob) (hd : y.lane v = R (order (t+1)) a (x.lane v))
+    (he : b = a + spark t p v hi) (hr : b = 0 ∨ reset p v s = 0) :
+    V t p (change t lo hi s) y v = R (common t) b (V t p s x v) := by
+  have hr' : reset p v (change t lo hi s) = R (before t) b (reset p v s) := by
+    have hr₀ : reset p v (change t lo hi s) = reset p v s := rfl
+    rw [hr₀]
+    rcases hr with h|h
+    · rw [h,zero_R]
+    rw [h,R_zero]
+  rw [V,Y_change t s lo hi a v hp hd,pole_change,hr']
+  have ht := cross_turn (before t) a (spark t p v hi) (Y t s x v) (pole t p v s)
+  rw [← he] at ht
+  rw [ht]
+  exact merge_turn _ _ _ _
+
+theorem bank_turn {s' : Settings} {v : Site} {a : ℤ}
+    (h : V t p s' y v = R (common t) a (V t p s x v)) :
+    (bank t p s' y).lane v = R (order t) a ((bank t p s x).lane v) := by
+  change pad _ (pad _ (V t p s' y v)) = R _ _ (pad _ (pad _ (V t p s x v)))
+  rw [h,pad_turn,pad_turn]
+
+end Katznelson.Answer
+end
+end
+
+/-! ## Covers.FinalTurn -/
+
+/-! Combining low and high changes. Both channels agree on the root exponent. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Answer
+open Set Topology Filter Function TopologicalSpace Spin Iris Routing Belief Belief.Law
+open scoped Quaternion
+
+variable {S : Set Profile} {t : ℕ} {p : S} {x y : Ribbon S} {s : Settings}
+
+theorem act_phase (m : Iris.Order) (lo a : ℤ) (z : Torus) (u : ℍ) :
+    (rot (lo • root m.val + z)).val * R m a u = R m (lo+a) ((rot z).val * u) := by
+  have hh : rot z * twist m.val a = twist m.val a * rot z := by
+    rw [twist,← rot_add,add_comm,rot_add]
+  rw [R,R,twist_add,rot_add,Metric.unitSphere.coe_mul,Metric.unitSphere.coe_mul]
+  have he := congrArg Subtype.val hh
+  simp only [Metric.unitSphere.coe_mul] at he
+  rw [mul_assoc,← mul_assoc (rot z).val,he,mul_assoc,mul_assoc]
+  rfl
+
+theorem joint_turn {lo hi a b : ℤ}
+    (hf : V t p (change t lo hi s) y (t,false) = R (common t) a (V t p s x (t,false)))
+    (ht : V t p (change t lo hi s) y (t,true) = R (common t) b (V t p s x (t,true)))
+    (he : lo+b = a) :
+    joint t p (change t lo hi s) y = R (lowerAt t) a (joint t p s x) := by
+  unfold joint
+  rw [hf,ht]
+  have hh : (change t lo hi s).1 = lo • root (common t).val + s.1 := rfl
+  rw [hh,act_phase,he]
+  exact merge_turn _ _ _ _
+
+theorem out_turn {s' : Settings} {a b : ℤ} {e d : Spin}
+    (he : joint t p s' y = R (lowerAt t) a (joint t p s x))
+    (hd : e = twist (order (t+1)).val b * d) :
+    out t p s' y e = twist (order t).val (a+b) * out t p s x d := by
+  apply Subtype.ext
+  have h : e.val = R (incoming t) b d.val := by rw [hd,order_succ]; rfl
+  simp only [out,unit_val,Metric.unitSphere.coe_mul,he,h]
+  unfold incoming
+  rw [pad_turn,pad_turn,pad_turn]
+  exact cross_turn _ _ _ _ _
+
+end Katznelson.Answer
+end
+end
+
+/-! ## Covers.Socket -/
+
+/-! Streams for the two answers and the uniquely assigned injection at each physical endpoint. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Watch
+open Set Topology Filter Function Spin Iris Gears
+open scoped Quaternion
+
+abbrev Socket := Σ i, Fin (width i)
+abbrev Key := Option (ℕ ⊕ Bool × Socket)
+abbrev Panel := Key → Spin
+abbrev Gates := Bool → Socket → Bud
+
+def channel (b : Bool) (v : Socket) : Key := some (.inr (b,v))
+def bus (u : ℕ) : Key := some (.inl u)
+def port (v : Socket) (l : ℕ) := tag v.1 l v.2
+
+theorem port_eq {v w : Socket} {i j : ℕ} (h : port v i = port w j) :
+    v = w ∧ i = j := by
+  obtain ⟨k,b⟩ := v
+  obtain ⟨l,c⟩ := w
+  obtain ⟨he,hb,hl⟩ := tag_injective h
+  change k = l at he
+  subst l
+  exact ⟨congrArg (Sigma.mk k) (Fin.ext hb),hl⟩
+
+def four : Iris.Order := ⟨4,by decide⟩
+def degree : ℕ → Iris.Order
+  | 0 => four
+  | t+1 => up (up (bundle (width t) (degree t)).s)
+
+def pack (t : ℕ) := bundle (width t) (degree t)
+def inside (t : ℕ) := (pack t).s
+
+theorem degree_succ (t : ℕ) : degree (t+1) = up (up (inside t)) := by
+  rw [degree]; rfl
+
+def gear (t : ℕ) := twist (degree t).val 1
+def tooth (t : ℕ) := twist (inside t).val 1
+def tip (t : ℕ) := up (inside t)
+
+def roll (t : ℕ) (x : Spin) := Iris.lower (tip t) x
+def drop (t : ℕ) (x : Spin) := Iris.lower (inside t) (roll t x)
+
+theorem roll_eq (t : ℕ) (x : Spin) :
+    roll t (gear (t+1)*x) = twist (tip t).val 1 * roll t x := by
+  rw [gear,degree_succ]
+  exact lower_turn _ _ _
+
+theorem drop_eq (t : ℕ) (x : Spin) :
+    drop t (gear (t+1)*x) = tooth t * drop t x := by
+  rw [drop,roll_eq]
+  exact lower_turn _ _ _
+
+end Katznelson.Watch
+end
+end
+
+/-! ## Covers.Splice -/
+
+/-! A later stream is injected exactly one rank below the earlier endpoint. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Watch
+open Set Topology Filter Function Spin Iris Gears
+open scoped Quaternion
+
+def splice (t : ℕ) (x y : Spin) : Spin :=
+  Iris.unit (Iris.cross (tip t) x.val y.val) (by rw [cross_sq,Spin.norm,Spin.norm]; norm_num)
+
+theorem splice_cont (t : ℕ) : Continuous (uncurry (splice t)) :=
+  ((cross_cont (tip t)).comp
+    (f:=fun x : Spin × Spin => (x.1.val,x.2.val))
+    (continuous_fst.subtype_val.prodMk continuous_snd.subtype_val)).subtype_mk _
+
+theorem splice_left (t : ℕ) (x y : Spin) :
+    splice t (gear (t+1)*x) y = twist (tip t).val 1 * splice t x y := by
+  apply Subtype.ext
+  rw [gear,degree_succ]
+  have hh := cross_turn (tip t) 1 0 x.val y.val
+  rw [zero_R,add_zero] at hh
+  exact hh
+
+theorem splice_right (t : ℕ) (x y : Spin) :
+    splice t x (gear (t+1)*y) = twist (tip t).val 1 * splice t x y := by
+  apply Subtype.ext
+  rw [gear,degree_succ]
+  have hh := cross_turn (tip t) 0 1 x.val y.val
+  rw [zero_R,zero_add] at hh
+  exact hh
+
+theorem roll_cont (t : ℕ) : Continuous (roll t) := lower_cont _
+theorem drop_cont (t : ℕ) : Continuous (drop t) := (lower_cont _).comp (roll_cont t)
+
+def rest (t : ℕ) (x : Panel) (b : Bool) (v : Socket) :=
+  if b then roll t (x (channel true v)) else
+    splice t (x (channel false v)) (x (bus (port v (t+1))))
+
+theorem rest_cont (t : ℕ) (b : Bool) (v : Socket) :
+    Continuous (fun x => rest t x b v) := by
+  cases b
+  · exact (splice_cont t).comp (f := fun x : Panel =>
+      (x (channel false v),x (bus (port v (t+1)))))
+      ((continuous_apply _).prodMk (continuous_apply _))
+  exact (roll_cont t).comp (continuous_apply (channel true v))
+
+end Katznelson.Watch
+end
+end
+
+/-! ## Covers.Relay -/
+
+/-! The guard recursion as a single map on a compact product. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Watch
+open Set Topology Filter Function Spin Iris Gears
+open scoped Quaternion
+
+def branch (t : ℕ) (g : Gates) (x : Panel) (b : Bool) (v : Socket) :=
+  feed (inside t) (g b v) (rest t x b v)
+
+def tap (t : ℕ) (g : Gates) (x : Panel) (u : Option ℕ) (i : Fin (width t)) : Spin :=
+  match u with
+  | none => branch t g x false ⟨t,i⟩
+  | some j => if block i = j then branch t g x true ⟨t,i⟩ else 1
+
+def main (u : Option ℕ) : Key := u.map Sum.inl
+
+def relay (t : ℕ) (g : Gates) (x : Panel) (u : Option ℕ) :=
+  (pack t).fuse (drop t (x (main u))) (tap t g x u)
+
+def step (t : ℕ) (g : Gates) (x : Panel) : Panel
+  | none => relay t g x none
+  | some (.inl u) => relay t g x (some u)
+  | some (.inr (b,v)) => (pack t).fuse (branch t g x b v) (fun _ => 1)
+
+@[simp] theorem step_channel (t : ℕ) (g : Gates) (x : Panel) (b : Bool) (v : Socket) :
+    step t g x (channel b v) = (pack t).fuse (branch t g x b v) (fun _ => 1) := rfl
+
+@[simp] theorem step_main (t : ℕ) (g : Gates) (x : Panel) (u : Option ℕ) :
+    step t g x (main u) = relay t g x u := by cases u <;> rfl
+
+end Katznelson.Watch
+end
+end
+
+/-! ## Covers.RelayCont -/
+
+/-! Continuity of the guard, including dormant sockets. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Watch
+open Set Topology Filter Function Spin Iris Gears
+open scoped Quaternion
+
+theorem branch_cont (t : ℕ) (b : Bool) (v : Socket) :
+    Continuous (fun x : Gates × Panel => branch t x.1 x.2 b v) :=
+  (feed_cont (inside t)).comp
+    (f := fun x : Gates × Panel => (x.1 b v,rest t x.2 b v))
+    (((continuous_apply v).comp ((continuous_apply b).comp continuous_fst)).prodMk
+      ((rest_cont t b v).comp continuous_snd))
+
+theorem tap_cont (t : ℕ) (u : Option ℕ) :
+    Continuous (fun x : Gates × Panel => tap t x.1 x.2 u) := by
+  apply continuous_pi
+  intro i
+  cases u with
+  | none => exact branch_cont t false ⟨t,i⟩
+  | some j =>
+    simp only [tap]
+    split
+    · exact branch_cont t true ⟨t,i⟩
+    exact continuous_const
+
+theorem relay_cont (t : ℕ) (u : Option ℕ) :
+    Continuous (fun x : Gates × Panel => relay t x.1 x.2 u) :=
+  (pack t).fuse_cont.comp
+    (f:=fun x : Gates × Panel => (drop t (x.2 (main u)),tap t x.1 x.2 u))
+    (((drop_cont t).comp ((continuous_apply (main u)).comp continuous_snd)).prodMk (tap_cont t u))
+
+theorem step_cont (t : ℕ) : Continuous (uncurry (step t)) := by
+  apply continuous_pi
+  rintro (_|(u|⟨b,v⟩))
+  · exact relay_cont t none
+  · exact relay_cont t (some u)
+  exact (pack t).fuse_cont.comp
+    (f:=fun x : Gates × Panel => (branch t x.1 x.2 b v,fun _ => 1))
+    ((branch_cont t b v).prodMk continuous_const)
+
+end Katznelson.Watch
+end
+end
+
+/-! ## Covers.GFlow -/
+
+/-! The two local laws for passing an ideal signal along the guard network. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Watch
+open Set Topology Filter Function Spin Iris Gears
+open scoped Quaternion
+open Filter
+
+structure Flow (p : ℕ → Panel) where
+  g : ℕ → Gates
+  s : ℕ → Panel
+  recurs : ∀ t k, s t k = step t (g t) (s (t+1)) k * p t k
+
+namespace Flow
+variable {p : ℕ → Panel} (x : Flow p)
+abbrev arm (t : ℕ) := branch t (x.g t) (x.s (t+1))
+abbrev line (t : ℕ) := tap t (x.g t) (x.s (t+1))
+
+theorem value (t : ℕ) (b : Bool) (v : Socket) :
+    x.s t (channel b v) =
+      (pack t).fuse (x.arm t b v) (fun _ => 1) * p t (channel b v) := x.recurs _ _
+
+theorem output (t : ℕ) (u : Option ℕ) :
+    x.s t (main u) = (pack t).fuse (drop t (x.s (t+1) (main u))) (x.line t u) * p t (main u) := by
+  rw [x.recurs,step_main]; rfl
+
+end Flow
+
+theorem backwards {P : ℕ → Prop} {n b : ℕ} (he : P b)
+    (h : ∀ t, n ≤ t → t < b → P (t+1) → P t) (hn : n ≤ b) : P n := by
+  suffices aux : ∀ j ≤ b, n ≤ j → P j from aux n hn le_rfl
+  intro j hj
+  induction hj using Nat.decreasingInduction with
+  | self => exact fun _ => he
+  | of_succ i hi ih => exact fun hn' => h i hn' hi (ih (by omega))
+
+theorem tailwards {P : ℕ → Prop} {n : ℕ} (he : ∀ᶠ t in atTop, P t)
+    (h : ∀ t, n ≤ t → P (t+1) → P t) : P n := by
+  obtain ⟨b,hb,hb'⟩ := (he.and (eventually_ge_atTop n)).exists
+  exact backwards hb (fun t ht _ => h t ht) hb'
+
+end Katznelson.Watch
+end
+end
+
+/-! ## Covers.Script -/
+
+/-! Linear bookkeeping on the answer side. The zero-reset support condition is stable under sums. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Answer
+open Set Topology Filter Function TopologicalSpace Spin Iris Routing Belief Belief.Law
+open scoped Quaternion
+
+abbrev Choice (S : Set Profile) := ℕ → S
+abbrev Locks := ℕ → Site → Spin
+abbrev EndLocks := ℕ → Spin
+
+variable {S : Set Profile} {P : Choice S} {r : Locks} {q : EndLocks}
+
+structure Path (P : Choice S) (r : Locks) (q : EndLocks) where
+  cfg : ℕ → Settings
+  x : ℕ → Ribbon S
+  d : ℕ → Spin
+  prob : ∀ t, (x t).prob = profile t (P t) (cfg t) (x (t+1))
+  amp : ∀ t v, (x t).lane v = (bank t (P t) (cfg t) (x (t+1))).lane v * (r t v).val
+  tail : ∀ t, d t = out t (P t) (cfg t) (x (t+1)) (d (t+1)) * q t
+
+structure Script where
+  lo : ℕ → ℤ
+  hi : ℕ → ℤ
+  dv : ℕ → Site → ℤ
+  root : ℕ → ℤ
+
+def Script.plus (a b : Script) : Script :=
+  ⟨a.lo+b.lo,a.hi+b.hi,a.dv+b.dv,a.root+b.root⟩
+
+namespace Path
+variable (x y : Path P r q) (a : Script)
+structure Exact : Prop where
+  high : ∀ t v, a.dv t v = a.dv (t+1) v + spark t (P t) v (a.hi t)
+  stop : ∀ t (v : Site), v.1 ≤ t → a.dv t v = 0 ∨ reset (P t) v (x.cfg t) = 0
+  low : ∀ t, a.lo t + a.dv t (t,true) = a.dv t (t,false)
+  result : ∀ t, a.root t = a.dv t (t,false) + a.root (t+1)
+  done : ∀ᶠ t in atTop, (∀ v, a.dv t v = 0) ∧ a.root t = 0
+
+def SameTail := ∀ᶠ t in atTop, y.x t = x.x t ∧ y.d t = x.d t
+
+def Runs := ∀ t, y.cfg t = change t (a.lo t) (a.hi t) (x.cfg t)
+
+variable {x y a} {b : Script}
+
+theorem Exact.plus (h : x.Exact a) (g : x.Exact b) : x.Exact (a.plus b) := by
+  constructor
+  · intro t v
+    simp only [Script.plus,Pi.add_apply]
+    rw [h.high t v,g.high t v]
+    unfold spark
+    split <;> abel
+  · intro t v hv
+    simp only [Script.plus,Pi.add_apply]
+    rcases h.stop t v hv with hh|hh
+    · rcases g.stop t v hv with hg|hg
+      · left; rw [hh,hg,add_zero]
+      exact Or.inr hg
+    exact Or.inr hh
+  · intro t
+    simp only [Script.plus,Pi.add_apply]
+    linarith [h.low t,g.low t]
+  · intro t
+    simp only [Script.plus,Pi.add_apply]
+    linarith [h.result t,g.result t]
+  filter_upwards [h.done,g.done] with t ha hb
+  simp only [Script.plus,Pi.add_apply,ha.1,ha.2,hb.1,hb.2,add_zero,and_self,implies_true]
+
+end Path
+
+end Katznelson.Answer
+end
+end
+
+/-! ## Covers.Correct -/
+
+/-! Checking a phase script all the way to the answer observable. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Answer
+open Set Topology Filter Function TopologicalSpace Spin Iris Routing Belief Belief.Law
+open scoped Quaternion
+
+variable {S : Set Profile} {P : Choice S} {r : Locks} {q : EndLocks}
+namespace Path
+variable {x y : Path P r q} {a b : Script}
+
+structure OK (x y : Path P r q) (a : Script) (t : ℕ) : Prop where
+  same : (y.x t).prob = (x.x t).prob
+  moved : ∀ v : Site, v.1 ≤ t → (y.x t).lane v = R (order t) (a.dv t v) ((x.x t).lane v)
+  answer : y.d t = twist (order t).val (a.root t) * x.d t
+
+theorem Exact.step (h : x.Exact a) (e : x.Runs y a) (t : ℕ)
+    (ih : OK x y a (t+1)) : OK x y a t := by
+  have hv (v : Site) (ha : v.1 ≤ t) :
+      V t (P t) (y.cfg t) (y.x (t+1)) v =
+        R (common t) (a.dv t v) (V t (P t) (x.cfg t) (x.x (t+1)) v) := by
+    rw [e t]
+    exact V_change _ _ ih.same (ih.moved v (Nat.le_succ_of_le ha)) (h.high t v) (h.stop t v ha)
+  constructor
+  · rw [y.prob,x.prob,e t]
+    exact same_profile _ _ _ _ _ ih.same
+  · intro v hv'
+    rw [y.amp,x.amp,bank_turn (hv v hv'),R_swap]
+  have hj : joint t (P t) (y.cfg t) (y.x (t+1)) =
+      R (lowerAt t) (a.dv t (t,false)) (joint t (P t) (x.cfg t) (x.x (t+1))) := by
+    simp only [e t] at hv ⊢
+    exact joint_turn (hv (t,false) le_rfl) (hv (t,true) le_rfl) (h.low t)
+  rw [y.tail,x.tail,out_turn hj ih.answer,h.result t,mul_assoc]
+
+theorem Exact.correct (h : x.Exact a) (e : x.Runs y a) (ht : x.SameTail y) (t : ℕ) :
+    OK x y a t := by
+  refine Watch.tailwards (P:=OK x y a) ?_ (fun i _ => h.step e i)
+  filter_upwards [h.done,ht] with j hj hh
+  exact ⟨by rw [hh.1], fun v _ => by rw [hh.1,hj.1,zero_R],
+    by rw [hh.2,hj.2,twist_zero,one_mul]⟩
+
+end Path
+
+end Katznelson.Answer
+end
+end
+
+/-! ## Covers.Delay -/
+
+/-! Decoding a zero from the common lag only needs the branch whose false amplitude vanishes. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Answer
+open Set Topology Filter Function TopologicalSpace Spin Iris Routing Belief Belief.Law
+open scoped Quaternion
+
+variable {S : Set Profile} {P : Choice S} {r : Locks} {q : EndLocks}
+namespace Path
+variable {x y : Path P r q} {a b : Script}
+
+def Delay (x y : Path P r q) (i : ℕ) :=
+  ∀ t, y.cfg t = change t (if t = i then -1 else 0) 0 (x.cfg t)
+
+theorem Delay.same (ht : x.SameTail y) {i : ℕ} (h : Delay x y i) (n : ℕ) :
+    y.x n = x.x n := by
+  apply Watch.tailwards (P:=fun t => y.x t = x.x t)
+  · exact Filter.Eventually.mono ht fun _ he => he.1
+  intro t _ ih
+  apply Subtype.ext
+  apply Prod.ext
+  · change (y.x t).prob = (x.x t).prob
+    rw [y.prob,x.prob,h t,ih]; exact same_profile _ _ _ _ _ rfl
+
+  funext v
+  change (y.x t).lane v = (x.x t).lane v
+  rw [y.amp,x.amp,h t,ih]
+  simp only [bank,Ribbon.lane,V,pole,Y,conditional,reset,change,Bud.act_head,
+    Bud.act_tail,zero_R]
+
+theorem Delay.late (ht : x.SameTail y) {i : ℕ} (h : Delay x y i) :
+    y.d (i+1) = x.d (i+1) := by
+  apply Watch.tailwards (P:=fun t => y.d t = x.d t)
+  · exact Filter.Eventually.mono ht fun _ he => he.2
+  intro t ht' ih
+  rw [y.tail,x.tail,ih,h.same ht (t+1),h t,ite_eq_right (by omega : t ≠ i),unchanged]
+
+theorem Delay.V_eq (ht : x.SameTail y) {i : ℕ} (h : Delay x y i) (v : Site) :
+    V i (P i) (y.cfg i) (y.x (i+1)) v = V i (P i) (x.cfg i) (x.x (i+1)) v := by
+  rw [h.same ht,h i]
+  simp only [V,pole,Y,conditional,reset,change,Bud.act_head,Bud.act_tail,zero_R]
+
+theorem no_false {i : ℕ} (hx : (x.x i).prob.mass (test (i,false)) = 0) :
+    V i (P i) (x.cfg i) (x.x (i+1)) (i,false) = 0 := by
+  rw [x.prob] at hx
+  exact norm_eq_zero.mp (sq_eq_zero_iff.mp ((V_norm _ _ _ _ _).trans hx))
+
+end Path
+
+end Katznelson.Answer
+end
+end
+
+/-! ## Covers.Decode -/
+
+/-! If the eventual bit is one, the unperturbed lag has a visible quarter turn. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Answer
+open Set Topology Filter Function TopologicalSpace Spin Iris Routing Belief Belief.Law
+open scoped Quaternion
+
+variable {S : Set Profile} {P : Choice S} {r : Locks} {q : EndLocks}
+namespace Path
+variable {x y : Path P r q} {a b : Script}
+
+theorem Delay.detect (ht : x.SameTail y) {i : ℕ} (h : Delay x y i)
+    (hx : (x.x i).prob.mass (test (i,false)) = 0) :
+    y.d 0 = twist (order 0).val (-1) * x.d 0 := by
+  have hv : joint i (P i) (y.cfg i) (y.x (i+1)) =
+      R (lowerAt i) (-1) (joint i (P i) (x.cfg i) (x.x (i+1))) := by
+    have ha := h.V_eq ht (i,false)
+    have hb := h.V_eq ht (i,true)
+    have hc := h i
+    rw [ite_eq_left rfl] at hc
+    rw [hc] at ha hb ⊢
+    apply joint_turn (b:=0) _ _ (add_zero _)
+    · rw [ha,no_false hx,R_zero]
+    rw [hb,zero_R]
+  have hd : y.d (i+1) = twist (order (i+1)).val 0 * x.d (i+1) := by
+    rw [h.late ht,twist_zero,one_mul]
+  apply Watch.backwards (P:=fun t => y.d t = twist (order t).val (-1) * x.d t)
+    (b:=i) _ _ (Nat.zero_le _)
+  · rw [y.tail,x.tail,out_turn hv hd,add_zero,mul_assoc]
+  intro t _ hj ih
+  have he : joint t (P t) (y.cfg t) (y.x (t+1)) =
+      R (lowerAt t) 0 (joint t (P t) (x.cfg t) (x.x (t+1))) := by
+    rw [h t,ite_eq_right hj.ne,unchanged,h.same ht,zero_R]
+  rw [y.tail,x.tail,out_turn he ih,zero_add,mul_assoc]
+
+end Path
+
+end Katznelson.Answer
+end
+end
+
+/-! ## Covers.GRoute -/
+
+/-! A single active socket in a bundle, and propagation from a fixed tail. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Watch
+open Set Topology Filter Function Spin Iris Gears
+open scoped Quaternion
+open Filter
+
+namespace Flow
+variable {p : ℕ → Panel} {x y : Flow p} {n j : ℕ} {u : Option ℕ} {v : Socket}
+
+def SameTail (x y : Flow p) := ∀ᶠ t in atTop, y.s t = x.s t
+
+theorem SameTail.fixed (h : SameTail x y) (hl : ∀ t ≥ n, y.line t u = x.line t u) :
+    y.s n (main u) = x.s n (main u) := by
+  apply tailwards (P := fun t => y.s t (main u) = x.s t (main u))
+  · exact Filter.Eventually.mono h fun _ he => congrFun he _
+  intro t ht he
+  rw [y.output,x.output,he,hl t ht]
+
+theorem SameTail.route (h : SameTail x y) (hn : n ≤ j)
+    (hl : ∀ t ≥ n, t ≠ j → y.line t u = x.line t u) {i : Fin (width j)}
+    (he : ∀ b, b ≠ i → y.line j u b = x.line j u b)
+    (hr : y.line j u i = tooth j * x.line j u i) :
+    y.s n (main u) = gear n * x.s n (main u) := by
+  have hs := h.fixed (u:=u) (n:=j+1) (fun t ht => hl t (by omega) (by omega))
+  apply backwards (P := fun t => y.s t (main u) = gear t * x.s t (main u)) (b:=j) _ _ hn
+  · rw [x.output,y.output,hs,← mul_assoc]
+    exact congrArg (· * p j (main u)) ((pack j).fuse_right 1 _ hr he)
+  intro t ht hj h'
+  rw [x.output,y.output,h',drop_eq,hl t ht hj.ne,← mul_assoc]
+  exact congrArg (· * p t (main u)) ((pack t).fuse_left 1 _ _)
+
+theorem arm_rotate {b : Bool} (he : y.arm n b v = tooth n * x.arm n b v) :
+    y.s n (channel b v) = gear n * x.s n (channel b v) := by
+  rw [y.value,x.value,he,← mul_assoc]
+  exact congrArg (· * p n (channel b v)) ((pack n).fuse_left 1 _ _)
+
+theorem arm_eq {b : Bool} (he : y.arm n b v = x.arm n b v) :
+    y.s n (channel b v) = x.s n (channel b v) := by rw [y.value,x.value,he]
+
+theorem arm_fill {b : Bool} (hg : y.g n b v = (x.g n b v).act (tip n) 1)
+    (he : (x.g n b v).tail = 0) : y.arm n b v = tooth n * x.arm n b v := by
+  unfold arm branch
+  rw [hg]
+  exact feed_full _ _ _ _ _ he
+
+end Flow
+
+end Katznelson.Watch
+end
+end
+
+/-! ## Covers.GArm -/
+
+/-! An unchanged branch and a branch carrying a turn, including a partially active local input. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Watch
+open Set Topology Filter Function Spin Iris Gears
+open scoped Quaternion
+open Filter
+
+namespace Flow
+variable {p : ℕ → Panel} {x y : Flow p} {n j : ℕ} {u : Option ℕ} {v : Socket}
+
+theorem SameTail.still (h : SameTail x y) {b : Bool}
+    (he : ∀ t ≥ n, y.g t b v = x.g t b v)
+    (hz : b = false → ∀ t ≥ n, y.s (t+1) (bus (port v (t+1))) =
+      x.s (t+1) (bus (port v (t+1)))) :
+    y.arm n b v = x.arm n b v := by
+  have hh : ∀ t ≥ n, y.s (t+1) (channel b v) = x.s (t+1) (channel b v) →
+      y.arm t b v = x.arm t b v := by
+    intro t ht eq
+    unfold arm branch
+    rw [he t ht]
+    cases b
+    · simp only [rest,Bool.false_eq_true,ite_false,hz rfl t ht,eq]
+    simp only [rest,ite_true,eq]
+
+  apply hh n le_rfl
+  refine tailwards (P := fun t => y.s t (channel b v) = x.s t (channel b v))
+    (Filter.Eventually.mono h fun _ e => congrFun e _) ?_
+  intro t ht ih
+  exact arm_eq (hh t (by omega) ih)
+
+theorem advance {b : Bool} (hn : n ≤ j)
+    (he : ∀ t ≥ n, t < j → y.g t b v = (x.g t b v).act (tip t) 1)
+    (hz : b = false → ∀ t ≥ n, t < j → y.s (t+1) (bus (port v (t+1))) =
+      x.s (t+1) (bus (port v (t+1))))
+    (hj : y.arm j b v = tooth j * x.arm j b v) :
+    y.arm n b v = tooth n * x.arm n b v := by
+  apply backwards (P:=fun t => y.arm t b v = tooth t * x.arm t b v) hj _ hn
+  intro t ht h' ih
+  have eq := arm_rotate ih
+  unfold arm branch
+  rw [he t ht h']
+  have hrest : rest t (y.s (t+1)) b v =
+      twist (tip t).val 1 * rest t (x.s (t+1)) b v := by
+    cases b
+    · simp only [rest,Bool.false_eq_true,ite_false,hz rfl _ ht h',eq,splice_left]
+    simp only [rest,ite_true,eq,roll_eq]
+  rw [hrest]
+  exact feed_turn _ _ _ _
+
+end Flow
+
+end Katznelson.Watch
+end
+end
+
+/-! ## Covers.GStroke -/
+
+/-! Single-branch motions, including their endpoint and supporting band. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Watch
+open Set Topology Filter Function Spin Iris Gears
+open scoped Quaternion
+open Filter
+
+namespace Flow
+variable {p : ℕ → Panel} {x y : Flow p} {n j : ℕ} {u : Option ℕ} {v : Socket}
+
+/-- The gate on the moving branch is turned even when only partially active. -/
+structure Stroke (x y : Flow p) (b : Bool) (v : Socket) (l : ℕ) : Prop where
+  longer : v.1 < l
+  root : ∀ t ≥ v.1, t < l → y.g t b v = (x.g t b v).act (tip t) 1
+  endAt : ∀ t ≥ l, y.g t b v = x.g t b v
+  other : ∀ w, w ≠ v → ∀ t ≥ w.1, y.g t b w = x.g t b w
+
+def Full (x : Flow p) (b : Bool) (v : Socket) (l : ℕ) :=
+  ∃ t, v.1 ≤ t ∧ t < l ∧ (x.g t b v).tail = 0
+
+def Quiet (x y : Flow p) (u : ℕ) := ∀ t, y.s t (bus u) = x.s t (bus u)
+
+theorem SameTail.hush (h : SameTail x y) (u : ℕ)
+    (he : ∀ w : Socket, block w.2 = u → ∀ t ≥ w.1, y.g t true w = x.g t true w) :
+    Quiet x y u := by
+  intro t
+  apply h.fixed (u:=some u)
+  intro j _
+  funext i
+  simp only [line,tap]
+  split
+  · rename_i hi
+    exact h.still (v:=⟨j,i⟩) (he ⟨j,i⟩ hi) (by simp)
+  rfl
+
+theorem Stroke.other_bus {l : ℕ} (h : SameTail x y) (s : Stroke x y true v l)
+    {u : ℕ} (hu : u ≠ block v.2) : Quiet x y u := by
+  apply h.hush
+  intro w hw
+  exact s.other _ (fun e => hu (hw.symm.trans (congrArg (fun z : Socket => block z.2) e)))
+
+end Flow
+
+end Katznelson.Watch
+end
+end
+
+/-! ## Covers.Earlier -/
+
+/-! The continuing early channel is unchanged at its endpoint. A full guard can erase any later change. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Watch
+open Set Topology Filter Function Spin Iris Gears
+open scoped Quaternion
+open Filter
+
+namespace Flow
+variable {p : ℕ → Panel} {x y : Flow p} {n j : ℕ} {u : Option ℕ} {v : Socket}
+
+variable {l : ℕ}
+
+def Isolated (x y : Flow p) (v : Socket) (l : ℕ) :=
+  ∀ u, u ≠ port v l → Quiet x y u
+
+theorem Isolated.ignore (h : Isolated x y v l) {t : ℕ} (ht : t+1 ≠ l) :
+    y.s (t+1) (bus (port v (t+1))) = x.s (t+1) (bus (port v (t+1))) :=
+  h _ (fun he => ht (port_eq he).2) _
+
+theorem Stroke.blocked (s : Stroke x y false v l) (h : Isolated x y v l)
+    (hf : Full x false v l) :
+    y.arm v.1 false v = tooth v.1 * x.arm v.1 false v := by
+  obtain ⟨t,ht,hl,hf⟩ := hf
+  exact advance ht (fun j hj hj' => s.root j hj (hj'.trans hl))
+    (fun _ _ _ h' => h.ignore (by omega)) (arm_fill (s.root t ht hl) hf)
+
+theorem Stroke.unchanged (ht : SameTail x y) (s : Stroke x y false v l)
+    (h : Isolated x y v l) : y.s l (channel false v) = x.s l (channel false v) :=
+  arm_eq (ht.still s.endAt (fun _ _ hi => h.ignore (by omega)))
+
+end Flow
+
+end Katznelson.Watch
+end
+end
+
+/-! ## Covers.Recent -/
+
+/-! The recent record rotates exactly its designated bus when one of its moving guards is full. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Watch
+open Set Topology Filter Function Spin Iris Gears
+open scoped Quaternion
+open Filter
+
+namespace Flow
+variable {p : ℕ → Panel} {x y : Flow p} {n j : ℕ} {u : Option ℕ} {v : Socket}
+
+theorem Stroke.recent {l : ℕ} (h : SameTail x y) (s : Stroke x y true v l)
+    (hf : Full x true v l) (hn : n ≤ v.1) :
+    y.s n (bus (block v.2)) = gear n * x.s n (bus (block v.2)) := by
+  obtain ⟨t,ht,hl,hf⟩ := hf
+  have hh := advance ht (fun j hj hj' => s.root j hj (hj'.trans hl)) (by simp)
+    (arm_fill (s.root t ht hl) hf)
+
+  apply h.route (u:=some (block v.2)) (i:=v.2) hn
+  · intro r _ he
+    funext b
+    simp only [line,tap]
+    split
+    · have hw : (⟨r,b⟩ : Socket) ≠ v := fun hk => he (congrArg Sigma.fst hk)
+      exact h.still (v:=⟨r,b⟩) (s.other _ hw) (by simp)
+    rfl
+  · intro b hb
+    simp only [line,tap]
+    split
+    · have hw : (⟨v.1,b⟩ : Socket) ≠ v := by
+        intro hk
+        exact hb (Fin.ext (congrArg (fun z : Socket => z.2.val) hk))
+      exact h.still (v:=⟨v.1,b⟩) (s.other _ hw) (by simp)
+    rfl
+  simpa only [line,tap,ite_true] using hh
+
+end Flow
+
+end Katznelson.Watch
+end
+end
+
+/-! ## Covers.Transfer -/
+
+/-! Injection from the late bus and propagation to the primary output. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Watch
+open Set Topology Filter Function Spin Iris Gears
+open scoped Quaternion
+open Filter
+
+namespace Flow
+variable {p : ℕ → Panel} {x y : Flow p} {n j : ℕ} {u : Option ℕ} {v : Socket}
+
+variable {l : ℕ}
+
+
+theorem Stroke.injected (ht : SameTail x y) (a : Stroke x y false v l)
+    (h : Isolated x y v l)
+    (hd : y.s l (bus (port v l)) = gear l * x.s l (bus (port v l))) :
+    y.arm v.1 false v = tooth v.1 * x.arm v.1 false v := by
+  cases l with
+  | zero => exact (Nat.not_lt_zero _ a.longer).elim
+  | succ m =>
+    have hl : v.1 ≤ m := Nat.le_of_lt_succ a.longer
+    apply advance hl (fun _ hu hu' => a.root _ hu (by omega))
+      (fun _ _ _ ht' => h.ignore (by omega))
+    have eq := a.unchanged ht h
+    unfold arm branch
+    rw [a.root _ hl (Nat.lt_succ_self _)]
+    simp only [rest,Bool.false_eq_true,ite_false,eq,hd,splice_right]
+    exact feed_turn _ _ _ _
+
+theorem Stroke.publish (ht : SameTail x y) (a : Stroke x y false v l)
+    (h : Isolated x y v l) (he : y.arm v.1 false v = tooth v.1 * x.arm v.1 false v) :
+    y.s 0 none = gear 0 * x.s 0 none := by
+  have still (w : Socket) (hw : w ≠ v) : y.arm w.1 false w = x.arm w.1 false w :=
+    ht.still (a.other _ hw) (fun _ _ _ => h _ (fun hu => hw (port_eq hu).1) _)
+  apply ht.route (u:=none) (i:=v.2) (Nat.zero_le _)
+  · intro t _ hv
+    funext b
+    exact still ⟨t,b⟩ (fun eq => hv (congrArg Sigma.fst eq))
+  · intro b hb
+    exact still ⟨v.1,b⟩ (fun eq => hb (Fin.ext (congrArg (fun z : Socket => z.2.val) eq)))
+  exact he
+
+end Flow
+
+end Katznelson.Watch
+end
+end
+
+/-! ## Covers.Full -/
+
+/-! Two-record and single-record guard alternatives. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Watch
+open Set Topology Filter Function Spin Iris Gears
+open scoped Quaternion
+open Filter
+
+namespace Flow
+variable {p : ℕ → Panel} {x y : Flow p} {n j : ℕ} {u : Option ℕ} {v : Socket}
+
+theorem paired {v w : Socket} {l k : ℕ} (ht : SameTail x y)
+    (a : Stroke x y false v l) (d : Stroke x y true w k) (hl : l < w.1)
+    (hi : block w.2 = port v l) (hf : Full x false v l ∨ Full x true w k) :
+    y.s 0 none = gear 0 * x.s 0 none := by
+  have h : Isolated x y v l := fun _ hu => d.other_bus ht (by rw [hi]; exact hu)
+  apply a.publish ht h
+  rcases hf with hf|hf
+  · exact a.blocked h hf
+  apply a.injected ht h
+  rw [← hi]
+  exact d.recent ht hf hl.le
+
+theorem single {l : ℕ} (ht : SameTail x y) (a : Stroke x y false v l)
+    (d : ∀ t w, y.g t true w = x.g t true w) (hf : Full x false v l) :
+    y.s 0 none = gear 0 * x.s 0 none := by
+  have h : Isolated x y v l := fun u _ => ht.hush u (fun w _ t _ => d t w)
+  exact a.publish ht h (a.blocked h hf)
+
+end Flow
+
+end Katznelson.Watch
+end
+end
+
+/-! ## Covers.WeightsCont -/
+
+/-! Continuity of the scalar and pole data. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Answer
+open Set Topology Filter Function TopologicalSpace Spin Iris Routing Belief Belief.Law
+open scoped Quaternion
+
+variable {S : Set Profile} (t : ℕ) (p : S)
+
+theorem conditional_cont :
+    Continuous (uncurry (conditional (S:=S) t)) :=
+  (biased_cont (question t)).comp
+    (f := fun u : Settings × Ribbon S => (u.2.prob,u.1.2.2))
+    ((Ribbon.prob_cont.comp continuous_snd).prodMk continuous_fst.snd.snd)
+
+theorem profile_cont :
+    Continuous (uncurry (profile t p)) :=
+  (blend_cont p).comp
+    (f := fun u : Settings × Ribbon S => (u.1.2.1,conditional t u.1 u.2))
+    (continuous_fst.snd.fst.prodMk (conditional_cont t))
+
+theorem pole_cont (v : Site) : Continuous (pole t p v) := by
+  have h : Continuous (fun s : Settings => s.2.1.head) :=
+    Bud.head_cont.comp continuous_snd.fst
+  unfold pole
+  split
+  · exact h
+  exact h.norm.smul continuous_const
+
+theorem reset_cont (v : Site) : Continuous (reset p v) := by
+  unfold reset
+  split
+  · exact (Bud.tail_cont.comp continuous_snd.fst).smul continuous_const
+  exact continuous_const
+
+end Katznelson.Answer
+end
+end
+
+/-! ## Covers.SignalsCont -/
+
+/-! Continuity of both outputs, using only the valid state space for rescaling. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Answer
+open Set Topology Filter Function TopologicalSpace Spin Iris Routing Belief Belief.Law
+open scoped Quaternion
+
+variable {S : Set Profile} (t : ℕ) (p : S)
+
+theorem Y_cont (v : Site) : Continuous (fun u : Settings × Ribbon S => Y t u.1 u.2 v) :=
+  alter_cont (X:=Settings × Ribbon S) (z:=fun u => u.2.lane v) (w:=fun u => (conditional t u.1 u.2).mass (test v))
+    ((Ribbon.lane_cont v).comp continuous_snd) ((Law.eval _).comp (conditional_cont t))
+    (fun u => ((conditional t u.1 u.2).bound _).1) (fun u => bounded t v u.1 u.2)
+
+theorem V_cont (v : Site) : Continuous (fun u : Settings × Ribbon S => V t p u.1 u.2 v) :=
+  (merge_cont (common t)).comp
+    (f := fun u : Settings × Ribbon S =>
+      (reset p v u.1,Iris.cross (before t) (Y t u.1 u.2 v) (pole t p v u.1)))
+    (((reset_cont p v).comp continuous_fst).prodMk
+      ((cross_cont (before t)).comp
+        (f:=fun u : Settings × Ribbon S => (Y t u.1 u.2 v,pole t p v u.1))
+        ((Y_cont t v).prodMk ((pole_cont t p v).comp continuous_fst))))
+
+theorem bank_cont : Continuous (uncurry (bank t p)) :=
+  ((profile_cont t p).prodMk (continuous_pi fun v =>
+    (pad_cont (order t)).comp ((pad_cont (lowerAt t)).comp (V_cont t p v)))).subtype_mk _
+
+theorem joint_cont : Continuous (uncurry (joint t p)) :=
+  (merge_cont (lowerAt t)).comp
+    (f:=fun u : Settings × Ribbon S =>
+      (V t p u.1 u.2 (t,false),(rot u.1.1).val * V t p u.1 u.2 (t,true)))
+    ((V_cont t p _).prodMk (((rot_cont.comp continuous_fst.fst).subtype_val).mul (V_cont t p _)))
+
+theorem out_cont : Continuous (fun u : (Settings × Ribbon S) × Spin =>
+    out t p u.1.1 u.1.2 u.2) :=
+  ((cross_cont (order t)).comp
+    (f:=fun u : (Settings × Ribbon S) × Spin =>
+      (joint t p u.1.1 u.1.2,pad (lowerAt t) (pad (common t) (pad (before t) u.2.val))))
+    (((joint_cont t p).comp continuous_fst).prodMk
+      ((pad_cont (lowerAt t)).comp ((pad_cont (common t)).comp
+        ((pad_cont (before t)).comp continuous_snd.subtype_val))))).subtype_mk _
+
+end Katznelson.Answer
+end
+end
+
+/-! ## Covers.Stage -/
+
+/-! One continuous state update. The right multipliers act on all outgoing coordinates. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Stages
+open Set Topology Filter Function TopologicalSpace Spin Iris Belief Answer Watch
+open scoped Quaternion
+
+abbrev State (S : Set Profile) := (Ribbon S × Spin) × Panel
+abbrev Slot := Option Site ⊕ Key
+abbrev Locks := Slot → Spin
+abbrev Raw := Settings × Gates
+abbrev Input := Raw × Locks
+
+abbrev answer (k : Locks) (v : Site) := k (.inl (some v))
+abbrev top (k : Locks) := k (.inl none)
+abbrev guard (k : Locks) (v : Key) := k (.inr v)
+
+variable {S : Set Profile}
+abbrev prob (z : State S) := z.1.1.prob
+
+def charge (k : Locks) (x : Ribbon S) : Ribbon S :=
+  ⟨(x.prob,fun v => x.lane v * (answer k v).val), fun v => by
+    change ‖x.lane v * (answer k v).val‖^2 = x.prob.mass (Answer.test v)
+    rw [norm_mul,Spin.norm,mul_one,x.rule]⟩
+
+def paint (k : Locks) (x : State S) : State S :=
+  ((charge k x.1.1,x.1.2 * top k),fun v => x.2 v * guard k v)
+
+def start (t : ℕ) (p : S) (c : Raw) (z : State S) : State S :=
+  ((bank t p c.1 z.1.1, out t p c.1 z.1.1 z.1.2),Watch.step t c.2 z.2)
+
+def stage (t : ℕ) (p : S) (a : Input) (z : State S) := paint a.2 (start t p a.1 z)
+
+instance lawMetric : MetrizableSpace (Law S) := by
+  let _ := metrizableSpaceMetric Weight
+  exact inferInstanceAs (MetrizableSpace {x : Weight // Legal S x})
+
+instance ribbonMetric : MetrizableSpace (Ribbon S) := by
+  let _ := metrizableSpaceMetric (Law S × Threads)
+  exact inferInstanceAs (MetrizableSpace {x : Law S × Threads // valid x})
+
+set_option synthInstance.maxSize 512 in
+theorem state_metric : MetrizableSpace (State S) := inferInstance
+set_option synthInstance.maxSize 512 in
+theorem input_metric : MetrizableSpace Input := inferInstance
+
+end Katznelson.Stages
+end
+end
+
+/-! ## Covers.StageCont -/
+
+/-! Continuity of the state-space recursion at all the ranks. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Stages
+open Set Topology Filter Function TopologicalSpace Spin Iris Belief Answer Watch
+open scoped Quaternion
+
+variable {S : Set Profile}
+
+theorem charge_cont : Continuous (uncurry (charge (S:=S))) :=
+  ((Ribbon.prob_cont.comp continuous_snd).prodMk (continuous_pi fun v =>
+    ((Ribbon.lane_cont v).comp continuous_snd).mul
+      ((continuous_apply (Sum.inl (some v) : Slot)).comp continuous_fst).subtype_val)).subtype_mk _
+
+theorem paint_cont : Continuous (uncurry (paint (S:=S))) :=
+  ((charge_cont.comp (f:=fun u : Locks × State S => (u.1,u.2.1.1))
+    (continuous_fst.prodMk continuous_snd.fst.fst)).prodMk
+    (continuous_snd.fst.snd.mul ((continuous_apply (.inl none : Slot)).comp
+      continuous_fst))).prodMk
+    (continuous_pi fun v => ((continuous_apply v).comp continuous_snd.snd).mul
+      ((continuous_apply (.inr v : Slot)).comp continuous_fst))
+
+theorem start_cont (t : ℕ) (p : S) : Continuous (uncurry (start t p)) :=
+  (((bank_cont t p).comp (f:=fun u : Raw × State S => (u.1.1,u.2.1.1))
+    (continuous_fst.fst.prodMk continuous_snd.fst.fst)).prodMk
+    ((out_cont t p).comp (f:=fun u : Raw × State S => ((u.1.1,u.2.1.1),u.2.1.2))
+      ((continuous_fst.fst.prodMk continuous_snd.fst.fst).prodMk continuous_snd.fst.snd))).prodMk
+    ((Watch.step_cont t).comp (f:=fun u : Raw × State S => (u.1.2,u.2.2))
+      (continuous_fst.snd.prodMk continuous_snd.snd))
+
+theorem stage_cont (t : ℕ) (p : S) : Continuous (uncurry (stage t p)) :=
+  paint_cont.comp (f:=fun u : Input × State S => (u.1.2,start t p u.1.1 u.2))
+    (continuous_fst.snd.prodMk ((start_cont t p).comp
+      (f:=fun u : Input × State S => (u.1.1,u.2)) (continuous_fst.fst.prodMk continuous_snd)))
+
+end Katznelson.Stages
+end
+end
+
+/-! ## Covers.Strip -/
+
+/-! Two checked recursions extracted from one trajectory of the coupled update. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Stages
+open Set Topology Filter Function TopologicalSpace Spin Iris Belief Answer Watch
+open scoped Quaternion
+
+variable {S : Set Profile}
+def see (z : State S) : Spin × Spin := (z.2 none,z.1.2)
+
+theorem see_cont : Continuous (see (S:=S)) :=
+  ((continuous_apply none).comp continuous_snd).prodMk continuous_fst.snd
+
+structure Strip (P : Choice S) (k : ℕ → Locks) where
+  c : ℕ → Raw
+  z : ℕ → State S
+  eqn : ∀ t, z t = stage t (P t) (c t,k t) (z (t+1))
+
+namespace Strip
+variable {P : Choice S} {k : ℕ → Locks} (x : Strip P k)
+
+def view := see (x.z 0)
+
+def G : Flow (fun t => guard (k t)) where
+  g := fun t => (x.c t).2
+  s := fun t => (x.z t).2
+  recurs t v := congrFun (congrArg Prod.snd (x.eqn t)) v
+
+def D : Answer.Path P (fun t => answer (k t)) (fun t => top (k t)) where
+  cfg := fun t => (x.c t).1
+  x := fun t => (x.z t).1.1
+  d := fun t => (x.z t).1.2
+  prob t := congrArg prob (x.eqn t)
+  amp t v := congrArg (fun z : State S => z.1.1.lane v) (x.eqn t)
+  tail t := congrArg (fun z : State S => z.1.2) (x.eqn t)
+
+def Same (x y : Strip P k) := ∀ᶠ t in atTop, y.z t = x.z t
+
+theorem Same.G {x y : Strip P k} (h : x.Same y) : x.G.SameTail y.G :=
+  Filter.Eventually.mono h fun _ he => congrArg Prod.snd he
+
+theorem Same.D {x y : Strip P k} (h : x.Same y) : x.D.SameTail y.D :=
+  Filter.Eventually.mono h fun _ he =>
+    ⟨congrArg (fun z : State S => z.1.1) he,congrArg (fun z : State S => z.1.2) he⟩
+
+end Strip
+
+end Katznelson.Stages
+end
+end
+
+/-! ## Covers.Recast -/
+
+/-! Replace finitely many controls and keep the same entire tail. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Stages
+open Set Topology Filter Function TopologicalSpace Spin Iris Belief Answer Watch
+open scoped Quaternion
+
+variable {S : Set Profile} {P : Choice S} {k : ℕ → Locks}
+
+namespace Strip
+variable (x : Strip P k)
+
+theorem replace (c : ℕ → Raw) (hc : c =ᶠ[atTop] x.c) :
+    ∃ y, x.Same y ∧ y.c = c := by
+  obtain ⟨n,hn⟩ := eventually_atTop.1 hc
+  let z : ℕ → ℕ → State S := Nat.rec x.z (fun _ Z t => stage t (P t) (c t,k t) (Z (t+1)))
+  let w (t : ℕ) := z (n-t) t
+  have hs (t : ℕ) (ht : n ≤ t) : w t = x.z t := by
+    unfold w
+    rw [Nat.sub_eq_zero_of_le ht]
+    rfl
+
+  have hr (t : ℕ) : w t = stage t (P t) (c t,k t) (w (t+1)) := by
+    by_cases h : n ≤ t
+    · rw [hs _ h,hs _ (by omega),show c t = x.c t from hn t h,x.eqn t]
+    unfold w
+    rw [show n-t = n-(t+1)+1 by omega]
+  exact ⟨⟨c,w,hr⟩,eventually_atTop.2 ⟨n,hs⟩,rfl⟩
+end Strip
+
+end Katznelson.Stages
+end
+end
+
+/-! ## Covers.Route -/
+
+/-! A high step contributes one turn to the opposite answer. The signed low step cancels or completes it. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Answer
+open Set Topology Filter Function TopologicalSpace Spin Iris Routing Belief Belief.Law
+open scoped Quaternion
+
+variable {S : Set Profile} {P : Choice S} {r : Locks} {q : EndLocks}
+namespace Path
+variable {x y : Path P r q} {a b : Script}
+
+def route (i l : ℕ) (a : Bool) : Script where
+  lo t := if t = i then (if a then 1 else -1) else 0
+  hi t := if t = l then 1 else 0
+  dv t v := if t ≤ l ∧ v.1 = i ∧ v.2 ≠ a then 1 else 0
+  root t := if t ≤ i ∧ a then 1 else 0
+
+def Safe (x : Path P r q) (i l : ℕ) (a : Bool) :=
+  ∀ t ≥ i, t < l → (P t).val (ask i) ≠ a → (x.cfg t).2.1.tail = 0
+
+theorem Safe.exact {i l : ℕ} {a : Bool} (hl : i < l) (hi : role l = i)
+    (hp : (P l).val (ask i) = a) (hs : Safe x i l a) : x.Exact (route i l a) := by
+  constructor
+  · intro t v
+    simp only [route,spark]
+    by_cases ht : t = l
+    · subst t
+      by_cases hv : v.1 = i
+      · simp [hi,hv,hp,ne_comm]
+      simp [hi,hv,Ne.symm hv]
+    have he : t ≤ l ↔ t+1 ≤ l := by omega
+    simp [ht,he]
+  · intro t v hv
+    simp only [route]
+    split
+    · right
+      rename_i hh
+      obtain ⟨hl',hi',ha⟩ := hh
+      unfold reset
+      split
+      · rename_i hu
+        rw [hi'] at hu
+        have hn : (P t).val (ask i) ≠ a := fun h => ha (hu.symm.trans h)
+        have ht : t ≠ l := fun he => hn (he.symm ▸ hp)
+        rw [hs t (hi' ▸ hv) (hl'.lt_of_ne ht) hn,zero_smul]
+      rfl
+    exact Or.inl rfl
+  · intro t
+    by_cases he : t = i
+    · cases a <;> simp [route,he,hl.le]
+    simp [route,he]
+  · intro t
+    cases a
+    · simp [route]
+    by_cases h : t = i
+    · simp [route,h,hl.le]
+    have he : t ≤ i ↔ t+1 ≤ i := by omega
+    simp [route,h,he]
+  filter_upwards [eventually_gt_atTop l] with t ht
+  simp [route,ht.not_ge,(hl.trans ht).not_ge]
+
+end Path
+
+end Katznelson.Answer
+end
+end
+
+/-! ## Covers.Interval -/
+
+/-! An interval carries its signed phase instructions and the socket that can interrupt them. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Stages
+open Set Topology Filter Function TopologicalSpace Spin Iris Belief Answer Watch
+open scoped Quaternion
+open Routing
+
+structure Interval where
+  v : Socket
+  l : ℕ
+  bit : Bool
+  lt : v.1 < l
+  role : Routing.role l = v.1
+
+namespace Interval
+variable (a : Interval)
+abbrev i := a.v.1
+abbrev script := Answer.Path.route a.i a.l a.bit
+
+def armed (t : ℕ) := a.i ≤ t ∧ t < a.l
+def within (t : ℕ) := a.i ≤ t ∧ t ≤ a.l
+
+def paintGate (t : ℕ) (g : Gates) : Gates := by
+  classical
+  exact fun b v => if a.armed t ∧ b = a.bit ∧ v = a.v then
+    (g b v).act (tip t) 1 else g b v
+
+theorem lo_out {t : ℕ} (h : ¬a.within t) : a.script.lo t = 0 := by
+  have hh : t ≠ a.i := fun e => h ⟨e.ge,e.le.trans a.lt.le⟩
+  simp [script,Answer.Path.route,hh]
+
+theorem hi_out {t : ℕ} (h : ¬a.within t) : a.script.hi t = 0 := by
+  have hh : t ≠ a.l := fun e => h ⟨a.lt.le.trans e.ge,e.le⟩
+  simp [script,Answer.Path.route,hh]
+
+theorem gate_out {t : ℕ} (h : ¬a.within t) (g : Gates) :
+    a.paintGate t g = g := by
+  have hh : ¬a.armed t := fun h' => h ⟨h'.1,h'.2.le⟩
+  funext b v
+  simp [paintGate,hh]
+
+def clear (t : ℕ) (g : Gates) := a.armed t → (g a.bit a.v).tail ≠ 0
+
+variable {S : Set Profile}
+def ready (p : S) (t : ℕ) (c : Raw) :=
+  a.armed t → p.val (ask a.i) ≠ a.bit → (c.2 a.bit a.v).tail ≠ 0 → c.1.2.1.tail = 0
+
+end Interval
+
+end Katznelson.Stages
+end
+end
+
+/-! ## Covers.Allowance -/
+
+/-! A backward error bound independent of the length of the modified interval. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Stages
+open Set Topology Filter Function TopologicalSpace Spin Iris Belief Answer Watch
+open scoped Quaternion
+
+scoped instance rawmetric : MetricSpace Raw := metrizableSpaceMetric Raw
+
+variable {S : Set Profile} {P : Choice S} {k : ℕ → Locks}
+    {ε : ℝ}
+
+structure Accuracy (P : Choice S) (ε : ℝ) where
+  δ : ℕ → ℝ
+  pos : ∀ t, 0 < δ t
+  result : ∀ {k} (x y : Strip P k), x.Same y → (∀ t, dist (x.c t) (y.c t) < δ t) →
+    dist x.view y.view < ε
+
+abbrev Positive := {d : ℝ // 0 < d}
+
+theorem mod_cont {X Y : Type} [MetricSpace X] [CompactSpace X] [MetricSpace Y]
+    {f : X → Y} (h : Continuous f) (r : ℝ) (hr : 0 < r) :
+    ∃ d > 0, ∀ ⦃x y⦄, dist x y < d → dist (f x) (f y) < r :=
+  Metric.uniformContinuous_iff.mp (CompactSpace.uniformContinuous_of_continuous h) r hr
+
+theorem budget {X K A Y : Type} [MetricSpace X] [CompactSpace X]
+    [MetricSpace K] [CompactSpace K] [MetricSpace A] [CompactSpace A] [MetricSpace Y]
+    (f : ℕ → (A × K) → X → X) (g : X → Y)
+    (hf : ∀ t, Continuous (uncurry (f t))) (hg : Continuous g) (he : 0 < ε) :
+    ∃ δ : ℕ → ℝ, (∀ t, 0 < δ t) ∧
+    ∀ (k : ℕ → K) (a b : ℕ → A) (x y : ℕ → X),
+      (∀ t, x t = f t (a t,k t) (x (t+1))) →
+      (∀ t, y t = f t (b t,k t) (y (t+1))) →
+      (∀ᶠ t in atTop, y t = x t) → (∀ t, dist (a t) (b t) < δ t) →
+      dist (g (x 0)) (g (y 0)) < ε := by
+  obtain ⟨d,hd,hr⟩ := mod_cont hg ε he
+  choose e ep ew using fun t (r : Positive) => mod_cont (hf t) r.val r.property
+
+  let radii : ℕ → Positive := Nat.rec ⟨d,hd⟩ (fun t v => ⟨e t v,ep t v⟩)
+  refine ⟨fun t => (radii (t+1)).val,fun t => (radii (t+1)).property,?_⟩
+  intro k a b x y hx hy ht hc
+  apply hr
+  change dist (x 0) (y 0) < (radii 0).val
+  apply Watch.tailwards (P:=fun t => dist (x t) (y t) < (radii t).val)
+  · filter_upwards [show ∀ᶠ t in atTop, y t = x t from ht] with t hh
+    rw [hh,dist_self]
+    exact (radii _).property
+  intro t _ ih
+  rw [hx t,hy t]
+  have hw : dist ((a t,k t),x (t+1)) ((b t,k t),y (t+1)) < e t (radii t) := by
+    rw [Prod.dist_eq,Prod.dist_eq,dist_self]
+    exact max_lt (max_lt (hc t) (ep t _)) ih
+  exact ew t (radii t) hw
+
+theorem allowance (P : Choice S) (he : 0 < ε) : Nonempty (Accuracy P ε) := by
+  let _ := metrizableSpaceMetric Locks
+  let _ := metrizableSpaceMetric (State S)
+  obtain ⟨d,hd,hw⟩ := budget (X:=State S) (K:=Locks) (A:=Raw)
+    (fun t => stage t (P t)) see (fun t => stage_cont t (P t)) see_cont he
+  exact ⟨⟨d,hd,fun {_} x y => hw _ _ _ x.z y.z x.eqn y.eqn⟩⟩
+
+end Katznelson.Stages
+end
+end
+
+/-! ## Covers.Fits -/
+
+/-! Rankwise comparison hypotheses. The high signal is unrestricted at a full interruption. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Stages
+open Set Topology Filter Function TopologicalSpace Spin Iris Belief Answer Watch
+open scoped Quaternion
+open Routing
+
+variable {S : Set Profile} {P : Choice S} {k : ℕ → Locks}
+
+namespace Interval
+variable (a : Interval)
+
+def Fits (p : S) (t : ℕ) (c d : Raw) : Prop :=
+  d.2 = a.paintGate t c.2 ∧ a.ready p t c ∧
+    (a.clear t c.2 → d.1 = change t (a.script.lo t) (a.script.hi t) c.1)
+
+theorem Fits.outside {t : ℕ} {p : S} {c : Raw} (h : ¬a.within t) :
+    a.Fits p t c c := by
+  refine ⟨(a.gate_out h _).symm,fun ha => (h ⟨ha.1,ha.2.le⟩).elim,fun _ => ?_⟩
+  rw [a.lo_out h,a.hi_out h,unchanged]
+
+def Correct (P : Choice S) := (P a.l).val (ask a.i) = a.bit
+
+def Lit (x : Strip P k) := Watch.Flow.Full x.G a.bit a.v a.l
+
+variable {a} {x y : Strip P k}
+
+theorem Lit.clearAt (h : ¬a.Lit x) (t : ℕ) : a.clear t (x.c t).2 :=
+  fun h' e => h ⟨t,h'.1,h'.2,e⟩
+
+theorem cert (h : a.Correct P) (hn : ¬a.Lit x)
+    (hs : ∀ t, a.ready (P t) t (x.c t)) : x.D.Exact a.script :=
+  Answer.Path.Safe.exact a.lt a.role h (fun t ht hl hd =>
+    hs t ⟨ht,hl⟩ hd (Lit.clearAt hn t ⟨ht,hl⟩))
+
+theorem guard_cert (h : ∀ t w, (y.c t).2 a.bit w = a.paintGate t (x.c t).2 a.bit w) :
+    Watch.Flow.Stroke x.G y.G a.bit a.v a.l := by
+  refine ⟨a.lt,?_,?_,?_⟩
+  · intro t ht hl
+    exact (h t a.v).trans (ite_eq_left ⟨⟨ht,hl⟩,rfl,rfl⟩)
+  · intro t ht
+    exact (h t a.v).trans (ite_eq_right (fun hh => ht.not_gt hh.1.2))
+  intro w hw t _
+  exact (h t w).trans (ite_eq_right (fun hh => hw hh.2.2))
+
+end Interval
+
+end Katznelson.Stages
+end
+end
+
+/-! ## Covers.Together -/
+
+/-! Two disjoint intervals touch different families of guard inputs. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Stages
+open Set Topology Filter Function TopologicalSpace Spin Iris Belief Answer Watch
+open scoped Quaternion
+open Routing
+
+variable {S : Set Profile} {P : Choice S} {k : ℕ → Locks} {x y : Strip P k}
+
+namespace Interval
+
+variable {a d : Interval}
+
+structure Pair (a d : Interval) : Prop where
+  earlier : a.bit = false
+  later : d.bit = true
+  sep : a.l < d.i
+  matchBand : Gears.block d.v.2 = Watch.port a.v a.l
+
+def Tests (a d : Interval) (p : S) (t : ℕ) (c e : Raw) :=
+  if t ≤ a.l then a.Fits p t c e else d.Fits p t c e
+
+theorem Pair.both (h : Pair a d)
+    (he : ∀ t, Tests a d (P t) t (x.c t) (y.c t)) :
+    Flow.Stroke x.G y.G a.bit a.v a.l ∧ Flow.Stroke x.G y.G d.bit d.v d.l := by
+  constructor
+  · apply guard_cert
+    intro t w
+    have ht := he t
+    unfold Tests at ht
+    split at ht
+    · rw [ht.1]
+    rename_i h'
+    rw [ht.1,a.gate_out (fun hh => h' hh.2)]
+    simp [paintGate,h.earlier,h.later]
+  apply guard_cert
+  intro t w
+  have ht := he t
+  unfold Tests at ht
+  split at ht
+  · rename_i h'
+    rw [ht.1,d.gate_out (fun hh => (h'.trans_lt h.sep).not_ge hh.1)]
+    simp [paintGate,h.earlier,h.later]
+  rw [ht.1]
+
+theorem Pair.run (h : Pair a d) (he : ∀ t, Tests a d (P t) t (x.c t) (y.c t))
+    (ha : ¬ a.Lit x) (hd : ¬ d.Lit x) : x.D.Runs y.D (a.script.plus d.script) := by
+  intro t
+  change (y.c t).1 = change t _ _ (x.c t).1
+  have ht := he t
+  unfold Tests at ht
+  simp only [Script.plus,Pi.add_apply]
+  split at ht
+  · rename_i h'
+    have hh : ¬d.within t := fun hh => (h'.trans_lt h.sep).not_ge hh.1
+    rw [d.lo_out hh,d.hi_out hh,add_zero,add_zero]
+    exact ht.2.2 (Lit.clearAt ha _)
+  rename_i h'
+  have hh : ¬a.within t := fun hh => h' hh.2
+  rw [a.lo_out hh,a.hi_out hh,zero_add,zero_add]
+  exact ht.2.2 (Lit.clearAt hd _)
+
+end Interval
+end Katznelson.Stages
+end
+end
+
+/-! ## Covers.Circuit -/
+
+/-! Integral four-row certificates for the second sphere in Lemma 27.1. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Charts
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Eleven
+
+abbrev Row := ℤ × ℤ × ℤ
+
+def atV (r : Row) (x : Vec) : ℝ := r.1*x 0 + r.2.1*x 1 + r.2.2*x 2
+
+def det (a b c : Row) : ℤ :=
+  a.1 * (b.2.1*c.2.2 - b.2.2*c.2.1) - a.2.1 * (b.1*c.2.2 - b.2.2*c.1)
+    + a.2.2 * (b.1*c.2.1 - b.2.1*c.1)
+
+theorem dep (a b c d : Row) (x : Vec) :
+    (det b c d : ℝ) * atV a x - det a c d * atV b x +
+      det a b d * atV c x - det a b c * atV d x = 0 := by
+  unfold atV det
+  push_cast
+  ring
+
+def oriented (a b c d : Row) : Prop :=
+  0 < det b c d ∧ det a c d < 0 ∧ 0 < det a b d ∧ det a b c < 0
+
+instance oriDec (a b c d : Row) : Decidable (oriented a b c d) := by
+  unfold oriented; infer_instance
+
+theorem meet {a b c d : Row} (h : oriented a b c d) {x : Vec} (hx : UnitVec x) :
+    0 < atV a x ∨ 0 < atV b x ∨ 0 < atV c x ∨ 0 < atV d x := by
+  by_contra! hn
+  obtain ⟨ha,hb,hc,hd⟩ := h
+  have ha' : 0 < (det b c d : ℝ) := by exact_mod_cast ha
+  have hb' : (det a c d : ℝ) < 0 := by exact_mod_cast hb
+  have hc' : 0 < (det a b d : ℝ) := by exact_mod_cast hc
+  have hd' : (det a b c : ℝ) < 0 := by exact_mod_cast hd
+  have h₁ := mul_nonpos_of_nonneg_of_nonpos ha'.le hn.1
+  have h₂ := mul_nonneg_of_nonpos_of_nonpos hb'.le hn.2.1
+  have h₃ := mul_nonpos_of_nonneg_of_nonpos hc'.le hn.2.2.1
+  have h₄ := mul_nonneg_of_nonpos_of_nonpos hd'.le hn.2.2.2
+  have e := dep a b c d x
+  have ea : atV a x = 0 := (mul_eq_zero.mp (le_antisymm h₁ (by linarith))).resolve_left ha'.ne'
+  have eb : atV b x = 0 := (mul_eq_zero.mp (le_antisymm (by linarith) h₂)).resolve_left hb'.ne
+  have ec : atV c x = 0 := (mul_eq_zero.mp (le_antisymm h₃ (by linarith))).resolve_left hc'.ne'
+  have all (w : Row) : atV w x = 0 := by
+    have ew := dep a b c w x
+    simp only [ea,eb,ec,mul_zero,sub_zero,add_zero,zero_sub,neg_eq_zero] at ew
+    exact (mul_eq_zero.mp ew).resolve_left hd'.ne
+  have e₀ : x 0 = 0 := by simpa [atV] using all (1,0,0)
+  have e₁ : x 1 = 0 := by simpa [atV] using all (0,1,0)
+  have e₂ : x 2 = 0 := by simpa [atV] using all (0,0,1)
+  simp [UnitVec,e₀,e₁,e₂] at hx
+
+end Katznelson.Eleven.Charts
+end
+end
+
+/-! ## Covers.Boxes -/
+
+/-! Eleven normals and a library of positively spanning tetrahedra, checked by the kernel. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Charts
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Eleven
+
+abbrev Index := Fin 11
+abbrev Quad := Index × Index × Index × Index
+abbrev Code := Fin 31
+
+def row : Index → Row :=
+  ![(-21,13,-8),
+    (13,-20,11),
+    (-2,-21,15),
+    (18,19,-1),
+    (11,21,-11),
+    (-18,-18,5),
+    (-14,-20,-9),
+    (-25,-3,-8),
+    (24,4,8),
+    (5,23,-11),
+    (-23,-8,-8)]
+
+def boxes : Code → Quad :=
+  ![(8,6,1,0),
+    (9,8,7,1),
+    (9,8,7,6),
+    (8,9,6,2),
+    (9,10,8,2),
+    (7,5,4,2),
+    (9,5,4,2),
+    (5,4,3,2),
+    (4,5,2,0),
+    (2,4,1,0),
+    (3,4,1,0),
+    (3,6,1,0),
+    (7,8,6,0),
+    (5,4,3,1),
+    (8,9,6,5),
+    (3,7,1,0),
+    (10,3,2,1),
+    (8,6,5,0),
+    (10,4,3,2),
+    (3,10,1,0),
+    (7,8,5,4),
+    (5,8,4,0),
+    (8,10,1,0),
+    (9,7,1,0),
+    (9,10,1,0),
+    (5,6,4,3),
+    (10,9,2,1),
+    (6,5,3,0),
+    (9,10,4,2),
+    (7,9,2,1),
+    (9,10,8,7)]
+
+def Good (q : Quad) := oriented (row q.1) (row q.2.1) (row q.2.2.1) (row q.2.2.2)
+instance goodDec (q : Quad) : Decidable (Good q) := oriDec _ _ _ _
+
+set_option maxRecDepth 4000 in
+set_option maxHeartbeats 1600000 in
+theorem boxes_correct : ∀ k : Code, Good (boxes k) := by decide +kernel
+
+def hold (A : Index → Prop) (q : Quad) := A q.1 ∧ A q.2.1 ∧ A q.2.2.1 ∧ A q.2.2.2
+instance holdDec (A : Index → Prop) [DecidablePred A] (q : Quad) : Decidable (hold A q) := by
+  unfold hold; infer_instance
+
+theorem hits {y : Vec} (hy : UnitVec y) {A : Index → Prop} (k : Code)
+    (h : hold A (boxes k)) : ∃ i, A i ∧ 0 < atV (row i) y := by
+  rcases meet (boxes_correct k) hy with e|e|e|e
+  · exact ⟨_,h.1,e⟩
+  · exact ⟨_,h.2.1,e⟩
+  · exact ⟨_,h.2.2.1,e⟩
+  exact ⟨_,h.2.2.2,e⟩
+
+end Katznelson.Eleven.Charts
+end
+end
+
+/-! ## Covers.Cuts -/
+
+/-! An inversion at both endpoints of each interpolated sector suffices, even in case of ties. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Charts
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Eleven
+
+abbrev Level := Index → ℤ
+
+def side : Index → Bool :=
+  ![true,true,false,false,false,false,true,true,true,true,true]
+
+def separates (a b l : Level) (s : Bool) (i j : Index) :=
+  if side j = s then l i < l j else a j < a i ∧ b j < b i
+
+instance sepDec (a b l : Level) (s : Bool) (i j : Index) :
+    Decidable (separates a b l s i j) := by
+  unfold separates; infer_instance
+
+def Tests (a b l : Level) (s : Bool) (k : Code) (J : Index → Code) :=
+  hold (fun i => side i = s) (boxes k) ∧
+  ∀ i, side i = s → hold (separates a b l s i) (boxes (J i))
+
+instance testDec (a b l : Level) (s : Bool) (k : Code) (J : Index → Code) :
+    Decidable (Tests a b l s k J) := by
+  unfold Tests; infer_instance
+
+def Crosses (a b : Level) (s : Bool) : Prop :=
+  ∀ y, UnitVec y → ∃ i j, side i = s ∧ side j ≠ s ∧ 0 < atV (row i) y ∧
+    0 < atV (row j) y ∧ a j < a i ∧ b j < b i
+
+theorem crosses {a b l : Level} {s : Bool} {k : Code} {J : Index → Code}
+    (h : Tests a b l s k J) : Crosses a b s := by
+  classical
+  intro y hy
+  let F := Finset.univ.filter fun i => side i = s ∧ 0 < atV (row i) y
+  obtain ⟨u,hu⟩ := hits hy k h.1
+  have hF : F.Nonempty := ⟨u,Finset.mem_filter.mpr ⟨Finset.mem_univ _,hu⟩⟩
+  obtain ⟨i,hi,hm⟩ := F.exists_max_image l hF
+  obtain ⟨_,hi',ht⟩ := Finset.mem_filter.mp hi
+  obtain ⟨j,hj,ht'⟩ := hits hy (J i) (h.2 i hi')
+  unfold separates at hj
+  split at hj
+  · rename_i e
+    exact ((hm j (Finset.mem_filter.mpr ⟨Finset.mem_univ _,e,ht'⟩)).not_gt hj).elim
+  · rename_i e
+    exact ⟨i,j,hi',e,ht,ht',hj⟩
+
+def Bi (a b : Level) := Crosses a b true ∧ Crosses a b false
+
+end Katznelson.Eleven.Charts
+end
+end
+
+/-! ## Covers.Link -/
+
+/-! The piecewise-linear interpolation. Positive weights preserve a strict inversion shared by both ends. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Charts
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Eleven
+
+abbrev Values := Index → ℝ
+def lift (a : Level) (r : ℝ) : Values := fun i => r * a i
+
+def Safe (x : Values) :=
+  ∀ s : Bool, ∀ y, UnitVec y → ∃ i j, side i = s ∧ side j ≠ s ∧
+    0 < atV (row i) y ∧ 0 < atV (row j) y ∧ x j < x i
+
+theorem interp {a b : Level} (h : Bi a b) (u v : ℝ)
+    (hu : 0 ≤ u) (hv : 0 ≤ v) (hx : 0 < u+v) : Safe (lift a u + lift b v) := by
+  intro s y hy
+  have hh : Crosses a b s := by cases s; exact h.2; exact h.1
+  obtain ⟨i,j,hi,hj,h₁,h₂,e,f⟩ := hh y hy
+  refine ⟨i,j,hi,hj,h₁,h₂,?_⟩
+  have e' : (a j : ℝ) < a i := by exact_mod_cast e
+  have f' : (b j : ℝ) < b i := by exact_mod_cast f
+  simp only [Pi.add_apply,lift]
+  rcases hu.eq_or_lt with rfl|h'
+  · simp only [zero_mul,zero_add] at *
+    exact mul_lt_mul_of_pos_left f' hx
+  exact add_lt_add_of_lt_of_le (mul_lt_mul_of_pos_left e' h')
+    (mul_le_mul_of_nonneg_left f'.le hv)
+
+def Segments (g : ℝ → ℝ → Values) :=
+  ∃ L : Set (ℝ × ℝ), L.Finite ∧ ∀ (x y : ℝ) (i : Index),
+    ∃ p ∈ L, g x y i = p.1*x + p.2*y
+
+def Link (a b : Level) :=
+  ∃ g : ℝ → ℝ → Values, Continuous (uncurry g) ∧
+    (∀ x, 0 ≤ x → g x 0 = lift a x) ∧ (∀ y, 0 ≤ y → g 0 y = lift b y) ∧
+    (∀ x y : ℝ, 0 ≤ x → 0 ≤ y → 0 < x+y → Safe (g x y)) ∧ Segments g
+
+theorem piece {a b : Level} (h : Bi a b) : Link a b := by
+  refine ⟨fun x y => lift a x + lift b y,?_,?_,?_,interp h,?_⟩
+  · exact continuous_pi fun _ => (continuous_fst.mul continuous_const).add
+      (continuous_snd.mul continuous_const)
+  · intro x _; funext i; simp [lift]
+  · intro y _; funext i; simp [lift]
+  exact ⟨Set.range (fun i => ((a i : ℝ),(b i : ℝ))),finite_range _,fun x y i =>
+    ⟨_,⟨i,rfl⟩,by simp only [lift,Pi.add_apply];ring⟩⟩
+
+end Katznelson.Eleven.Charts
+end
+end
+
+/-! ## Covers.Swaps -/
+
+/-! The 58 heights from the printed order and adjacent swaps. Each edge has its own kernel-checked witness. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Charts
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Eleven
+
+def L0 : Level := ![-5,-4,-3,3,0,-2,-1,1,2,4,5]
+def L1 : Level := ![-4,-5,-3,3,0,-2,-1,1,2,4,5]
+def L2 : Level := ![-4,-5,-2,3,0,-3,-1,1,2,4,5]
+def L3 : Level := ![-4,-5,-2,3,1,-3,-1,0,2,4,5]
+def L4 : Level := ![-4,-5,-2,3,1,-3,0,-1,2,4,5]
+def L5 : Level := ![-4,-5,-2,3,0,-3,1,-1,2,4,5]
+def L6 : Level := ![-4,-5,-2,3,0,-3,2,-1,1,4,5]
+def L7 : Level := ![-4,-5,-2,3,0,-3,2,-1,1,5,4]
+def L8 : Level := ![-4,-5,-2,4,0,-3,2,-1,1,5,3]
+def L9 : Level := ![-4,-5,-2,4,0,-3,3,-1,1,5,2]
+def L10 : Level := ![-4,-5,-2,4,0,-3,3,-1,2,5,1]
+def L11 : Level := ![-4,-5,-2,4,1,-3,3,-1,2,5,0]
+def L12 : Level := ![-4,-5,-2,4,1,-3,3,0,2,5,-1]
+def L13 : Level := ![-4,-5,-1,4,1,-3,3,0,2,5,-2]
+def L14 : Level := ![-4,-5,-1,4,1,-2,3,0,2,5,-3]
+def L15 : Level := ![-3,-5,-1,4,1,-2,3,0,2,5,-4]
+def L16 : Level := ![-3,-4,-1,4,1,-2,3,0,2,5,-5]
+def L17 : Level := ![-2,-4,-1,4,1,-3,3,0,2,5,-5]
+def L18 : Level := ![-2,-3,-1,4,1,-4,3,0,2,5,-5]
+def L19 : Level := ![-2,-3,-1,4,0,-4,3,1,2,5,-5]
+def L20 : Level := ![-2,-3,0,4,-1,-4,3,1,2,5,-5]
+def L21 : Level := ![-1,-3,0,4,-2,-4,3,1,2,5,-5]
+def L22 : Level := ![-1,-3,0,4,-2,-4,3,2,1,5,-5]
+def L23 : Level := ![-1,-3,0,3,-2,-4,4,2,1,5,-5]
+def L24 : Level := ![-1,-3,0,2,-2,-4,4,3,1,5,-5]
+def L25 : Level := ![-1,-3,0,2,-2,-4,5,3,1,4,-5]
+def L26 : Level := ![-1,-3,0,2,-2,-4,5,4,1,3,-5]
+def L27 : Level := ![-1,-3,0,3,-2,-4,5,4,1,2,-5]
+def L28 : Level := ![-1,-3,0,3,-2,-4,5,4,2,1,-5]
+def L29 : Level := ![-1,-3,1,3,-2,-4,5,4,2,0,-5]
+def L30 : Level := ![0,-3,1,3,-2,-4,5,4,2,-1,-5]
+def L31 : Level := ![0,-3,1,3,-1,-4,5,4,2,-2,-5]
+def L32 : Level := ![0,-2,1,3,-1,-4,5,4,2,-3,-5]
+def L33 : Level := ![0,-2,1,3,-1,-3,5,4,2,-4,-5]
+def L34 : Level := ![0,-2,1,2,-1,-3,5,4,3,-4,-5]
+def L35 : Level := ![0,-2,2,1,-1,-3,5,4,3,-4,-5]
+def L36 : Level := ![1,-2,2,0,-1,-3,5,4,3,-4,-5]
+def L37 : Level := ![1,-2,2,-1,0,-3,5,4,3,-4,-5]
+def L38 : Level := ![1,-1,2,-2,0,-3,5,4,3,-4,-5]
+def L39 : Level := ![1,-1,2,-3,0,-2,5,4,3,-4,-5]
+def L40 : Level := ![1,-1,3,-3,0,-2,5,4,2,-4,-5]
+def L41 : Level := ![2,-1,3,-3,0,-2,5,4,1,-4,-5]
+def L42 : Level := ![2,-1,3,-3,1,-2,5,4,0,-4,-5]
+def L43 : Level := ![2,0,3,-3,1,-2,5,4,-1,-4,-5]
+def L44 : Level := ![2,0,3,-3,1,-1,5,4,-2,-4,-5]
+def L45 : Level := ![2,1,3,-3,0,-1,5,4,-2,-4,-5]
+def L46 : Level := ![2,1,3,-3,-1,0,5,4,-2,-4,-5]
+def L47 : Level := ![2,1,4,-3,-1,0,5,3,-2,-4,-5]
+def L48 : Level := ![3,1,4,-3,-1,0,5,2,-2,-4,-5]
+def L49 : Level := ![3,2,4,-3,-1,0,5,1,-2,-4,-5]
+def L50 : Level := ![3,2,4,-3,-1,1,5,0,-2,-4,-5]
+def L51 : Level := ![3,2,4,-3,0,1,5,-1,-2,-4,-5]
+def L52 : Level := ![4,2,3,-3,0,1,5,-1,-2,-4,-5]
+def L53 : Level := ![4,3,2,-3,0,1,5,-1,-2,-4,-5]
+def L54 : Level := ![5,3,2,-3,0,1,4,-1,-2,-4,-5]
+def L55 : Level := ![5,4,2,-3,0,1,3,-1,-2,-4,-5]
+def L56 : Level := ![5,4,3,-3,0,1,2,-1,-2,-4,-5]
+def L57 : Level := ![5,4,3,-3,0,2,1,-1,-2,-4,-5]
+
+theorem reverse : ∀ i, L57 i = -L0 i := by decide +kernel
+
+set_option maxRecDepth 4000
+set_option maxHeartbeats 1200000
+
+theorem step0 : Bi L0 L1 :=
+  ⟨(crosses (l:=L0) (k:=0) (J:=![1,2,0,0,0,0,4,6,6,7,7]) (by decide +kernel)),
+   (crosses (l:=L0) (k:=7) (J:=![0,0,10,0,11,10,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step1 : Bi L1 L2 :=
+  ⟨(crosses (l:=L1) (k:=0) (J:=![2,12,0,0,0,0,4,6,6,7,7]) (by decide +kernel)),
+   (crosses (l:=L1) (k:=7) (J:=![0,0,10,0,11,10,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step2 : Bi L2 L3 :=
+  ⟨(crosses (l:=L3) (k:=0) (J:=![2,12,0,0,0,0,4,4,6,7,7]) (by decide +kernel)),
+   (crosses (l:=L2) (k:=7) (J:=![0,0,10,0,11,9,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step3 : Bi L3 L4 :=
+  ⟨(crosses (l:=L3) (k:=0) (J:=![2,12,0,0,0,0,4,4,6,7,7]) (by decide +kernel)),
+   (crosses (l:=L3) (k:=7) (J:=![0,0,10,0,11,9,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step4 : Bi L4 L5 :=
+  ⟨(crosses (l:=L4) (k:=0) (J:=![2,12,0,0,0,0,4,3,6,7,7]) (by decide +kernel)),
+   (crosses (l:=L5) (k:=7) (J:=![0,0,10,0,15,9,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step5 : Bi L5 L6 :=
+  ⟨(crosses (l:=L5) (k:=0) (J:=![2,12,0,0,0,0,6,3,6,7,7]) (by decide +kernel)),
+   (crosses (l:=L5) (k:=7) (J:=![0,0,10,0,15,9,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step6 : Bi L6 L7 :=
+  ⟨(crosses (l:=L6) (k:=0) (J:=![2,12,0,0,0,0,6,3,6,7,7]) (by decide +kernel)),
+   (crosses (l:=L6) (k:=7) (J:=![0,0,10,0,15,9,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step7 : Bi L7 L8 :=
+  ⟨(crosses (l:=L8) (k:=0) (J:=![2,12,0,0,0,0,6,3,6,7,6]) (by decide +kernel)),
+   (crosses (l:=L7) (k:=7) (J:=![0,0,10,0,15,9,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step8 : Bi L8 L9 :=
+  ⟨(crosses (l:=L8) (k:=0) (J:=![2,12,0,0,0,0,6,3,6,7,6]) (by decide +kernel)),
+   (crosses (l:=L8) (k:=7) (J:=![0,0,10,0,15,9,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step9 : Bi L9 L10 :=
+  ⟨(crosses (l:=L9) (k:=0) (J:=![2,12,0,0,0,0,6,3,6,7,6]) (by decide +kernel)),
+   (crosses (l:=L9) (k:=7) (J:=![0,0,10,0,15,9,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step10 : Bi L10 L11 :=
+  ⟨(crosses (l:=L11) (k:=0) (J:=![2,12,0,0,0,0,6,3,6,7,3]) (by decide +kernel)),
+   (crosses (l:=L10) (k:=7) (J:=![0,0,10,0,15,9,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step11 : Bi L11 L12 :=
+  ⟨(crosses (l:=L11) (k:=0) (J:=![2,12,0,0,0,0,6,3,6,7,3]) (by decide +kernel)),
+   (crosses (l:=L11) (k:=7) (J:=![0,0,10,0,15,9,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step12 : Bi L12 L13 :=
+  ⟨(crosses (l:=L13) (k:=0) (J:=![2,12,0,0,0,0,6,3,6,7,14]) (by decide +kernel)),
+   (crosses (l:=L12) (k:=7) (J:=![0,0,10,0,15,9,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step13 : Bi L13 L14 :=
+  ⟨(crosses (l:=L14) (k:=0) (J:=![2,12,0,0,0,0,6,3,6,7,2]) (by decide +kernel)),
+   (crosses (l:=L13) (k:=7) (J:=![0,0,10,0,15,9,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step14 : Bi L14 L15 :=
+  ⟨(crosses (l:=L14) (k:=0) (J:=![2,12,0,0,0,0,6,3,6,7,2]) (by decide +kernel)),
+   (crosses (l:=L14) (k:=7) (J:=![0,0,10,0,15,9,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step15 : Bi L15 L16 :=
+  ⟨(crosses (l:=L15) (k:=0) (J:=![2,12,0,0,0,0,6,3,6,7,12]) (by decide +kernel)),
+   (crosses (l:=L15) (k:=7) (J:=![0,0,10,0,15,9,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step16 : Bi L16 L17 :=
+  ⟨(crosses (l:=L16) (k:=0) (J:=![2,12,0,0,0,0,6,3,6,7,0]) (by decide +kernel)),
+   (crosses (l:=L17) (k:=7) (J:=![0,0,10,0,15,16,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step17 : Bi L17 L18 :=
+  ⟨(crosses (l:=L17) (k:=0) (J:=![14,12,0,0,0,0,6,3,6,7,0]) (by decide +kernel)),
+   (crosses (l:=L18) (k:=7) (J:=![0,0,10,0,15,18,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step18 : Bi L18 L19 :=
+  ⟨(crosses (l:=L18) (k:=0) (J:=![14,17,0,0,0,0,6,3,6,7,0]) (by decide +kernel)),
+   (crosses (l:=L19) (k:=7) (J:=![0,0,10,0,19,18,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step19 : Bi L19 L20 :=
+  ⟨(crosses (l:=L19) (k:=0) (J:=![14,17,0,0,0,0,6,6,6,7,0]) (by decide +kernel)),
+   (crosses (l:=L19) (k:=7) (J:=![0,0,10,0,19,18,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step20 : Bi L20 L21 :=
+  ⟨(crosses (l:=L20) (k:=0) (J:=![14,17,0,0,0,0,6,6,6,7,0]) (by decide +kernel)),
+   (crosses (l:=L21) (k:=7) (J:=![0,0,19,0,16,18,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step21 : Bi L21 L22 :=
+  ⟨(crosses (l:=L21) (k:=0) (J:=![20,17,0,0,0,0,6,6,6,7,0]) (by decide +kernel)),
+   (crosses (l:=L21) (k:=7) (J:=![0,0,19,0,16,18,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step22 : Bi L22 L23 :=
+  ⟨(crosses (l:=L22) (k:=0) (J:=![20,17,0,0,0,0,6,6,5,7,0]) (by decide +kernel)),
+   (crosses (l:=L23) (k:=7) (J:=![0,0,19,22,16,18,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step23 : Bi L23 L24 :=
+  ⟨(crosses (l:=L23) (k:=0) (J:=![20,17,0,0,0,0,7,6,5,7,0]) (by decide +kernel)),
+   (crosses (l:=L24) (k:=7) (J:=![0,0,19,22,16,18,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step24 : Bi L24 L25 :=
+  ⟨(crosses (l:=L24) (k:=0) (J:=![20,17,0,0,0,0,7,7,5,7,0]) (by decide +kernel)),
+   (crosses (l:=L24) (k:=7) (J:=![0,0,19,22,16,18,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step25 : Bi L25 L26 :=
+  ⟨(crosses (l:=L25) (k:=0) (J:=![20,17,0,0,0,0,7,7,5,7,0]) (by decide +kernel)),
+   (crosses (l:=L25) (k:=7) (J:=![0,0,19,22,16,18,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step26 : Bi L26 L27 :=
+  ⟨(crosses (l:=L27) (k:=0) (J:=![20,17,0,0,0,0,7,7,5,5,0]) (by decide +kernel)),
+   (crosses (l:=L26) (k:=7) (J:=![0,0,19,22,16,18,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step27 : Bi L27 L28 :=
+  ⟨(crosses (l:=L27) (k:=0) (J:=![20,17,0,0,0,0,7,7,5,5,0]) (by decide +kernel)),
+   (crosses (l:=L27) (k:=7) (J:=![0,0,19,22,16,18,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step28 : Bi L28 L29 :=
+  ⟨(crosses (l:=L29) (k:=0) (J:=![20,17,0,0,0,0,7,7,5,20,0]) (by decide +kernel)),
+   (crosses (l:=L28) (k:=7) (J:=![0,0,19,22,16,18,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step29 : Bi L29 L30 :=
+  ⟨(crosses (l:=L29) (k:=0) (J:=![20,17,0,0,0,0,7,7,5,20,0]) (by decide +kernel)),
+   (crosses (l:=L29) (k:=7) (J:=![0,0,19,22,16,18,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step30 : Bi L30 L31 :=
+  ⟨(crosses (l:=L31) (k:=0) (J:=![20,17,0,0,0,0,7,7,5,17,0]) (by decide +kernel)),
+   (crosses (l:=L30) (k:=7) (J:=![0,0,19,22,16,18,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step31 : Bi L31 L32 :=
+  ⟨(crosses (l:=L31) (k:=0) (J:=![20,17,0,0,0,0,7,7,5,17,0]) (by decide +kernel)),
+   (crosses (l:=L31) (k:=7) (J:=![0,0,19,22,16,18,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step32 : Bi L32 L33 :=
+  ⟨(crosses (l:=L33) (k:=0) (J:=![20,17,0,0,0,0,7,7,5,0,0]) (by decide +kernel)),
+   (crosses (l:=L32) (k:=7) (J:=![0,0,19,22,16,18,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step33 : Bi L33 L34 :=
+  ⟨(crosses (l:=L33) (k:=0) (J:=![20,17,0,0,0,0,7,7,5,0,0]) (by decide +kernel)),
+   (crosses (l:=L34) (k:=7) (J:=![0,0,19,24,16,18,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step34 : Bi L34 L35 :=
+  ⟨(crosses (l:=L34) (k:=0) (J:=![20,17,0,0,0,0,7,7,7,0,0]) (by decide +kernel)),
+   (crosses (l:=L34) (k:=7) (J:=![0,0,19,24,16,18,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step35 : Bi L35 L36 :=
+  ⟨(crosses (l:=L35) (k:=0) (J:=![20,17,0,0,0,0,7,7,7,0,0]) (by decide +kernel)),
+   (crosses (l:=L36) (k:=7) (J:=![0,0,24,26,16,18,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step36 : Bi L36 L37 :=
+  ⟨(crosses (l:=L36) (k:=0) (J:=![25,17,0,0,0,0,7,7,7,0,0]) (by decide +kernel)),
+   (crosses (l:=L36) (k:=7) (J:=![0,0,24,26,16,18,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step37 : Bi L37 L38 :=
+  ⟨(crosses (l:=L37) (k:=0) (J:=![25,17,0,0,0,0,7,7,7,0,0]) (by decide +kernel)),
+   (crosses (l:=L38) (k:=7) (J:=![0,0,24,28,26,18,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step38 : Bi L38 L39 :=
+  ⟨(crosses (l:=L38) (k:=0) (J:=![25,27,0,0,0,0,7,7,7,0,0]) (by decide +kernel)),
+   (crosses (l:=L38) (k:=7) (J:=![0,0,24,28,26,18,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step39 : Bi L39 L40 :=
+  ⟨(crosses (l:=L40) (k:=0) (J:=![25,27,0,0,0,0,7,7,25,0,0]) (by decide +kernel)),
+   (crosses (l:=L39) (k:=7) (J:=![0,0,24,6,26,28,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step40 : Bi L40 L41 :=
+  ⟨(crosses (l:=L40) (k:=0) (J:=![25,27,0,0,0,0,7,7,25,0,0]) (by decide +kernel)),
+   (crosses (l:=L40) (k:=7) (J:=![0,0,22,6,26,28,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step41 : Bi L41 L42 :=
+  ⟨(crosses (l:=L42) (k:=0) (J:=![25,27,0,0,0,0,7,7,27,0,0]) (by decide +kernel)),
+   (crosses (l:=L41) (k:=7) (J:=![0,0,22,6,26,28,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step42 : Bi L42 L43 :=
+  ⟨(crosses (l:=L42) (k:=0) (J:=![25,27,0,0,0,0,7,7,27,0,0]) (by decide +kernel)),
+   (crosses (l:=L42) (k:=7) (J:=![0,0,22,6,26,28,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step43 : Bi L43 L44 :=
+  ⟨(crosses (l:=L44) (k:=0) (J:=![25,27,0,0,0,0,7,7,11,0,0]) (by decide +kernel)),
+   (crosses (l:=L43) (k:=7) (J:=![0,0,22,6,26,28,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step44 : Bi L44 L45 :=
+  ⟨(crosses (l:=L44) (k:=0) (J:=![25,27,0,0,0,0,7,7,11,0,0]) (by decide +kernel)),
+   (crosses (l:=L45) (k:=7) (J:=![0,0,22,6,4,28,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step45 : Bi L45 L46 :=
+  ⟨(crosses (l:=L45) (k:=0) (J:=![25,27,0,0,0,0,7,7,11,0,0]) (by decide +kernel)),
+   (crosses (l:=L45) (k:=7) (J:=![0,0,22,6,4,28,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step46 : Bi L46 L47 :=
+  ⟨(crosses (l:=L47) (k:=0) (J:=![25,27,0,0,0,0,7,25,11,0,0]) (by decide +kernel)),
+   (crosses (l:=L46) (k:=7) (J:=![0,0,22,6,4,4,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step47 : Bi L47 L48 :=
+  ⟨(crosses (l:=L47) (k:=0) (J:=![25,27,0,0,0,0,7,25,11,0,0]) (by decide +kernel)),
+   (crosses (l:=L47) (k:=7) (J:=![0,0,23,6,4,4,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step48 : Bi L48 L49 :=
+  ⟨(crosses (l:=L48) (k:=0) (J:=![25,27,0,0,0,0,7,27,11,0,0]) (by decide +kernel)),
+   (crosses (l:=L48) (k:=7) (J:=![0,0,23,6,4,4,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step49 : Bi L49 L50 :=
+  ⟨(crosses (l:=L50) (k:=0) (J:=![25,27,0,0,0,0,7,10,11,0,0]) (by decide +kernel)),
+   (crosses (l:=L49) (k:=7) (J:=![0,0,23,6,4,4,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step50 : Bi L50 L51 :=
+  ⟨(crosses (l:=L51) (k:=0) (J:=![25,27,0,0,0,0,7,11,11,0,0]) (by decide +kernel)),
+   (crosses (l:=L50) (k:=7) (J:=![0,0,23,6,4,4,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step51 : Bi L51 L52 :=
+  ⟨(crosses (l:=L51) (k:=0) (J:=![25,27,0,0,0,0,7,11,11,0,0]) (by decide +kernel)),
+   (crosses (l:=L52) (k:=7) (J:=![0,0,1,6,4,4,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step52 : Bi L52 L53 :=
+  ⟨(crosses (l:=L52) (k:=0) (J:=![7,27,0,0,0,0,7,11,11,0,0]) (by decide +kernel)),
+   (crosses (l:=L53) (k:=7) (J:=![0,0,30,6,4,4,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step53 : Bi L53 L54 :=
+  ⟨(crosses (l:=L53) (k:=0) (J:=![7,8,0,0,0,0,7,11,11,0,0]) (by decide +kernel)),
+   (crosses (l:=L53) (k:=7) (J:=![0,0,30,6,4,4,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step54 : Bi L54 L55 :=
+  ⟨(crosses (l:=L54) (k:=0) (J:=![7,8,0,0,0,0,8,11,11,0,0]) (by decide +kernel)),
+   (crosses (l:=L54) (k:=7) (J:=![0,0,30,6,4,4,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step55 : Bi L55 L56 :=
+  ⟨(crosses (l:=L56) (k:=0) (J:=![7,8,0,0,0,0,10,11,11,0,0]) (by decide +kernel)),
+   (crosses (l:=L55) (k:=7) (J:=![0,0,30,6,4,4,0,0,0,0,0]) (by decide +kernel))⟩
+
+theorem step56 : Bi L56 L57 :=
+  ⟨(crosses (l:=L57) (k:=0) (J:=![7,8,0,0,0,0,10,11,11,0,0]) (by decide +kernel)),
+   (crosses (l:=L56) (k:=7) (J:=![0,0,2,6,4,4,0,0,0,0,0]) (by decide +kernel))⟩
+
+end Katznelson.Eleven.Charts
+end
+end
+
+/-! ## Covers.Append -/
+
+/-! Concatenation on a quadrant and passage from the initial heights to their negatives. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Charts
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Eleven
+
+def join (f g : ℝ → ℝ → Values) (x y : ℝ) :=
+  if y ≤ x then f (x-y) y else g x (y-x)
+
+theorem append {a b c : Level} (ha : Link a b) (hb : Link b c) : Link a c := by
+  obtain ⟨f,hf,hf₀,hf₁,fs,A,hA,u⟩ := ha
+  obtain ⟨g,hg,hg₀,hg₁,gs,B,hB,v⟩ := hb
+  refine ⟨fun x y => join f g |x| |y|,?_,?_,?_,?_,?_⟩
+  · have h₁ : Continuous (fun p : ℝ × ℝ => f (|p.1|-|p.2|) |p.2|) :=
+      hf.comp ((continuous_fst.abs.sub continuous_snd.abs).prodMk continuous_snd.abs)
+    have h₂ : Continuous (fun p : ℝ × ℝ => g |p.1| (|p.2|-|p.1|)) :=
+      hg.comp (continuous_fst.abs.prodMk (continuous_snd.abs.sub continuous_fst.abs))
+    exact h₁.if_le h₂ continuous_snd.abs continuous_fst.abs (fun x h => by
+      rw [h,sub_self,hf₁ _ (abs_nonneg _),hg₀ _ (abs_nonneg _)])
+  · intro x hx
+    dsimp only
+    rw [join,abs_of_nonneg hx,abs_zero,ite_eq_left hx,sub_zero,hf₀ x hx]
+  · intro y hy
+    dsimp only
+    rw [join,abs_of_nonneg hy,abs_zero]
+    split
+    · next h => rw [le_antisymm h hy,sub_zero,hf₁ _ le_rfl]; ext; simp [lift]
+    exact (by rw [sub_zero,hg₁ y hy])
+  · intro x y hx hy h
+    dsimp only
+    rw [abs_of_nonneg hx,abs_of_nonneg hy,join]
+    split
+    · apply fs _ _ (by linarith) hy (by linarith)
+    exact gs _ _ hx (by linarith) (by linarith)
+  · let C := ((fun p : ℝ × ℝ => (p.1,p.2-p.1)) '' A) ∪
+      ((fun p : ℝ × ℝ => (p.1-p.2,p.2)) '' B)
+    have hc : C.Finite := (hA.image _).union (hB.image _)
+    let X := fun p : ℝ × ℝ => (-p.1,p.2)
+    let Y := fun p : ℝ × ℝ => (p.1,-p.2)
+    let D := C ∪ X '' C
+    have hd : D.Finite := hc.union (hc.image _)
+    refine ⟨D ∪ Y '' D,hd.union (hd.image _),fun x y i => ?_⟩
+    obtain ⟨p,hp,e⟩ : ∃ p ∈ C, join f g |x| |y| i = p.1*|x| + p.2*|y| := by
+      unfold join
+      split
+      · obtain ⟨p,hp,e⟩ := u (|x|-|y|) |y| i
+        exact ⟨_,Or.inl ⟨p,hp,rfl⟩,by dsimp; rw [e]; ring⟩
+      obtain ⟨p,hp,e⟩ := v |x| (|y|-|x|) i
+      exact ⟨_,Or.inr ⟨p,hp,rfl⟩,by dsimp; rw [e]; ring⟩
+    obtain ⟨q,hq,eq⟩ : ∃ q ∈ D, join f g |x| |y| i = q.1*x + q.2*|y| := by
+      rw [e]
+      rcases le_total 0 x with h|h
+      · exact ⟨p,Or.inl hp,by rw [abs_of_nonneg h]⟩
+      exact ⟨X p,Or.inr ⟨p,hp,rfl⟩,by simp [X,abs_of_nonpos h]⟩
+    dsimp only
+    rw [eq]
+    rcases le_total 0 y with h|h
+    · exact ⟨q,Or.inl hq,by rw [abs_of_nonneg h]⟩
+    exact ⟨Y q,Or.inr ⟨q,hq,rfl⟩,by simp [Y,abs_of_nonpos h]⟩
+
+end Katznelson.Eleven.Charts
+end
+end
+
+/-! ## Covers.Upper -/
+
+/-! Continuous homogeneous functions on the upper half plane, extended by oddness. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Charts
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Eleven
+
+theorem right_arc : Link L0 L28 :=
+  (append (append (append (append (piece step0) (append (piece step1) (piece step2))) (append (append (piece step3) (piece step4)) (append (piece step5) (piece step6)))) (append (append (piece step7) (append (piece step8) (piece step9))) (append (append (piece step10) (piece step11)) (append (piece step12) (piece step13))))) (append (append (append (piece step14) (append (piece step15) (piece step16))) (append (append (piece step17) (piece step18)) (append (piece step19) (piece step20)))) (append (append (piece step21) (append (piece step22) (piece step23))) (append (append (piece step24) (piece step25)) (append (piece step26) (piece step27))))))
+theorem left_arc : Link L28 L57 :=
+  (append (append (append (append (piece step28) (append (piece step29) (piece step30))) (append (append (piece step31) (piece step32)) (append (piece step33) (piece step34)))) (append (append (piece step35) (append (piece step36) (piece step37))) (append (append (piece step38) (piece step39)) (append (piece step40) (piece step41))))) (append (append (append (piece step42) (append (piece step43) (piece step44))) (append (append (piece step45) (piece step46)) (append (piece step47) (piece step48)))) (append (append (append (piece step49) (piece step50)) (append (piece step51) (piece step52))) (append (append (piece step53) (piece step54)) (append (piece step55) (piece step56))))))
+
+
+def upper (f g : ℝ → ℝ → Values) (x y : ℝ) :=
+  if 0 ≤ x then f x y else g y (-x)
+
+theorem upper_exists :
+    ∃ h : ℝ → ℝ → Values, Continuous (uncurry h) ∧
+    (∀ x, h x 0 = lift L0 x) ∧
+    (∀ x y : ℝ, 0 ≤ y → 0 < |x| + y → Safe (h x y)) ∧ Segments h := by
+  obtain ⟨f,hf,hf₀,hf₁,fs,A,hA,u⟩ := right_arc
+  obtain ⟨g,hg,hg₀,hg₁,gs,B,hB,v⟩ := left_arc
+  refine ⟨fun x y => upper f g x |y|,?_,?_,?_,?_⟩
+  · have h₁ : Continuous (fun p : ℝ × ℝ => f p.1 |p.2|) :=
+      hf.comp (continuous_fst.prodMk continuous_snd.abs)
+    have h₂ : Continuous (fun p : ℝ × ℝ => g |p.2| (-p.1)) :=
+      hg.comp (continuous_snd.abs.prodMk continuous_fst.neg)
+    exact h₁.if_le h₂ continuous_const continuous_fst (fun x h => by
+      rw [← h,neg_zero,hf₁ _ (abs_nonneg _),hg₀ _ (abs_nonneg _)])
+
+  · intro x
+    dsimp only
+    rw [upper,abs_zero]
+    split
+    · exact hf₀ x (by assumption)
+    · rw [hg₁ _ (by linarith)]
+      funext i
+      simp [lift,reverse]
+  · intro x y hy h
+    dsimp only
+    rw [abs_of_nonneg hy,upper]
+    split
+    · next e => rw [abs_of_nonneg e] at h; exact fs x y e hy h
+    · next e =>
+      have hl : x ≤ 0 := by linarith
+      rw [abs_of_nonpos hl] at h
+      exact gs y (-x) hy (by linarith) (by linarith)
+  let L := A ∪ ((fun p : ℝ × ℝ => (-p.2,p.1)) '' B)
+  have hl : L.Finite := hA.union (hB.image _)
+  let Y := fun p : ℝ × ℝ => (p.1,-p.2)
+  refine ⟨L ∪ Y '' L,hl.union (hl.image _),fun x y i => ?_⟩
+  obtain ⟨p,hp,e⟩ : ∃ p ∈ L, upper f g x |y| i = p.1*x + p.2*|y| := by
+    unfold upper
+    split
+    · obtain ⟨p,hp,e⟩ := u x |y| i
+      exact ⟨p,Or.inl hp,e⟩
+    obtain ⟨p,hp,e⟩ := v |y| (-x) i
+    exact ⟨_,Or.inr ⟨p,hp,rfl⟩,by dsimp; rw [e]; ring⟩
+  dsimp only
+  rw [e]
+  rcases le_total 0 y with h|h
+  · exact ⟨p,Or.inl hp,by rw [abs_of_nonneg h]⟩
+  exact ⟨Y p,Or.inr ⟨p,hp,rfl⟩,by simp [Y,abs_of_nonpos h]⟩
+
+end Katznelson.Eleven.Charts
+end
+end
+
+/-! ## Covers.Fan -/
+
+/-! Odd extension across the equator; the two boundary endpoints agree by reversal. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Charts
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Eleven
+
+def wrap (f : ℝ → ℝ → Values) (x y : ℝ) : Values :=
+  if 0 ≤ y then f x y else -f (-x) (-y)
+
+theorem Safe.neg {v : Values} (h : Safe v) : Safe (-v) := by
+  intro s y hy
+  obtain ⟨i,j,hi,hj,hi',hj',e⟩ := h (!s) y hy
+  exact ⟨j,i,by cases s <;> cases h₁ : side j <;> simp_all,
+    by rw [hi]; cases s <;> decide,hj',hi',neg_lt_neg e⟩
+
+theorem fan :
+    ∃ h : ℝ → ℝ → Values, Continuous (uncurry h) ∧
+    (∀ x y, h (-x) (-y) = -h x y) ∧
+    (∀ x y : ℝ, 0 < |x| + |y| → Safe (h x y)) ∧ Segments h := by
+  obtain ⟨f,hf,h₀,hs,A,hA,u⟩ := upper_exists
+  have he (x : ℝ) : f (-x) 0 = -f x 0 := by
+    rw [h₀,h₀]; funext i; simp [lift]
+  refine ⟨wrap f,?_,?_,?_,?_⟩
+  · have h₂ : Continuous (fun p : ℝ × ℝ => -f (-p.1) (-p.2)) :=
+      (hf.comp (continuous_fst.neg.prodMk continuous_snd.neg)).neg
+    exact hf.if_le h₂ continuous_const continuous_snd (fun x h => by
+      change f x.1 x.2 = -f (-x.1) (-x.2)
+      rw [← h,neg_zero,he,neg_neg])
+
+  · intro x y
+    rcases lt_trichotomy y 0 with h|h|h
+    · rw [wrap,ite_eq_left (neg_pos.mpr h).le,wrap,ite_eq_right h.not_ge,neg_neg]
+    · subst y; simp only [neg_zero,wrap,le_refl,ite_true,he]
+    rw [wrap,ite_eq_right (neg_neg_of_pos h).not_ge,neg_neg,neg_neg,wrap,ite_eq_left h.le]
+  · intro x y h
+    unfold wrap
+    split
+    · next e => rw [abs_of_nonneg e] at h; exact hs x y e h
+    · next e =>
+      rw [abs_of_nonpos (le_of_not_ge e)] at h
+      exact (hs (-x) (-y) (by linarith) (by rw [abs_neg]; exact h)).neg
+  refine ⟨A,hA,fun x y i => ?_⟩
+  unfold wrap
+  split
+  · exact u x y i
+  obtain ⟨p,hp,e⟩ := u (-x) (-y) i
+  exact ⟨p,hp,by rw [Pi.neg_apply,e]; ring⟩
+
+end Katznelson.Eleven.Charts
+end
+end
+
+/-! ## Covers.Read -/
+
+/-! Eleven simultaneous odd tests. On a unit sphere every level lies in finitely many proper plane sections. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Charts
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Eleven
+
+def read (g : ℝ → ℝ → Values) (i : Index) (x : Vec) : ℝ :=
+  if side i then g (x 0) (x 1) i - x 2 else x 2 - g (x 0) (x 1) i
+
+def NoPlanes (μ : Measure Vec) := ∀ (p q r c : ℝ),
+    (p ≠ 0 ∨ q ≠ 0 ∨ r ≠ 0) → μ {x | p*x 0 + q*x 1 + r*x 2 = c} = 0
+
+def ThinLevels (f : Vec → ℝ) := ∀ μ, NoPlanes μ → ∀ c, μ {x | f x = c} = 0
+
+theorem read_thin {g : ℝ → ℝ → Values} (hg : Segments g) (i : Index) :
+    ThinLevels (read g i) := by
+  obtain ⟨A,hA,h⟩ := hg
+  intro μ hm c
+  let R (p : ℝ × ℝ) (d : ℝ) := {x : Vec | p.1*x 0 + p.2*x 1 + (-1)*x 2 = d}
+  have hn (p d) : μ (R p d) = 0 := hm _ _ _ _ (Or.inr (Or.inr (by norm_num)))
+  let _ : Countable A := hA.countable
+  refine measure_mono_null (t:=⋃ p : A, R p.val c ∪ R p.val (-c)) ?_
+    (measure_iUnion_null (fun p => measure_union_null (hn _ _) (hn _ _)))
+  intro x hx
+  obtain ⟨p,hp,e⟩ := h (x 0) (x 1) i
+  refine mem_iUnion.mpr ⟨⟨p,hp⟩,?_⟩
+  change read g i x = c at hx
+  unfold read at hx
+  rw [e] at hx
+  change p.1 * x 0 + p.2 * x 1 + (-1) * x 2 = c ∨
+    p.1 * x 0 + p.2 * x 1 + (-1) * x 2 = -c
+  split at hx
+  · left; linarith
+  right; linarith
+
+theorem row_thin (i : Index) : ThinLevels (atV (row i)) := by
+  have ne : ∀ k : Index, (row k).1 ≠ 0 := by decide +kernel
+  intro μ h c
+  exact h _ _ _ c (.inl (by exact_mod_cast (ne i)))
+
+theorem rd_cont {g : ℝ → ℝ → Values} (hg : Continuous (uncurry g)) (i : Index) :
+    Continuous (read g i) := by
+  have ht : Continuous (fun x : Vec => (x 0,x 1)) := (continuous_apply 0).prodMk (continuous_apply 1)
+  have hc : Continuous (fun x : Vec => g (x 0) (x 1) i) :=
+    (continuous_apply i).comp (hg.comp ht)
+  unfold read
+  split
+  · exact hc.sub (continuous_apply _)
+  exact (continuous_apply _).sub hc
+
+theorem rd_odd {g : ℝ → ℝ → Values} (h : ∀ x y, g (-x) (-y) = -g x y)
+    (i : Index) (x : Vec) : read g i (-x) = -read g i x := by
+  simp only [read,Pi.neg_apply,h]; split <;> ring
+
+theorem right_cont (i : Index) : Continuous (atV (row i)) := by
+  unfold atV
+  fun_prop
+
+theorem right_odd (i : Index) (x : Vec) : atV (row i) (-x) = -atV (row i) x := by
+  simp only [atV,Pi.neg_apply]
+  ring
+
+end Katznelson.Eleven.Charts
+end
+end
+
+/-! ## Covers.Atlas -/
+
+/-! The strict product cover, including both poles and every boundary. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Charts
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Eleven
+
+structure Atlas where
+  f : Index → Vec → ℝ
+  h : Index → Vec → ℝ
+  cf : ∀ i, Continuous (f i)
+  ch : ∀ i, Continuous (h i)
+  oddF : ∀ i x, f i (-x) = -f i x
+  oddH : ∀ i x, h i (-x) = -h i x
+  thinF : ∀ i, ThinLevels (f i)
+  thinH : ∀ i, ThinLevels (h i)
+  cover : ∀ x y, UnitVec x → UnitVec y → ∃ i, 0 < f i x ∧ 0 < h i y
+
+theorem lemma27_1 : Nonempty Atlas := by
+  obtain ⟨g,hg,ho,hs,ht⟩ := fan
+  refine ⟨⟨read g,fun i => atV (row i),rd_cont hg,right_cont,rd_odd ho,right_odd,
+    read_thin ht,row_thin,fun x y hx hy => ?_⟩⟩
+  have aux : ∃ i j, side i = true ∧ side j ≠ true ∧ 0 < atV (row i) y ∧
+      0 < atV (row j) y ∧ (g (x 0) (x 1) j < g (x 0) (x 1) i ∨
+      (g (x 0) (x 1) j = 0 ∧ g (x 0) (x 1) i = 0 ∧ x 2 ≠ 0)) := by
+    by_cases h : 0 < |x 0| + |x 1|
+    · obtain ⟨i,j,u,v,a,b,c⟩ := hs _ _ h true y hy
+      exact ⟨i,j,u,v,a,b,Or.inl c⟩
+    have x₀ : x 0 = 0 := abs_eq_zero.mp (le_antisymm (by linarith [abs_nonneg (x 1)]) (abs_nonneg _))
+    have x₁ : x 1 = 0 := abs_eq_zero.mp (le_antisymm (by linarith [abs_nonneg (x 0)]) (abs_nonneg _))
+    have x₂ : x 2 ≠ 0 := by intro hz; simp [UnitVec,x₀,x₁,hz] at hx
+    have hh (i : Index) : g (x 0) (x 1) i = 0 := by
+      rw [x₀,x₁]
+      have H := congrFun (ho 0 0) i
+      simp only [neg_zero,Pi.neg_apply] at H
+      linarith
+    obtain ⟨i,j,u,v,a,b,_⟩ := step0.1 _ hy
+    exact ⟨i,j,u,v,a,b,Or.inr ⟨hh _,hh _,x₂⟩⟩
+
+  obtain ⟨i,j,hi,hj,ha,hb,e⟩ := aux
+  by_cases h : x 2 < g (x 0) (x 1) i
+  · refine ⟨i,?_,ha⟩
+    rw [read,ite_eq_left hi]
+    exact sub_pos.mpr h
+  refine ⟨j,?_,hb⟩
+  rw [read,ite_eq_right hj]
+  rcases e with e|⟨a,b,c⟩
+  · exact sub_pos.mpr (e.trans_le (le_of_not_gt h))
+  exact sub_pos.mpr (by rcases lt_or_gt_of_ne c with u|u <;> linarith)
+
+end Katznelson.Eleven.Charts
+end
+end
+
+/-! ## Covers.Pair -/
+
+/-! A uniform margin on the two quaternion inputs. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Charts
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Eleven
+
+open Tower Spin
+
+abbrev Pair := Spin × Spin
+
+def pass (A : Atlas) (i : Index) (x : Pair) :=
+  min (A.f i (hopf x.1)) (A.h i (hopf x.2))
+
+theorem pass_cont (A : Atlas) (i : Index) : Continuous (pass A i) :=
+  ((A.cf i).comp (hopf_cont.comp continuous_fst)).min
+    ((A.ch i).comp (hopf_cont.comp continuous_snd))
+
+theorem uniform (A : Atlas) :
+    ∃ τ : ℝ, 0 < τ ∧ ∀ x : Pair, ∃ i, 3*τ < pass A i x := by
+  let W (x : Pair) := Finset.univ.sup' Finset.univ_nonempty fun i => pass A i x
+  have hw : Continuous W :=
+    Continuous.finset_sup'_apply (f:=pass A) Finset.univ_nonempty (fun i _ => pass_cont A i)
+  have hp (x : Pair) : 0 < W x := by
+    obtain ⟨i,hi,hj⟩ := A.cover _ _ (hopf_unit x.1) (hopf_unit x.2)
+    exact lt_of_lt_of_le (show 0 < pass A i x from lt_min hi hj)
+      (Finset.le_sup' (fun j => pass A j x) (Finset.mem_univ i))
+  obtain ⟨x,_,hx⟩ := isCompact_univ.exists_isMinOn Set.univ_nonempty hw.continuousOn
+  refine ⟨W x / 4,by linarith [hp x],fun z => ?_⟩
+  obtain ⟨i,_,hi⟩ := Finset.exists_mem_eq_sup' Finset.univ_nonempty (fun i => pass A i z)
+  have he : W x ≤ W z := hx (mem_univ z)
+  exact ⟨i,by rw [← hi]; exact lt_of_lt_of_le (by linarith [hp x]) he⟩
+
+def quarter := rot (root 4)
+
+theorem back (q : Spin) : hopf (quarter⁻¹*q) = -hopf q := by
+  have h := hopf_turn (quarter⁻¹*q)
+  change hopf (quarter*(quarter⁻¹*q)) = _ at h
+  rw [mul_inv_cancel_left] at h
+  conv_rhs => rw [h,neg_neg]
+
+end Katznelson.Eleven.Charts
+end
+end
+
+/-! ## Covers.Scale -/
+
+/-! Stable common visits and the exclusion rule, with independent thresholds in the safe interval. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Charts
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Eleven
+
+open Tower Spin
+
+structure Scale extends Atlas where
+  τ : ℝ
+  ε : ℝ
+  pos : 0 < τ
+  tol : 0 < ε
+  small : ε < 1/4
+  hit : ∀ x, ∃ i, 3*τ < pass toAtlas i x
+  close : ∀ i x y, dist x y < ε → |pass toAtlas i x - pass toAtlas i y| < τ
+
+theorem scale : Nonempty Scale := by
+  obtain ⟨A⟩ := lemma27_1
+  obtain ⟨τ,ht,h⟩ := uniform A
+  choose d hd hp using fun i => Metric.uniformContinuous_iff.mp
+    (CompactSpace.uniformContinuous_of_continuous (pass_cont A i)) τ ht
+  obtain ⟨i,_,hi⟩ := Finset.univ.exists_min_image d Finset.univ_nonempty
+  refine ⟨⟨A,τ,min (1/8) (d i),ht,lt_min (by norm_num) (hd i),
+    (min_le_left _ _).trans_lt (by norm_num),h,?_⟩⟩
+  intro j x y he
+  rw [← Real.dist_eq]
+  exact hp j (he.trans_le ((min_le_right _ _).trans (hi j (Finset.mem_univ j))))
+
+variable (S : Scale)
+def val (i : Index) (x : Pair) := pass S.toAtlas i x
+
+theorem overlap {x y : Pair} (h : dist x y < S.ε) :
+    ∃ i, 2*S.τ < val S i x ∧ 2*S.τ < val S i y := by
+  obtain ⟨i,hi⟩ := S.hit x
+  have he := (abs_lt.mp (S.close i x y h)).2
+  unfold val
+  exact ⟨i,by linarith [S.pos],by linarith⟩
+
+def Turned (ε : ℝ) (x y : Pair) :=
+  dist y.1 (quarter * x.1) < ε ∨ dist y.2 (quarter⁻¹ * x.2) < ε
+
+theorem exclude {x y : Pair} (h : Turned S.ε x y) (i : Index)
+    (hx : S.τ ≤ val S i x) : val S i y < 0 := by
+  obtain ⟨ha,hb⟩ := le_min_iff.mp hx
+  unfold val
+  rcases h with h|h
+  · let z : Pair := (quarter * x.1,y.2)
+    have he := (abs_lt.mp (S.close i y z (by
+      rw [Prod.dist_eq]; exact max_lt h (by simpa [z] using S.tol)))).2
+    have hz : pass S.toAtlas i z ≤ -S.τ := by
+      apply le_trans (min_le_left _ _)
+      change S.f i (hopf (rot (root 4)*x.1)) ≤ _
+      rw [hopf_turn,S.oddF]
+      exact neg_le_neg ha
+    linarith
+  let z : Pair := (y.1,quarter⁻¹ * x.2)
+  have he := (abs_lt.mp (S.close i y z (by
+    rw [Prod.dist_eq]; exact max_lt (by simpa [z] using S.tol) h))).2
+  have hz : pass S.toAtlas i z ≤ -S.τ := by
+    apply le_trans (min_le_right _ _)
+    change S.h i (hopf (quarter⁻¹*x.2)) ≤ _
+    rw [back,S.oddH]
+    exact neg_le_neg hb
+  linarith
+
+end Katznelson.Eleven.Charts
+end
+end
+
+/-! ## Covers.Alone -/
+
+/-! The single zero rule, even if several local guards are full. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Stages
+open Set Topology Filter Function TopologicalSpace Spin Iris Belief Answer Watch
+open scoped Quaternion
+open Routing
+
+variable {S : Set Profile} {P : Choice S} {k : ℕ → Locks} {x y : Strip P k}
+namespace Interval
+variable {a d : Interval}
+open Eleven.Charts (quarter)
+theorem guard_zero : gear 0 = quarter := twist_one 4
+theorem answer_zero : twist (order 0).val 1 = quarter := twist_one 4
+
+theorem alone (ha : a.Correct P) (hz : a.bit = false) (ht : x.Same y)
+    (he : ∀ t, a.Fits (P t) t (x.c t) (y.c t)) :
+    y.view.1 = quarter * x.view.1 ∨ y.view.2 = x.view.2 := by
+  by_cases h : a.Lit x
+  · left
+    have hs := guard_cert (a:=a) (x:=x) (y:=y)
+      (fun t w => congrFun (congrFun (he t).1 a.bit) w)
+    unfold Lit at h
+    rw [hz] at hs h
+    have hh : ∀ t w, y.G.g t true w = x.G.g t true w := by
+      intro t w
+      change (y.c t).2 true w = _
+      rw [(he t).1]
+      simp [paintGate,hz,Strip.G]
+    rw [← guard_zero]
+    exact Flow.single ht.G hs hh h
+  right
+  have hd := cert ha h (fun t => (he t).2.1)
+  have hr : x.D.Runs y.D a.script := fun t => (he t).2.2 (Lit.clearAt h t)
+  have hh := (hd.correct hr ht.D 0).answer
+  rw [show a.script.root 0 = 0 by simp [script,Answer.Path.route,hz],twist_zero,one_mul] at hh
+  exact hh
+
+end Interval
+
+end Katznelson.Stages
+end
+end
+
+/-! ## Covers.Separation -/
+
+/-! Separated pair rule and decoding of the low-coordinate lag on the same trajectory. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Stages
+open Set Topology Filter Function TopologicalSpace Spin Iris Belief Answer Watch
+open scoped Quaternion
+open Routing
+
+variable {S : Set Profile} {P : Choice S} {k : ℕ → Locks} {x y : Strip P k}
+namespace Interval
+variable {a d : Interval}
+open Eleven.Charts (quarter)
+
+theorem separate (ha : a.Correct P) (hd : d.Correct P) (h : Pair a d) (ht : x.Same y)
+    (he : ∀ t, Tests a d (P t) t (x.c t) (y.c t)) :
+    y.view.1 = quarter * x.view.1 ∨ y.view.2 = quarter * x.view.2 := by
+  by_cases hf : a.Lit x ∨ d.Lit x
+  · left
+    obtain ⟨hp,hq⟩ := h.both he
+    unfold Lit at hf
+    rw [h.earlier,h.later] at hf
+    rw [h.earlier] at hp
+    rw [h.later] at hq
+    rw [← guard_zero]
+    exact Flow.paired ht.G hp hq h.sep h.matchBand hf
+  right
+  obtain ⟨ha',hd'⟩ := not_or.mp hf
+  have hf := cert ha ha' (fun t => by
+    intro hh
+    have hu := he t
+    rw [Tests,ite_eq_left hh.2.le] at hu
+    exact hu.2.1 hh)
+
+  have hg := cert hd hd' (fun t => by
+    intro hh
+    have hu := he t
+    rw [Tests,ite_eq_right (not_le.mpr (h.sep.trans_le hh.1))] at hu
+    exact hu.2.1 hh)
+  have hh := ((hf.plus hg).correct (h.run he ha' hd') ht.D 0).answer
+  have ht' : (a.script.plus d.script).root 0 = 1 := by
+    simp [script,Answer.Path.route,Script.plus,h.earlier,h.later]
+  rw [ht',answer_zero] at hh
+  exact hh
+
+theorem lagRead {i : ℕ} (ht : x.Same y) (he : x.D.Delay y.D i)
+    (hg : ∀ t, (y.c t).2 = (x.c t).2)
+    (h : (prob (x.z i)).mass (Answer.test (i,false)) = 0) :
+    y.view.1 = x.view.1 ∧ y.view.2 = quarter⁻¹ * x.view.2 := by
+  have hd := he.detect ht.D h
+  have hi : twist (order 0).val (-1) = quarter⁻¹ := by
+    apply eq_inv_of_mul_eq_one_left
+    rw [← answer_zero,← twist_add,neg_add_cancel,twist_zero]
+  rw [hi] at hd
+  refine ⟨?_,hd⟩
+  have hh (t : ℕ) : y.G.s t = x.G.s t := by
+    apply Watch.tailwards (P:=fun t => y.G.s t = x.G.s t) ht.G
+    intro t _ ih
+    funext j
+    rw [y.G.recurs,x.G.recurs,ih,show y.G.g t = x.G.g t from hg t]
+  exact congrFun (hh 0) none
+
+end Interval
+
+end Katznelson.Stages
+end
+end
+
+/-! ## Covers.Adapt -/
+
+/-! Local ideal comparisons can be chosen first, then implemented on the common invariant tail. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Stages
+open Set Topology Filter Function TopologicalSpace Spin Iris Belief Answer Watch
+open scoped Quaternion
+open Routing
+
+variable {S : Set Profile} {P : Choice S} {k : ℕ → Locks} {x y : Strip P k}
+namespace Interval
+variable {a d : Interval}
+open Eleven.Charts (quarter)
+
+def Near (a : Interval) (p : S) (t : ℕ) (c d : Raw) (δ : ℝ) :=
+  ∃ w, a.Fits p t c w ∧ dist d w < δ
+
+theorem idle {p : S} {c : Raw} {t : ℕ} {δ : ℝ} (h : ¬a.within t) (hd : 0 < δ) :
+    a.Near p t c c δ :=
+  ⟨c, Fits.outside a h, by simpa using hd⟩
+
+variable {ε : ℝ}
+
+theorem robust (A : Accuracy P ε) (F : ℕ → Raw → Prop) (ht : x.Same y)
+    (hc : ∀ᶠ t in atTop, F t (y.c t))
+    (hd : ∀ t, ∃ w, F t w ∧ dist (y.c t) w < A.δ t) :
+    ∃ z : Strip P k, x.Same z ∧ (∀ t, F t (z.c t)) ∧ dist y.view z.view < ε := by
+  classical
+  choose w hw hw' using hd
+  let c (t : ℕ) := if F t (y.c t) then y.c t else w t
+  have hh : c =ᶠ[atTop] y.c := hc.mono fun _ h => ite_eq_left h
+  obtain ⟨z,hz,he⟩ := y.replace c hh
+  have hem : x.Same z := (Filter.EventuallyEq.trans
+    (show z.z =ᶠ[atTop] y.z from hz) ht)
+  refine ⟨z,hem,fun t => ?_,A.result y z hz ?_⟩
+  · rw [he]
+    dsimp [c]; split
+    · assumption
+    exact hw t
+  intro t
+  rw [he]
+  dsimp [c]; split
+  · rw [dist_self]; exact A.pos t
+  exact hw' t
+
+theorem robust_zero (A : Accuracy P ε) (ha : a.Correct P) (hz : a.bit = false)
+    (ht : x.Same y) (hc : y.c =ᶠ[atTop] x.c)
+    (hd : ∀ t, a.Near (P t) t (x.c t) (y.c t) (A.δ t)) :
+    dist y.view.1 (quarter * x.view.1) < ε ∨ dist y.view.2 x.view.2 < ε := by
+  obtain ⟨z,he,hf,hr⟩ := robust A (fun t => a.Fits (P t) t (x.c t)) ht
+    (by
+      filter_upwards [hc,eventually_gt_atTop a.l] with t h hl
+      rw [h]
+      exact Fits.outside _ (fun hh => hl.not_ge hh.2)) hd
+  rw [Prod.dist_eq] at hr
+  rcases alone ha hz he hf with g|g
+  · exact Or.inl (g ▸ (max_lt_iff.mp hr).1)
+  exact Or.inr (g ▸ (max_lt_iff.mp hr).2)
+
+end Interval
+
+end Katznelson.Stages
+end
+end
+
+/-! ## Covers.Robust -/
+
+/-! Robust exclusion on a separated pair. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Stages
+open Set Topology Filter Function TopologicalSpace Spin Iris Belief Answer Watch
+open scoped Quaternion
+open Routing
+
+variable {S : Set Profile} {P : Choice S} {k : ℕ → Locks} {x y : Strip P k}
+namespace Interval
+variable {a d : Interval}
+open Eleven.Charts (quarter)
+
+theorem robust_pair {ε : ℝ} (A : Accuracy P ε) (ha : a.Correct P) (hd : d.Correct P)
+    (h : Pair a d) (ht : x.Same y) (hc : y.c =ᶠ[atTop] x.c)
+    (hn : ∀ t, if t ≤ a.l then a.Near (P t) t (x.c t) (y.c t) (A.δ t)
+      else d.Near (P t) t (x.c t) (y.c t) (A.δ t)) :
+    dist y.view.1 (quarter * x.view.1) < ε ∨
+      dist y.view.2 (quarter * x.view.2) < ε := by
+  obtain ⟨z,he,hf,hr⟩ := robust A (fun t => Tests a d (P t) t (x.c t)) ht
+    (by
+      filter_upwards [hc,eventually_gt_atTop a.l,eventually_gt_atTop d.l] with t e hl hk
+      rw [Tests,ite_eq_right hl.not_ge,e]
+      exact Fits.outside _ (fun hh => hk.not_ge hh.2)) (by
+      intro t
+      have ht := hn t
+      by_cases hh : t ≤ a.l
+      · simpa only [Tests,hh,ite_true,Near] using ht
+      simpa only [Tests,hh,ite_false,Near] using ht)
+  rw [Prod.dist_eq] at hr
+  rcases separate ha hd h he hf with g|g
+  · rw [g] at hr
+    exact Or.inl (max_lt_iff.mp hr).1
+  rw [g] at hr
+  exact Or.inr (max_lt_iff.mp hr).2
+
+end Interval
+
+end Katznelson.Stages
+end
+end
+
+/-! ## Covers.Offset -/
+
+/-! Questions, channels and physical bands attached to a realized comparison. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Gears.UnitAt Routing Loom Stages Spin
+
+variable {r : Specs} {S : Set Profile} {P : Plan S} {A : Factory r}
+
+def choices (P : Plan S) : Answer.Choice S := fun t => ⟨P.atRank t,P.inside _⟩
+
+def interval (s : Jump P A) : Interval where
+  v := ⟨s.i,s.b⟩
+  l := s.l
+  bit := s.bit
+  lt := s.before
+  role := at_role s.lt.le
+
+theorem chosen (s : Jump P A) : (interval s).Correct (choices P) :=
+  congrFun (P.same s.lt.le) _
+
+theorem pair {a d : Jump P A} (he : a.Next d) :
+    Interval.Pair (interval a) (interval d) :=
+  ⟨he.1,he.2.1,he.2.2.1,he.2.2.2.2⟩
+
+def takes (P : Plan S) (n i t : ℕ) :=
+  t < Routing.start n ∧ i ≤ t ∧ P.atRank t (ask i) ≠ P.p n (ask i)
+
+theorem takes_iff (s : Jump P A) (t : ℕ) :
+    takes P s.n s.i t ↔ (interval s).armed t ∧ P.atRank t (ask s.i) ≠ s.bit := by
+  refine ⟨fun h => ⟨⟨h.2.1,h.1.trans_le (Nat.le_add_right _ _)⟩,h.2.2⟩,?_⟩
+  rintro ⟨⟨hi,hl⟩,hd⟩
+  refine ⟨?_,hi,hd⟩
+  by_contra! hn
+  change t < Routing.start s.n+s.i at hl
+  have ht : t-Routing.start s.n ≤ s.n := by have := s.lt; omega
+  have hs := P.same ht
+  rw [Nat.add_sub_of_le hn] at hs
+  exact hd (congrFun hs _)
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.Rise -/
+
+/-! Vertical motion rotates just the indicated wire. Shut gates ignore arbitrary phases. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Gears
+open Finset Palette Probes Spin FiniteRotation Switches Iris
+open scoped Real Quaternion
+
+open Routing
+namespace UnitAt
+variable {r : Specs} {t : ℕ} (A : UnitAt r t)
+
+def Rise (c : Plug t) (x y : Torus) :=
+  ∀ b, A.wt y b = A.wt x b ∧ (A.point y b).1 = (A.point x b).1 ∧
+    Switches.Lift c.1 c.2 (r.W t) A.C.η (A.face (A.point x b)) (A.face (A.point y b))
+
+variable {A} {x y : Torus} {c d : Plug t}
+
+theorem Rise.rest (h : A.Rise c x y) (e : d ≠ c) (b : Bool) :
+    dist (A.wire y d b) (A.wire x d b) ≤ 5*r.δ t := by
+  obtain ⟨hw,_,hv⟩ := h b
+  rw [wire,wire,gate,gate,hw]
+  apply bright_dist (r.pos t)
+  obtain ⟨i,j⟩ := c
+  obtain ⟨u,v⟩ := d
+  dsimp only at *
+  by_cases he : u = i
+  · subst u
+    exact hv.action.lateral (A.C.pos.le.trans A.C.le) A.C.precision _ (fun he => e (congrArg (Sigma.mk i) he))
+  rw [hv.still _ he]
+  exact Or.inl (by rw [dist_self]; exact r.pos t)
+
+theorem Rise.selected (h : A.Rise c x y) (m : Order) (hm : r.W t = m.val) (b : Bool) :
+    dist (A.wire y c b) (R m 1 (A.wire x c b)) ≤ 5*r.δ t := by
+  obtain ⟨hw,_,hv⟩ := h b
+  rw [wire,wire,gate,gate,hw,bright_turn,← hm]
+  apply bright_dist (r.pos t)
+  left
+  rw [Prod.dist_eq,Switches.port,Switches.port]
+  dsimp only
+  rw [hv.action.start le_rfl,dist_self]
+  exact max_lt (r.pos t) (hv.action.phase.trans_lt A.C.prec)
+
+end UnitAt
+
+end Katznelson.Gears
+end
+end
+
+/-! ## Covers.Shield -/
+
+/-! If the selected guard does not fill up, every contributing copy is protected. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Gears
+open Finset Palette Probes Spin FiniteRotation Switches Iris
+open scoped Real Quaternion
+
+open Routing
+namespace UnitAt
+variable {r : Specs} {t : ℕ} (A : UnitAt r t)
+
+variable {A} {x y : Torus} {c : Plug t} {m : Order}
+
+theorem Rise.shield (h : A.Rise c x y) (he : (fuse m (A.wire x c)).tail ≠ 0)
+    {b : Bool} (hd : dimmer (A.wt x b) ≠ 0) :
+    A.C.P (A.point y b).1 (A.point y b).2 = A.C.P (A.point x b).1 (A.point x b).2 ∧
+    light (A.face (A.point y b)) = false ∧ light (A.face (A.point x b)) = false := by
+  obtain ⟨_,hu,hv⟩ := h b
+  have ha : (Switches.port (A.face (A.point x b) c.1) c.2).1 ≠ full :=
+    fun e => he (fuse_full _ _ b (bright_on hd e))
+  obtain ⟨j,hj,hh,_⟩ := hv.action.guard ha
+  unfold face at hv ⊢
+  rw [hu] at hv ⊢
+  exact A.C.protected_step hv ⟨j,hj,hh.le⟩
+
+theorem Rise.hold (h : A.Rise c x y) (he : (fuse m (A.wire x c)).tail ≠ 0) :
+    A.hill y = A.hill x := by
+  funext b
+  rw [hill,hill,hi,hi,(h b).1]
+  by_cases hd : dimmer (A.wt x b) = 0
+  · rw [hd,zero_smul,zero_smul]
+  obtain ⟨h1,h2,h3⟩ := h.shield he hd
+  rw [h1,glow_on h2,glow_on h3]
+
+theorem Rise.solid (h : A.Rise c x y) (he : (fuse m (A.wire x c)).tail ≠ 0) (u : Order) :
+    (fuse u (A.hill x)).tail = 0 := by
+  obtain ⟨b,hb⟩ := (Hub.peak (Hub.N A.H) x).2
+  have hd : dimmer (A.wt x b) ≠ 0 := by
+    change A.wt x b = 1 at hb
+    rw [hb,dimmer,Switches.clip_one (by norm_num)]; exact one_ne_zero
+  exact fuse_full _ _ b (A.hill_on hb (h.shield he hd).2.2)
+
+end UnitAt
+
+end Katznelson.Gears
+end
+end
+
+/-! ## Covers.Subtract -/
+
+/-! Differences of two position codes induce the prescribed finite translation. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Gears
+open Finset Palette Probes Spin FiniteRotation Switches Iris
+open scoped Real Quaternion
+
+open Routing
+namespace UnitAt
+variable {r : Specs} {t : ℕ} (A : UnitAt r t)
+
+theorem slide (u v : A.H) (x : Torus) (b : Bool) :
+    let y := (Hub.token A.dial v - Hub.token A.dial u) + x
+    A.point y b = A.point x b + (v-u) ∧ A.wt y b = A.wt x b := by
+  dsimp only
+  rw [show Hub.token A.dial v - Hub.token A.dial u + x =
+    x - Hub.token A.dial u + Hub.token A.dial v by abel]
+  obtain ⟨ha,hb⟩ := A.move (x-Hub.token A.dial u) u b
+  rw [sub_add_cancel] at ha hb
+  rw [(A.move _ v b).1,(A.move _ v b).2,ha,hb]
+  exact ⟨by abel,rfl⟩
+
+def north (u : A.C.X) := Hub.token A.dial (u,0)
+def east (i : Routing.Slot t) (u : A.C.Y i) := Hub.token A.dial (0,Pi.single i u)
+
+theorem north_arc {u v : A.C.X} (h : A.C.G u v) (x : Torus) :
+    A.Arc x (A.north v - A.north u + x) := by
+  intro b
+  obtain ⟨hu,hv⟩ := A.slide (u,0) (v,0) x b
+  refine ⟨?_,hv⟩
+  rw [Across,north,north,hu]
+  simp only [Prod.fst_add,Prod.fst_sub,Prod.snd_add,Prod.snd_sub,sub_zero,add_zero,and_true]
+  simpa only [sub_add_cancel,show (A.point x b).1 - u + v = (A.point x b).1 + (v-u) by abel]
+    using A.C.cayley _ _ ((A.point x b).1-u) h
+
+theorem east_rise {c : Plug t} {u v : A.C.Y c.1}
+    (h : ∃ w, v = u + (A.C.data c.1).step c.2 w) (x : Torus) :
+    A.Rise c x (A.east c.1 v - A.east c.1 u + x) := by
+  obtain ⟨w,rfl⟩ := h
+  intro b
+  refine ⟨(A.slide _ _ x b).2,?_⟩
+  let k := (A.C.data c.1).step c.2 w
+  rw [east,east,(A.slide (0, Pi.single c.1 u) (0, Pi.single c.1 (u+k)) x b).1]
+  simp only [Prod.fst_add,Prod.fst_sub,sub_zero,add_zero,true_and,face,Prod.snd_add,Prod.snd_sub]
+  apply A.C.vertical (i:=c.1) (b:=c.2) (v:=w)
+  · simp [k]
+  intro j hj
+  simp [Pi.single_eq_of_ne hj]
+
+end UnitAt
+
+end Katznelson.Gears
+end
+end
+
+/-! ## Covers.Tape -/
+
+/-! Actual placement of vertices. Coordinate one drives the finite dial and two the signed low phase. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Gears.UnitAt Routing Loom Stages Spin
+
+variable {r : Specs} {S : Set Profile} {P : Plan S} {A : Factory r}
+
+def spot (P : Plan S) (A : Factory r) (n i : ℕ) (x : (A (Routing.start n+i)).C.X)
+    (v : LabelAt P A n i) (t : ℕ) : Torus := by
+  classical
+  exact if t = Routing.start n+i then (A (Routing.start n+i)).north x
+    else if h : takes P n i t then
+      (A t).east (Routing.slot h.2.1) (v.2 ⟨⟨t,h.1⟩,h.2⟩)
+    else 0
+
+def lone (i : ℕ) : Deck := fun t j =>
+  if t = i ∧ j = 2 then -root (Answer.common i).val else 0
+
+def tape (P : Plan S) (A : Factory r) : Program P A where
+  low := lone
+  bound i t h := funext fun j => ite_eq_right (fun he => by have := he.1; omega)
+  place n i x v t j := if j = 1 then spot P A n i x v t else 0
+
+def diff (s : Jump P A) (t : ℕ) := spot P A s.n s.i s.y s.w t - spot P A s.n s.i s.x s.v t
+
+theorem tape_addr (s : Jump P A) (t : ℕ) : (tape P A).move s t 1 = diff s t := by
+  cases h : s.bit <;> simp [Program.move,tape,sign,h,lone,diff]
+
+theorem tape_small (s : Jump P A) (t : ℕ) :
+    (tape P A).move s t 2 = (interval s).script.lo t • root (Answer.common t).val := by
+  by_cases he : t = s.i
+  · subst t
+    cases h : s.bit <;>
+      simp [Program.move,tape,sign,h,lone,Interval.script,interval,Interval.i,Answer.Path.route]
+  cases h : s.bit <;>
+    simp [Program.move,tape,sign,h,lone,Interval.script,interval,Interval.i,Answer.Path.route,he]
+
+def quiet (d : Dial) := ∀ j ≥ 3, d j = 0
+theorem tape_quiet (s : Jump P A) (t : ℕ) : quiet ((tape P A).move s t) := by
+  intro j hj
+  have hn : j ≠ 1 := by omega
+  have hm : j ≠ 2 := by omega
+  cases h : s.bit <;> simp [Program.move,tape,sign,h,lone,hn,hm]
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.Coupler -/
+
+/-! Extending the finite array to the two countable panels, blanking absent channels. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Stages
+open Set Topology Filter Function TopologicalSpace Spin Iris Belief Answer Watch
+open scoped Quaternion
+open Routing Gears Gears.UnitAt Belief.Law
+
+variable {S : Set Profile} {t : ℕ} {r : Specs}
+
+def plug (v : Socket) (h : v.1 ≤ t) : Plug t := ⟨Routing.slot h,v.2⟩
+
+theorem plug_inj {v w : Socket} {h : v.1 ≤ t} {k : w.1 ≤ t}
+    (e : plug v h = plug w k) : v = w :=
+  congrArg (fun c : Plug t => (⟨c.1.val,c.2⟩ : Socket)) e
+
+def uses (p : S) (t : ℕ) (b : Bool) (v : Socket) :=
+  v.1 ≤ t ∧ p.val (ask v.1) ≠ b
+
+def patch (p : S) (t : ℕ) (f : Plug t → Bud) : Gates := by
+  classical
+  exact fun b v => if h : uses p t b v then f (plug v h.1) else Bud.blank
+
+theorem patch_cont (p : S) (t : ℕ) : Continuous (patch p t) := by
+  apply continuous_pi
+  intro b
+  apply continuous_pi
+  intro v
+  by_cases h : uses p t b v
+  · simp only [patch,dite_eq_left h]
+    exact continuous_apply _
+  simp only [patch,dite_eq_right h]
+  exact continuous_const
+
+def assemble (p : S) (t : ℕ) (c : Settings × (Plug t → Bud)) : Raw := (c.1,patch p t c.2)
+theorem assemble_cont (p : S) (t : ℕ) : Continuous (assemble p t) :=
+  continuous_fst.prodMk ((patch_cont p t).comp continuous_snd)
+
+theorem assembly (p : S) (t : ℕ) {ε : ℝ} (he : 0 < ε) :
+    ∃ d > 0, ∀ (l : Torus) (x y : Bud) (s : Coin) (f g : Plug t → Bud),
+    dist x y < d → (∀ c, dist (f c) (g c) < d) →
+    dist (assemble p t ((l,x,s),f)) (assemble p t ((l,y,s),g)) < ε := by
+  obtain ⟨d,hd,h⟩ := mod_cont (assemble_cont p t) ε he
+  refine ⟨d,hd,fun l x y s f g h1 h2 => h ?_⟩
+  rw [Prod.dist_eq,Prod.dist_eq,Prod.dist_eq,dist_self,dist_self]
+  exact max_lt (max_lt hd (max_lt h1 hd)) ((dist_pi_lt_iff hd).mpr h2)
+
+end Katznelson.Stages
+end
+end
+
+/-! ## Covers.Rate -/
+
+/-! The error schedule is fixed before choosing the graph sizes. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Stages
+open Set Topology Filter Function TopologicalSpace Spin Iris Belief Answer Watch
+open scoped Quaternion
+open Routing Gears Gears.UnitAt Belief.Law
+
+variable {S : Set Profile} {t : ℕ} {r : Specs}
+
+abbrev peakAt (t : ℕ) := Answer.order (t+1)
+structure Rate (r : Specs) (p : S) (t : ℕ) (ε : ℝ) where
+  hm : r.M t = (up (peakAt t)).val
+  hw : r.W t = (up (tip t)).val
+  d : ℝ
+  pos : 0 < d
+  hill : Price (peakAt t) (r.δ t) d
+  wire : Price (tip t) (r.δ t) d
+  ok : ∀ (l : Torus) (x y : Bud) (s : Coin) (f g : Plug t → Bud),
+    dist x y < d → (∀ c, dist (f c) (g c) < d) →
+    dist (assemble p t ((l,x,s),f)) (assemble p t ((l,y,s),g)) < ε
+
+theorem schedule {P : Choice S} {ε : ℝ} (A : Accuracy P ε) :
+    ∃ r : Specs, Nonempty (∀ t, Rate r (P t) t (A.δ t)) := by
+  choose d hd h using fun t => assembly (P t) t (A.pos t)
+  choose u hu he using fun t => price (peakAt t) (hd t)
+  choose v hv hf using fun t => price (tip t) (hd t)
+  let r : Specs := ⟨fun t => (up (peakAt t)).val,fun _ => Subtype.property _,
+    fun t => (up (tip t)).val,fun t => min (u t) (v t),fun t => lt_min (hu t) (hv t)⟩
+  exact ⟨r,⟨fun t => ⟨rfl,rfl,d t,hd t,he t _ (min_le_left _ _),
+    hf t _ (min_le_right _ _),h t⟩⟩⟩
+
+def summit (A : UnitAt r t) (x : Torus) := fuse (peakAt t) (A.hill x)
+def band (A : UnitAt r t) (x : Torus) (c : Plug t) := fuse (tip t) (A.wire x c)
+def raw (p : S) (A : UnitAt r t) (x l : Torus) (s : Coin) :=
+  assemble p t ((l,summit A x,s),band A x)
+
+theorem raw_cont (p : S) (A : UnitAt r t) :
+    Continuous (fun z : Torus × Torus × Coin => raw p A z.1 z.2.1 z.2.2) := by
+  have hh : Continuous (summit A) := (fuse_cont _).comp A.hill_cont
+  have hb : Continuous (band A) := continuous_pi fun c => (fuse_cont _).comp (A.wire_cont c)
+  exact (assemble_cont p t).comp (f:=fun z : Torus × Torus × Coin =>
+    ((z.2.1,summit A z.1,z.2.2),band A z.1))
+    ((continuous_snd.fst.prodMk ((hh.comp continuous_fst).prodMk continuous_snd.snd)).prodMk
+      (hb.comp continuous_fst))
+
+end Katznelson.Stages
+end
+end
+
+/-! ## Covers.Drive -/
+
+/-! Independent slots are addressed above the four reserved torus coordinates. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Gears.UnitAt Routing Loom Stages Spin
+
+variable {r : Specs} {S : Set Profile} {P : Plan S} {A : Factory r}
+
+def coin (x : Torus) : Belief.Law.Coin :=
+  ⟨(ch 1 x).re,(Complex.abs_re_le_norm _).trans (ch_norm _ _).le⟩
+
+theorem coin_cont : Continuous coin := (Complex.continuous_re.comp (ch_cont 1)).subtype_mk _
+
+def slotNo (v : Stages.Slot) := (Countable.exists_injective_nat Stages.Slot).choose v + 4
+
+theorem slotNo_ge (v : Stages.Slot) : 4 ≤ slotNo v := Nat.le_add_left _ _
+theorem slotNo_inj : Injective slotNo := fun _ _ he =>
+  (Countable.exists_injective_nat Stages.Slot).choose_spec (Nat.add_right_cancel he)
+
+abbrev Refresh := C(Torus,Spin)
+abbrev Install := ℕ → Refresh
+
+def fill (F : Refresh) (d : Dial) : Locks := fun v => F (d (slotNo v))
+
+theorem fill_cont (F : Refresh) : Continuous (fill F) :=
+  continuous_pi fun _ => F.continuous.comp (continuous_apply _)
+
+theorem fill_eq (F : Refresh) (d : Dial) {q : Dial} (h : quiet q) :
+    fill F (q+d) = fill F d := by
+  funext v
+  rw [fill,fill,Pi.add_apply,h _ (le_trans (by decide : 3 ≤ 4) (slotNo_ge v)),zero_add]
+
+def front (P : Plan S) (A : Factory r) (t : ℕ) (d : Dial) :=
+  raw (choices P t) (A t) (d 1) (d 2) (coin (d 3))
+
+theorem front_cont (P : Plan S) (A : Factory r) (t : ℕ) : Continuous (front P A t) :=
+  (raw_cont _ _).comp (f:=fun d : Dial => (d 1,d 2,coin (d 3)))
+    ((continuous_apply _).prodMk ((continuous_apply _).prodMk (coin_cont.comp (continuous_apply _))))
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.Send -/
+
+/-! An active mask modifies one socket of one sign, never both. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Stages
+open Set Topology Filter Function TopologicalSpace Spin Iris Belief Answer Watch
+open scoped Quaternion
+open Routing Gears Gears.UnitAt Belief.Law
+
+variable {S : Set Profile} {t : ℕ} {r : Specs}
+
+namespace Interval
+variable {p : S} {a : Interval} (f : Plug t → Bud)
+
+def sw (c : Plug t) (g : Plug t → Bud) : Plug t → Bud := by
+  classical
+  exact fun d => if d = c then (g d).act (tip t) 1 else g d
+
+theorem send (h : a.armed t) (hd : p.val (ask a.i) ≠ a.bit) :
+    patch p t (sw (plug a.v h.1) f) = a.paintGate t (patch p t f) := by
+  classical
+  funext b v
+  by_cases hv : uses p t b v
+  · simp only [patch,dite_eq_left hv,paintGate,sw]
+    by_cases he : v = a.v
+    · subst v
+      have hb : b = a.bit := by
+        have hh := hv.2
+        unfold i at hd
+        exact (show ∀ c b d : Bool, c ≠ b → c ≠ d → b = d by decide) _ _ _ hh hd
+      simp [hb,h]
+    rw [ite_eq_right (fun hh => he (plug_inj hh)),ite_eq_right (fun hh => he hh.2.2)]
+  simp only [patch,dite_eq_right hv,paintGate,Bud.act_blank,ite_self]
+
+theorem no_send (h : ¬ (a.armed t ∧ p.val (ask a.i) ≠ a.bit)) :
+    a.paintGate t (patch p t f) = patch p t f := by
+  classical
+  funext b v
+  rw [paintGate]
+  split
+  · rename_i hh
+    have nh : ¬uses p t b v := fun g => h ⟨hh.1,by rw [← hh.2.1,i,← hh.2.2]; exact g.2⟩
+    rw [patch,dite_eq_right nh,Bud.act_blank]
+  rfl
+
+end Interval
+
+end Katznelson.Stages
+end
+end
+
+/-! ## Covers.Arc -/
+
+/-! Local comparison at a high endpoint, with no active mask there. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Stages
+open Set Topology Filter Function TopologicalSpace Spin Iris Belief Answer Watch
+open scoped Quaternion
+open Routing Gears Gears.UnitAt Belief.Law
+
+variable {S : Set Profile} {t : ℕ} {r : Specs}
+
+namespace Interval
+variable {a : Interval} {p : S} {A : UnitAt r t} {x y l : Torus} {s : Coin} {ε : ℝ}
+
+theorem cap_turn {u : Iris.Order} (v : Duo) (h : Capped v) (a : ℤ) :
+    Capped (fun b => R u a (v b)) := by
+  intro b
+  change ‖(twist u.val a).val * v b‖ ≤ 1
+  rw [norm_mul,Spin.norm,one_mul]
+  exact h _
+
+theorem near_arc (R₀ : Rate r p t ε) (h : A.Arc x y) (hl : t = a.l) (l : Torus) (s : Coin) :
+    a.Near p t (raw p A x l s) (raw p A y l s) ε := by
+  let w := (summit A x).act (peakAt t) 1
+  have hn : ¬a.armed t := fun hh => hl.not_lt hh.2
+  refine ⟨assemble p t ((l,w,s),band A x),⟨(no_send _ (fun hh => hn hh.1)).symm,
+    fun hh => (hn hh).elim,fun _ => ?_⟩, R₀.ok _ _ _ _ _ _ ?_ ?_⟩
+  · have ne : t ≠ a.i := fun e => a.lt.ne' (hl.symm.trans e)
+    simp [assemble,raw,Interval.script,Answer.Path.route,change,w,peakAt,hl,a.lt.ne']
+  · unfold w summit
+    rw [← fuse_turn]
+    exact R₀.hill _ _ (A.hill_bound _) (cap_turn _ (A.hill_bound _) _)
+      (A.arc_hill h _ R₀.hm)
+  exact fun c => R₀.wire _ _ (A.wire_bound _ _) (A.wire_bound _ _) (A.arc_wire h c)
+
+end Interval
+
+end Katznelson.Stages
+end
+end
+
+/-! ## Covers.Lift -/
+
+/-! At a mask move the comparison is exact on the high signal when the guard is not full. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Stages
+open Set Topology Filter Function TopologicalSpace Spin Iris Belief Answer Watch
+open scoped Quaternion
+open Routing Gears Gears.UnitAt Belief.Law
+
+variable {S : Set Profile} {t : ℕ} {r : Specs}
+
+namespace Interval
+variable {a : Interval} {p : S} {A : UnitAt r t} {x y l : Torus} {s : Coin} {ε : ℝ}
+
+def advance (a : Interval) (t : ℕ) (l : Torus) := a.script.lo t • root (common t).val + l
+
+theorem bud_zero (b : Bud) (u : Iris.Order) : b.act u 0 = b :=
+  Subtype.ext (Prod.ext (zero_R _ _) rfl)
+
+theorem near_rise (R₀ : Rate r p t ε) (ha : a.armed t) (hd : p.val (ask a.i) ≠ a.bit)
+    (h : A.Rise (plug a.v ha.1) x y) (l : Torus) (s : Coin) :
+    a.Near p t (raw p A x l s) (raw p A y (a.advance t l) s) ε := by
+  classical
+  let c := plug a.v ha.1
+  have hel : (raw p A x l s).2 a.bit a.v = band A x c := by
+    change patch p t (band A x) _ _ = _
+    exact dite_eq_left (show uses p t a.bit a.v from ⟨ha.1,hd⟩)
+  refine ⟨assemble p t ((a.advance t l,summit A y,s),sw c (band A x)),
+    ⟨send _ ha hd,?_,?_⟩, R₀.ok _ _ _ _ _ _ (by rw [dist_self]; exact R₀.pos) ?_⟩
+  · intro _ _ hh
+    rw [hel] at hh
+    exact h.solid hh _
+  · intro hh
+    have th := hh ha
+    rw [hel] at th
+    have eq : a.script.hi t = 0 := ite_eq_right ha.2.ne
+    rw [change,eq,bud_zero]
+    change (a.advance t l,summit A y,s) = (a.advance t l,summit A x,s)
+    rw [summit,summit,h.hold th]
+  intro d
+  by_cases e : d = c
+  · subst d
+    rw [sw,ite_eq_left rfl,band,band,← fuse_turn]
+    exact R₀.wire _ _ (A.wire_bound _ _) (cap_turn _ (A.wire_bound _ _) _)
+      (h.selected _ R₀.hw)
+  rw [sw,ite_eq_right e]
+  exact R₀.wire _ _ (A.wire_bound _ _) (A.wire_bound _ _) (h.rest e)
+
+theorem near_free (hn : ¬ (a.armed t ∧ p.val (ask a.i) ≠ a.bit))
+    (ht : t ≠ a.l) (he : 0 < ε) (x l : Torus) (s : Coin) :
+    a.Near p t (raw p A x l s) (raw p A x (a.advance t l) s) ε := by
+  refine ⟨raw p A x (a.advance t l) s,⟨(no_send _ hn).symm,fun h e => (hn ⟨h,e⟩).elim,?_⟩,
+    lt_of_eq_of_lt (dist_self _) he⟩
+  intro _
+  have eq : a.script.hi t = 0 := ite_eq_right ht
+  rw [change,eq,bud_zero]
+  rfl
+
+end Interval
+
+end Katznelson.Stages
+end
+end
+
+/-! ## Covers.Diff -/
+
+/-! Only genuine mismatches between the stages of a record activate a plug. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Gears.UnitAt Routing Loom Stages Spin
+
+variable {r : Specs} {S : Set Profile} {P : Plan S} {A : Factory r}
+
+theorem diff_face (s : Jump P A) (x : Torus) :
+    (A s.l).Arc x (diff s s.l + x) := by
+  simp only [diff,spot,Jump.l,ite_true]
+  exact (A _).north_arc s.edge _
+
+theorem diff_quiet (s : Jump P A) {t : ℕ} (h : t ≠ s.l) (hv : ¬takes P s.n s.i t) :
+    diff s t = 0 := by
+  simp only [diff,spot,ite_eq_right h,dite_eq_right hv,sub_self]
+
+theorem diff_mask (s : Jump P A) {t : ℕ} (h : t ≠ s.l) (hv : takes P s.n s.i t)
+    (x : Torus) : (A t).Rise (plug (interval s).v hv.2.1) x (diff s t + x) := by
+  simp only [diff,spot,ite_eq_right h,dite_eq_left hv]
+  exact (A t).east_rise (c:=plug (interval s).v hv.2.1)
+    (s.shift ⟨⟨t,hv.1⟩,hv.2⟩) x
+
+theorem diff_local (s : Jump P A) (t : ℕ) {ε : ℝ} (he : 0 < ε)
+    (h : Rate r (choices P t) t ε) (x l : Torus) (z : Belief.Law.Coin) :
+    (interval s).Near (choices P t) t (raw (choices P t) (A t) x l z)
+      (raw (choices P t) (A t) (diff s t + x) ((interval s).advance t l) z) ε := by
+  by_cases ht : t = s.l
+  · subst t
+    have ha : (interval s).advance s.l l = l := by
+      have heq : (interval s).script.lo s.l = 0 := ite_eq_right s.before.ne'
+      rw [Interval.advance,heq,zero_smul,zero_add]
+    rw [ha]
+    exact Interval.near_arc h (diff_face _ _) rfl _ _
+  by_cases hv : takes P s.n s.i t
+  · obtain ⟨hh,hb⟩ := (takes_iff s t).mp hv
+    exact Interval.near_rise h hh hb (diff_mask s ht hv _) _ _
+  rw [diff_quiet _ ht hv,zero_add]
+  exact Interval.near_free (mt (takes_iff s t).mpr hv) ht he _ _ _
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.Device -/
+
+/-! Assembling a single compact system; the choice of refresh curves is still arbitrary. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Gears.UnitAt Routing Loom Stages Spin
+
+variable {r : Specs} {S : Set Profile} {P : Plan S} {A : Factory r}
+
+structure Device (S : Set Profile) where
+  P : Plan S
+  r : Specs
+  A : Factory r
+  F : Install
+
+namespace Device
+variable (D : Device S)
+
+abbrev ps := choices D.P
+abbrev read (t : ℕ) := front D.P D.A t
+abbrev keys (x : Deck) := fun t => fill (D.F t) (x t)
+abbrev state (t : ℕ) (d : Dial) (z : State S) :=
+  Stages.stage t (D.ps t) (D.read t d,fill (D.F t) d) z
+
+theorem state_cont (t : ℕ) : Continuous (uncurry (D.state t)) := by
+  have h := (front_cont D.P D.A t).prodMk (fill_cont (D.F t))
+  exact (stage_cont t (D.ps t)).comp (f:=fun x : Dial × State S =>
+    ((D.read t x.1,fill (D.F t) x.1),x.2)) ((h.comp continuous_fst).prodMk continuous_snd)
+
+def L : Loom where
+  B _ := State S
+  mt _ := state_metric
+  ne _ := by
+    let _ : Nonempty S := ⟨D.ps 0⟩
+    infer_instance
+  step := D.state
+  cont := D.state_cont
+
+abbrev X := D.L.Space
+abbrev base := D.L.inp
+abbrev row (x : D.X) : ℕ → State S := D.L.st x
+
+def eye (x : D.X) := see (D.row x 0)
+
+theorem base_cont : Continuous D.base := continuous_subtype_val.fst
+theorem row_cont (t : ℕ) : Continuous (fun x => D.row x t) :=
+  (continuous_apply t).comp continuous_subtype_val.snd
+
+theorem eye_cont : Continuous D.eye := see_cont.comp (D.row_cont 0)
+
+theorem update (x : D.X) (t : ℕ) :
+    D.row x t = D.state t (D.base x t) (D.row x (t+1)) :=
+  D.L.eqn x t
+
+end Device
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.Active -/
+
+/-! Realizing comparable strips by changes of a finite set of torus ranks. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Device
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin
+
+variable {S : Set Profile} (D : Device S)
+
+variable {n : ℕ} {a : Deck}
+
+def still (x : D.X) : Strip D.ps (D.keys (D.base x)) where
+  c t := D.read t (D.base x t)
+  z := D.row x
+  eqn := D.update x
+
+def changed (x : D.X) (ha : FiniteAt n a) (hq : ∀ t, quiet (a t)) :
+    Strip D.ps (D.keys (D.base x)) where
+  c t := D.read t (a t + D.base x t)
+  z := D.row (D.L.act n a ha x)
+  eqn t := by
+    have h := D.update (D.L.act n a ha x) t
+    rw [base,Loom.act_inp,Pi.add_apply,state,fill_eq _ _ (hq t)] at h
+    exact h
+
+theorem same (x : D.X) (ha : FiniteAt n a) (hq : ∀ t, quiet (a t)) :
+    (D.still x).Same (D.changed x ha hq) ∧
+    (D.changed x ha hq).c =ᶠ[atTop] (D.still x).c := by
+  constructor
+  · exact (eventually_ge_atTop n).mono fun _ ht => D.L.act_st (ha:=ha) x ht
+  filter_upwards [eventually_ge_atTop n] with t ht
+  change D.read t (a t + D.base x t) = D.read t (D.base x t)
+  rw [ha _ ht,zero_add]
+
+theorem seen (x : D.X) (ha : FiniteAt n a) (hq : ∀ t, quiet (a t)) :
+    (D.changed x ha hq).view = D.eye ((D.L.ray n a).home x) := by
+  rw [D.L.ray_eq ha]
+  rfl
+
+end Katznelson.Eleven.Device
+end
+end
+
+/-! ## Covers.ParityMatch -/
+
+/-! The boundary matching in §25: phase weights are indexed by parity before reduction. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.FourCopies
+
+def Corner (i : ℤ) : Prop := i = 0 ∨ i = 1
+
+def mass (x : ℝ) (i : ℤ) := if i = 0 then 1 - x else x
+
+structure Bridge (ε x y : ℝ) (k : ℤ) : Prop where
+  old : 0 ≤ x ∧ x ≤ 1
+  new : 0 ≤ y ∧ y ≤ 1
+  step : -1 ≤ k ∧ k ≤ 1
+  same : k = 0 → |x - y| ≤ ε
+  up : k = 1 → 1 - x ≤ ε ∧ y ≤ ε
+  down : k = -1 → x ≤ ε ∧ 1 - y ≤ ε
+
+theorem mass_bounds {x : ℝ} (h : 0 ≤ x ∧ x ≤ 1) (i : ℤ) :
+    0 ≤ mass x i ∧ mass x i ≤ 1 := by
+  unfold mass
+  split <;> constructor <;> linarith [h.1,h.2]
+
+theorem Bridge.corners {ε x y : ℝ} {k i j : ℤ} (h : Bridge ε x y k)
+    (hi : Corner i) (hj : Corner j) (hp : (i - (k+j)) % 2 = 0) :
+    |mass x i - mass y j| ≤ ε ∧
+      (i = k + j ∨ mass x i ≤ ε ∧ mass y j ≤ ε) := by
+  have hh := h.step
+  have hk : k = -1 ∨ k = 0 ∨ k = 1 := by omega
+  have ⟨ha,hb⟩ := h.old
+  have ⟨hc,hd⟩ := h.new
+  rcases hk with rfl|rfl|rfl
+  · have ⟨hx,hy⟩ := h.down rfl
+    rcases hi with rfl|rfl <;> rcases hj with rfl|rfl <;> (try omega) <;> norm_num [mass] <;>
+      simp only [abs_le] <;> (repeat' constructor) <;> linarith
+  · have e : i = j := by unfold Corner at hi hj; omega
+    subst j
+    refine ⟨?_,Or.inl (zero_add _).symm⟩
+    unfold mass
+    split
+    · rw [show 1 - x - (1 - y) = -(x-y) by ring,abs_neg]
+      exact h.same rfl
+    exact h.same rfl
+  have ⟨hx,hy⟩ := h.up rfl
+  rcases hi with rfl|rfl <;> rcases hj with rfl|rfl <;> (try omega) <;> norm_num [mass] <;>
+    simp only [abs_le] <;> (repeat' constructor) <;> linarith
+
+end Katznelson.FourCopies
+end
+end
+
+/-! ## Covers.PickCorner -/
+
+/-! The unique upper or lower representative in the prescribed parity class. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.FourCopies
+
+def pick (z i : ℤ) : ℤ := (i-z) % 2
+
+theorem pick_corner (z i : ℤ) : Corner (pick z i) := by
+  unfold Corner pick
+  omega
+
+theorem by_parity (z i : ℤ) : (z + pick z i) % 2 = i % 2 := by
+  unfold pick
+  omega
+
+theorem aligned {x y a k q b : ℤ}
+    (hy : y = x + (a+k) - q*b) (he : 2 ∣ a) (hq : 2 ∣ q) (i : ℤ) :
+    (pick x i - (k + pick y i)) % 2 = 0 := by
+  have hqb : 2 ∣ q*b := dvd_mul_of_dvd_left hq _
+  have hx := by_parity x i
+  have hi := by_parity y i
+  omega
+
+theorem lifted {x y a k : ℤ} (hy : y = x + (a+k)) (he : 2 ∣ a) (i : ℤ) :
+    (pick x i - (k + pick y i)) % 2 = 0 := by
+  have hx := by_parity x i
+  have hi := by_parity y i
+  omega
+
+end Katznelson.FourCopies
+end
+end
+
+/-! ## Covers.DigitStep -/
+
+/-! At most one signed carry at a place, over all integer starting points. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.FourCopies
+
+/-- Split off a radix after an arbitrary signed step. The quotient identity
+allows the same calculation to be iterated up the word. -/
+theorem digit_step (z a b q : ℤ) (hq : 0 < q) (ha : |a| ≤ q) :
+    let w := z % q
+    let w' := (z + (a + q*b)) % q
+    ∃ k : ℤ, (-1 ≤ k ∧ k ≤ 1) ∧ w' = w + a - q*k ∧
+      (z + (a + q*b))/q = z/q + b + k := by
+  let k := (z%q+a) / q
+  have h₀ := Int.emod_nonneg z hq.ne'
+  have h₁ := Int.emod_lt_of_pos z hq
+  obtain ⟨ha₀,ha₁⟩ := abs_le.mp ha
+  have hk : -1 ≤ k ∧ k ≤ 1 := by
+    constructor
+    · unfold k
+      rw [Int.le_ediv_iff_mul_le hq]
+      simp only [neg_one_mul]
+      omega
+    · have : k < 2 := (Int.ediv_lt_iff_lt_mul hq).mpr (by omega)
+      omega
+  have he : z + (a + q*b) = z%q + a + q*(z/q+b) := by
+    rw [mul_add]
+    have h := Int.emod_add_mul_ediv z q
+    omega
+  refine ⟨k,hk,?_,?_⟩
+  · rw [he,Int.add_mul_emod_self_left]
+    exact eq_sub_iff_add_eq.mpr (Int.emod_add_mul_ediv _ _)
+  rw [he,Int.add_mul_ediv_left _ _ hq.ne']
+  exact add_comm _ _
+
+end Katznelson.FourCopies
+end
+end
+
+/-! ## Covers.BoundaryWeight -/
+
+/-! From the mixed-radix digits to two interpolation pairs. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.FourCopies
+
+variable {ε : ℝ} {q u v a k : ℤ}
+
+theorem normalized (hq : 0 < q) (hu : 0 ≤ u) (hl : u < q) :
+    0 ≤ (u:ℝ)/q ∧ (u:ℝ)/q ≤ 1 :=
+  ⟨by positivity, (div_le_one (by positivity : (0:ℝ) < q)).mpr (by exact_mod_cast hl.le)⟩
+
+theorem linear_weight (hq : 0 < q) (hu : 0 ≤ u) (hl : u < q)
+    (hv : 0 ≤ v) (hm : v < q) (hs : -1 ≤ k ∧ k ≤ 1)
+    (he : v = u + a - q*k) (ha : ((|a|:ℤ):ℝ) / (q:ℝ) ≤ ε) :
+    Bridge ε ((u:ℝ)/q) ((v:ℝ)/q) k := by
+  have hr : (0:ℝ) < q := by exact_mod_cast hq
+  have hp := (div_le_iff₀ hr).mp ha
+  have h₁ : -(ε * q) ≤ (a:ℝ) ∧ (a:ℝ) ≤ ε * q :=
+    abs_le.mp (by simpa only [Int.cast_abs] using hp)
+  refine ⟨normalized hq hu hl,normalized hq hv hm,hs,?_,?_,?_⟩
+  · rintro rfl
+    rw [← sub_div,abs_div,abs_of_pos hr,div_le_iff₀ hr,abs_le]
+    have e : (v:ℝ) = u + a := by exact_mod_cast (by simpa using he : v = u + a)
+    constructor <;> linarith
+  · rintro rfl
+    have h₂ : (v:ℝ) = u + a - q := by exact_mod_cast (by simpa using he : v = u + a - q)
+    have h₃ : (0:ℝ) ≤ v := by exact_mod_cast hv
+    have h₄ : (u:ℝ) < q := by exact_mod_cast hl
+    rw [sub_le_comm (a := (1:ℝ)),le_div_iff₀ hr,div_le_iff₀ hr]
+    constructor <;> linarith
+  rintro rfl
+  have h₂ : (v:ℝ) = u + a + q := by exact_mod_cast (by simpa using he : v = u + a + q)
+  have h₃ : (0:ℝ) ≤ u := by exact_mod_cast hu
+  have h₄ : (v:ℝ) < q := by exact_mod_cast hm
+  rw [sub_le_comm (a := (1:ℝ)),le_div_iff₀ hr,div_le_iff₀ hr]
+  constructor <;> linarith
+
+end Katznelson.FourCopies
+end
+end
+
+/-! ## Covers.Ramp -/
+
+/-! Interpolating the two quotient neighbours; the endpoints are exact. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.FourCopies
+
+structure Ramp (F : ℤ) (ε : ℝ) where
+  ψ : ℤ → ℝ
+  inside : ∀ i, 0 ≤ i → i < F → 0 ≤ ψ i ∧ ψ i ≤ 1
+  bottom : ψ 0 = 0
+  top : ψ (F-1) = 1
+  smooth : ∀ i j, 0 ≤ i → i < F → 0 ≤ j → j < F → |j - i| ≤ 1 → |ψ i - ψ j| ≤ ε
+
+variable {ε : ℝ} {F d e b k : ℤ}
+
+theorem Ramp.cyclic (r : Ramp F ε) (hp : 0 ≤ ε)
+    (hd : 0 ≤ d) (hl : d < F) (he : 0 ≤ e) (hm : e < F)
+    (hb : -1 ≤ b ∧ b ≤ 1) (hk : -1 ≤ k ∧ k ≤ 1)
+    (hs : e = d + b - F*k) : Bridge ε (r.ψ d) (r.ψ e) k := by
+  refine ⟨r.inside _ hd hl,r.inside _ he hm,hk,?_,?_,?_⟩
+  · rintro rfl
+    rw [mul_zero,sub_zero] at hs
+    exact r.smooth _ _ hd hl he hm (abs_le.mpr (by omega))
+  · rintro rfl
+    rw [mul_one] at hs
+    rw [show d = F-1 by omega,show e = 0 by omega,r.top,r.bottom,sub_self]
+    exact ⟨hp,hp⟩
+  rintro rfl
+  rw [mul_neg_one] at hs
+  rw [show d = 0 by omega,show e = F-1 by omega,r.top,r.bottom,sub_self]
+  exact ⟨hp,hp⟩
+
+end Katznelson.FourCopies
+end
+end
+
+/-! ## Covers.FourWeights -/
+
+/-! Pair the four copies by parity. Unmatched copies have small weight at both ends. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.FourCopies
+
+variable {x y z w ε : ℝ} {k l i j u v : ℤ}
+
+theorem product_bound (hy : 0 ≤ y ∧ y ≤ 1)
+    (hz : 0 ≤ z ∧ z ≤ 1)
+    (h : |x-y| ≤ ε) (g : |z-w| ≤ ε) :
+    |x*z-y*w| ≤ 2*ε := by
+  rw [show x*z-y*w = (x-y)*z + y*(z-w) by ring]
+  refine (abs_add_le _ _).trans ?_
+  rw [abs_mul,abs_mul,abs_of_nonneg hz.1,abs_of_nonneg hy.1,two_mul]
+  exact add_le_add ((mul_le_of_le_one_right (abs_nonneg _) hz.2).trans h)
+    ((mul_le_of_le_one_left (abs_nonneg _) hy.2).trans g)
+
+theorem combine (a : Bridge ε x y k) (b : Bridge ε z w l)
+    (hi : Corner i) (hj : Corner j) (hu : Corner u) (hv : Corner v)
+    (h₁ : (i - (k+j)) % 2 = 0) (h₂ : (u - (l+v)) % 2 = 0) :
+    |mass x i * mass z u - mass y j * mass w v| ≤ 2*ε ∧
+      ((i = k+j ∧ u = l+v) ∨ mass x i*mass z u ≤ ε ∧ mass y j*mass w v ≤ ε) := by
+  obtain ⟨h,h'⟩ := a.corners hi hj h₁
+  obtain ⟨g,g'⟩ := b.corners hu hv h₂
+  have hx := mass_bounds a.old i
+  have hy := mass_bounds a.new j
+  have hz := mass_bounds b.old u
+  have hw := mass_bounds b.new v
+  refine ⟨product_bound hy hz h g,?_⟩
+  rcases h' with hi'|h'
+  · rcases g' with hu'|g'
+    · exact Or.inl ⟨hi',hu'⟩
+    exact Or.inr ⟨(mul_le_of_le_one_left hz.1 hx.2).trans g'.1,
+      (mul_le_of_le_one_left hw.1 hy.2).trans g'.2⟩
+  exact Or.inr ⟨(mul_le_of_le_one_right hx.1 hz.2).trans h'.1,
+    (mul_le_of_le_one_right hy.1 hw.2).trans h'.2⟩
+
+end Katznelson.FourCopies
+end
+end
+
+/-! ## Covers.Radix -/
+
+/-! The three signed digits at a rank and the incoming and outgoing integer carries. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.FourCopies
+
+variable (v Q F : ℤ)
+def lo (z : ℤ) : ℤ := z % v
+def mid (z : ℤ) : ℤ := (z / v) % Q
+def slot (z : ℤ) : ℤ := (z / v / Q) % F
+def above (z : ℤ) : ℤ := z / v / Q / F
+
+structure Update (z z' a e b : ℤ) where
+  k : ℤ
+  j : ℤ
+  l : ℤ
+  low : -1 ≤ k ∧ k ≤ 1
+  middle : -1 ≤ j ∧ j ≤ 1
+  high : -1 ≤ l ∧ l ≤ 1
+  w : lo v z' = lo v z + a - v*k
+  ξ : mid v Q z' = mid v Q z + (e+k) - Q*j
+  d : slot v Q F z' = slot v Q F z + j - F*l
+  n : above v Q F z' = above v Q F z + (b+l)
+
+variable {v Q F} {a e b z z' : ℤ}
+
+theorem update (hv : 0 < v) (hQ : 0 < Q) (hF : 0 < F)
+    (ha : |a| ≤ v) (he : |e|+1 ≤ Q)
+    (hz : z' = z + (a + v*(e + Q*(F*b)))) : Nonempty (Update v Q F z z' a e b) := by
+  obtain ⟨k,hk,hw,hx⟩ := digit_step z a (e+Q*(F*b)) v hv ha
+  have heb : |e+k| ≤ Q := (abs_add_le _ _).trans
+    ((add_le_add_right (abs_le.mpr hk) _).trans he)
+  obtain ⟨j,hj,hξ,hy⟩ := digit_step (z/v) (e+k) (F*b) Q hQ heb
+  obtain ⟨l,hl,hd,hn⟩ := digit_step (z/v/Q) j b F hF
+    ((abs_le.mpr hj).trans (by omega))
+  rw [show z/v + (e+Q*(F*b)) + k = z/v + ((e+k)+Q*(F*b)) by ring] at hx
+  rw [show z/v/Q + F*b + j = z/v/Q + (j+F*b) by ring] at hy
+  refine ⟨⟨k,j,l,hk,hj,hl,?_,?_,?_,?_⟩⟩
+  · unfold lo
+    rw [hz]
+    exact hw
+  · unfold mid
+    rw [hz,hx]
+    exact hξ
+  · unfold slot
+    rw [hz,hx,hy]
+    exact hd
+  unfold above
+  rw [hz,hx,hy,hn,add_assoc]
+
+end Katznelson.FourCopies
+end
+end
+
+/-! ## Covers.LowPhase -/
+
+/-! Changing the low phase modulo its period; at most one unit of phase error from below. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.FourCopies
+
+def phase (m w : ℤ) : UnitAddCircle := (((w:ℝ)/m:ℝ) : UnitAddCircle)
+
+theorem low_phase {v w w' a m k c : ℤ} (hm : 0 < m) (hd : m ∣ v)
+    (hw : w' = w + (a+c) - v*k) (hc : -1 ≤ c ∧ c ≤ 1) :
+    dist (phase m w') (phase m w + phase m a) ≤ 1/(m:ℝ) := by
+  obtain ⟨u,rfl⟩ := hd
+  have hp : (0:ℝ) < m := by exact_mod_cast hm
+  have hr : |(c:ℝ)| ≤ 1 := abs_le.mpr (by exact_mod_cast hc)
+  unfold phase
+  rw [dist_eq_norm,← AddCircle.coe_add,← AddCircle.coe_sub,UnitAddCircle.norm_eq]
+  refine (round_le _ (-(u*k))).trans ?_
+  rw [hw]
+  push_cast
+  have e : ((w:ℝ)+(a+c)-m*u*k)/m-(w/m+a/m)- -(u*k) = (c:ℝ)/m := by
+    field_simp
+    ring
+  rw [e,abs_div,abs_of_pos hp]
+  exact div_le_div_of_nonneg_right hr hp.le
+
+end Katznelson.FourCopies
+end
+end
+
+/-! ## Covers.MatchFour -/
+
+/-! Parity-indexed four-copy comparisons for arbitrary signed inputs, including both boundary cases. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.FourCopies
+
+variable {ε : ℝ} {F : ℤ}
+
+def tag (z i : ℤ) := z + pick z i
+def wt (r : Ramp F ε) (v Q z i j : ℤ) :=
+  mass ((lo v z : ℝ)/v) (pick (mid v Q z) i) *
+  mass (r.ψ (slot v Q F z)) (pick (above v Q F z) j)
+
+variable {v Q z z' a e b : ℤ}
+
+def Matched (r : Ramp F ε) (v Q z z' e b i j : ℤ) : Prop :=
+  |wt r v Q z i j - wt r v Q z' i j| ≤ 2*ε ∧
+    ((Q ∣ tag (mid v Q z') i - (tag (mid v Q z) i + e)) ∧
+      tag (above v Q F z') j = tag (above v Q F z) j + b ∨
+      wt r v Q z i j ≤ ε ∧ wt r v Q z' i j ≤ ε)
+
+theorem comparison (r : Ramp F ε) (hp : 0 ≤ ε) (hv : 0 < v)
+    (hF : 0 < F) (ha : ((|a|:ℤ):ℝ)/v ≤ ε)
+    (he : 2 ∣ e) (hb : 2 ∣ b) (hq : 2 ∣ Q)
+    (m : Update v Q F z z' a e b) (i j : ℤ) : Matched r v Q z z' e b i j := by
+  have ha' := linear_weight hv (Int.emod_nonneg z hv.ne') (Int.emod_lt_of_pos z hv)
+    (Int.emod_nonneg z' hv.ne') (Int.emod_lt_of_pos z' hv) m.low m.w ha
+  have hl := r.cyclic hp
+    (Int.emod_nonneg (z/v/Q) hF.ne') (Int.emod_lt_of_pos (z/v/Q) hF)
+    (Int.emod_nonneg (z'/v/Q) hF.ne') (Int.emod_lt_of_pos (z'/v/Q) hF)
+    m.middle m.high m.d
+  obtain ⟨hs,hm⟩ := combine ha' hl (pick_corner _ i) (pick_corner _ i)
+    (pick_corner _ j) (pick_corner _ j) (aligned m.ξ he hq i) (lifted m.n hb j)
+  refine ⟨hs,?_⟩
+  rcases hm with ⟨h₁,h₂⟩|h
+  · left
+    unfold tag
+    rw [h₁,h₂]
+    constructor
+    · refine ⟨-m.j,?_⟩
+      rw [mul_neg]
+      have hg := m.ξ
+      omega
+    · have hu := m.n
+      omega
+  exact Or.inr h
+
+end Katznelson.FourCopies
+end
+end
+
+/-! ## Covers.DetailedCarry -/
+
+/-! Numerical carry comparison of Lemma 25.1, at a general rank and all four parity indices. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.FourCopies
+
+variable {v Q F m D a e b r n n' : ℤ} {ε : ℝ}
+
+/-- D is the incoming place value. The signed lower part r has size ≤ D.
+Motions above this rank have already been combined into the even quotient
+increment b. The target phase is written in turns. The labels are matched
+before projection to every divisor of Q or to any given quotient mask. -/
+theorem lemma25_1 (ramp : Ramp F ε) (hp : 0 ≤ ε) (hD : 0 < D)
+    (hv : 0 < v) (hQ : 0 < Q) (hF : 0 < F) (hm : 0 < m) (hd : m ∣ v)
+    (ha : |a|+1 ≤ v) (he : |e|+1 ≤ Q) (hr : |r| ≤ D)
+    (he' : 2 ∣ e) (hb : 2 ∣ b) (hq : 2 ∣ Q)
+    (ht : ((|a|+1:ℤ):ℝ)/v ≤ ε)
+    (hz : n' = n + (r + D*(a + v*(e + Q*(F*b))))) :
+    let z := n/D
+    let z' := n'/D
+    dist (phase m (lo v z')) (phase m (lo v z) + phase m a) ≤ 1/(m:ℝ) ∧
+    (∃ j : ℤ, |j| ≤ 1 ∧ F ∣ slot v Q F z' - (slot v Q F z + j)) ∧
+    ∀ i j : ℤ, Matched ramp v Q z z' e b i j := by
+  obtain ⟨c,hc,_,hu⟩ := digit_step n r (a+v*(e+Q*(F*b))) D hD hr
+  have hx : n'/D = n/D + (a+c+v*(e+Q*(F*b))) := by
+    rw [hz,hu]
+    ring
+  have hle : |a+c| ≤ |a|+1 := (abs_add_le _ _).trans
+    (add_le_add_right (abs_le.mpr hc) _)
+  obtain ⟨u⟩ := update hv hQ hF (hle.trans ha) he hx
+  have wt : ((|a+c|:ℤ):ℝ)/v ≤ ε :=
+    le_trans (div_le_div_of_nonneg_right (by exact_mod_cast hle) (by positivity)) ht
+  refine ⟨low_phase hm hd u.w hc,⟨u.j,abs_le.mpr u.middle,-u.l,?_⟩,
+    comparison ramp hp hv hF wt he' hb hq u⟩
+  rw [mul_neg]
+  have := u.d
+  omega
+
+end Katznelson.FourCopies
+end
+end
+
+/-! ## Covers.ExactLag -/
+
+/-! Lower ranks at a lag: all three digits, interpolation weights, labels and mask residues agree exactly. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.FourCopies
+
+variable {v Q F D b n n' : ℤ} {ε : ℝ}
+
+/-- The quotient shifts by b. Its parity and the residues at every
+mask with order dividing b are unchanged. -/
+theorem quiet_lag (ramp : Ramp F ε)
+    (hD : 0 < D) (hv : 0 < v) (hQ : 0 < Q) (hF : 0 < F)
+    (hb : 2 ∣ b) (hz : n' = n + D*(v*(Q*(F*b)))) :
+    let z := n/D
+    let z' := n'/D
+    lo v z' = lo v z ∧ mid v Q z' = mid v Q z ∧ slot v Q F z' = slot v Q F z ∧
+    above v Q F z' = above v Q F z + b ∧
+    (∀ i j, wt ramp v Q z' i j = wt ramp v Q z i j) ∧
+    (∀ j q, q ∣ b → q ∣ tag (above v Q F z') j - tag (above v Q F z) j) := by
+  have hx : n'/D = n/D + v*(Q*(F*b)) := by rw [hz,Int.add_mul_ediv_left _ _ hD.ne']
+  have hw : lo v (n'/D) = lo v (n/D) := by unfold lo; rw [hx,Int.add_mul_emod_self_left]
+  have hi : mid v Q (n'/D) = mid v Q (n/D) := by
+    unfold mid
+    rw [hx,Int.add_mul_ediv_left _ _ hv.ne',Int.add_mul_emod_self_left]
+  have hd : slot v Q F (n'/D) = slot v Q F (n/D) := by
+    unfold slot
+    rw [hx,Int.add_mul_ediv_left _ _ hv.ne',Int.add_mul_ediv_left _ _ hQ.ne',
+      Int.add_mul_emod_self_left]
+  have he : above v Q F (n'/D) = above v Q F (n/D) + b := by
+    unfold above
+    rw [hx,Int.add_mul_ediv_left _ _ hv.ne',Int.add_mul_ediv_left _ _ hQ.ne',
+      Int.add_mul_ediv_left _ _ hF.ne']
+  have hs (j : ℤ) : pick (above v Q F (n'/D)) j = pick (above v Q F (n/D)) j := by
+    unfold pick
+    omega
+  refine ⟨hw,hi,hd,he,?_,?_⟩
+  · intro i j
+    unfold wt
+    rw [hw,hi,hd,hs]
+  intro j q hq
+  unfold tag
+  rw [hs,he,show ∀ x y : ℤ, x+b+y-(x+y) = b from fun x y => by ring]
+  exact hq
+
+end Katznelson.FourCopies
+end
+end
+
+/-! ## Covers.DigitWord -/
+
+/-! Signed words at arbitrary finite cutoffs. The unit shift enters only through the initial carry. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.FourCopies
+
+structure Radices where
+  v : ℕ → ℤ
+  Q : ℕ → ℤ
+  F : ℕ → ℤ
+  m : ℕ → ℤ
+  ε : ℕ → ℝ
+  ramp : ∀ i, Ramp (F i) (ε i)
+  hv : ∀ i, 0 < v i
+  hQ : ∀ i, 0 < Q i
+  hF : ∀ i, 0 < F i
+  hm : ∀ i, 0 < m i
+  hd : ∀ i, m i ∣ v i
+  parity : ∀ i, 2 ∣ Q i
+
+def Radices.place (P : Radices) : ℕ → ℤ
+  | 0 => 1
+  | i+1 => P.place i * (P.v i * (P.Q i * P.F i))
+
+theorem Radices.pos (P : Radices) (i : ℕ) : 0 < P.place i := by
+  induction i with
+  | zero => exact Int.one_pos
+  | succ i ih =>
+    rw [place]
+    exact mul_pos ih (mul_pos (P.hv i) (mul_pos (P.hQ i) (P.hF i)))
+
+/-- A word of intended movements. At an unused position set both
+coefficients to zero; reversal uses their negatives. Only the inequalities
+on the resulting signed coefficients matter. -/
+structure Walk (P : Radices) where
+  a : ℕ → ℤ
+  e : ℕ → ℤ
+  δ : ℤ
+  start : |δ| ≤ 1
+  evenLow : ∀ i, 2 ∣ a i
+  evenHigh : ∀ i, 2 ∣ e i
+  low : ∀ i, |a i|+1 ≤ P.v i
+  high : ∀ i, |e i|+1 ≤ P.Q i
+  budget : ∀ i, ((|a i|+1:ℤ):ℝ)/P.v i ≤ P.ε i
+
+namespace Walk
+variable {P : Radices} (w : Walk P)
+
+def lower : ℕ → ℤ
+  | 0 => w.δ
+  | i+1 => lower i + P.place i * (w.a i + P.v i * w.e i)
+
+theorem limited (i : ℕ) : |w.lower i| ≤ P.place i := by
+  induction i with
+  | zero => exact w.start
+  | succ i ih =>
+    have hd := P.pos i
+    have hv := P.hv i
+    have hm : 1 + |w.a i + P.v i * w.e i| ≤ P.v i * (P.Q i * P.F i) := by
+      have hu := abs_add_le (w.a i) (P.v i * w.e i)
+      rw [abs_mul,abs_of_pos hv] at hu
+      have hh := mul_le_mul_of_nonneg_left (w.high i) hv.le
+      have hf := mul_le_mul_of_nonneg_left (show (1:ℤ) ≤ P.F i from P.hF i) (P.hQ i).le
+      rw [mul_one] at hf
+      apply le_trans _ (mul_le_mul_of_nonneg_left hf hv.le)
+      rw [mul_add,mul_one] at hh
+      have ha := w.low i
+      omega
+    rw [lower,Radices.place]
+    refine (abs_add_le _ _).trans ?_
+    rw [abs_mul,abs_of_pos hd]
+    have h := mul_le_mul_of_nonneg_left hm hd.le
+    rw [mul_add,mul_one] at h
+    exact (add_le_add_left ih _).trans h
+
+end Walk
+
+end Katznelson.FourCopies
+end
+end
+
+/-! ## Covers.AllLags -/
+
+/-! The simultaneous exact assertion below the selected lag in Lemma 25.1. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.FourCopies
+
+namespace Radices
+variable (P : Radices)
+
+theorem multiple {i k : ℕ} (h : i ≤ k) : P.place i ∣ P.place k := by
+  induction k, h using Nat.le_induction with
+  | base => exact dvd_refl _
+  | succ k _ ih =>
+    rw [place]
+    exact dvd_mul_of_dvd_left ih _
+
+/-- The multiplier M is independent of the starting integer and of the
+rank under inspection; every smaller mask order dividing M is preserved. -/
+theorem before_lag (k : ℕ) {M : ℤ} (hM : 2 ∣ M) (n : ℤ) :
+    ∀ i < k, let z := n / P.place i
+             let z' := (n + P.place k * M) / P.place i
+             lo (P.v i) z' = lo (P.v i) z ∧
+             mid (P.v i) (P.Q i) z' = mid (P.v i) (P.Q i) z ∧
+             slot (P.v i) (P.Q i) (P.F i) z' = slot (P.v i) (P.Q i) (P.F i) z ∧
+             (∀ u v, wt (P.ramp i) (P.v i) (P.Q i) z' u v =
+               wt (P.ramp i) (P.v i) (P.Q i) z u v) ∧
+             (∀ j q, q ∣ M → q ∣ tag (above (P.v i) (P.Q i) (P.F i) z') j -
+               tag (above (P.v i) (P.Q i) (P.F i) z) j) := by
+  intro i hi
+  obtain ⟨b,h⟩ := P.multiple (show i+1 ≤ k from hi)
+  have he : n + P.place k * M = n + P.place i * (P.v i * (P.Q i * (P.F i * (b*M)))) := by
+    rw [h,place]
+    ring
+  obtain ⟨hl,hm,hs,_,hw,hq⟩ := quiet_lag (P.ramp i) (P.pos i) (P.hv i) (P.hQ i)
+    (P.hF i) (dvd_mul_of_dvd_right hM b) he
+  exact ⟨hl,hm,hs,hw,fun j q hq' => hq j q (dvd_mul_of_dvd_right hq' _)⟩
+
+end Radices
+
+end Katznelson.FourCopies
+end
+end
+
+/-! ## Covers.OrbitSpin -/
+
+/-! Fixed marginal lengths determine a single orbit of the independent spins. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Refreshing
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Stages Spin Finset
+
+open Belief
+open Answer (Ribbon)
+open scoped Quaternion
+variable {S : Set Profile}
+
+def bare (μ : Law S) : State S := ((Ribbon.flat μ,1),1)
+
+theorem bare_cont : Continuous (bare (S:=S)) :=
+  (Ribbon.flat_cont.prodMk continuous_const).prodMk continuous_const
+
+theorem polar (x : ℍ) : ∃ w : Spin, ‖x‖ • (1:ℍ) * w.val = x := by
+  by_cases h : ‖x‖ = 0
+  · rw [norm_eq_zero.mp h]
+    exact ⟨1,by simp⟩
+  let w := ‖x‖⁻¹ • x
+  have hw : ‖w‖ = 1 := by
+    rw [show w = _ from rfl,norm_smul,norm_inv,Real.norm_of_nonneg (norm_nonneg _),
+      inv_mul_cancel₀ h]
+  refine ⟨Iris.unit w (by rw [hw,one_pow]),?_⟩
+  change ‖x‖ • (1:ℍ) * w = _
+  rw [smul_mul_assoc,one_mul]
+  exact smul_inv_smul₀ h x
+
+theorem paint_twice (u k : Locks) (z : State S) : paint k (paint u z) = paint (u*k) z := by
+  refine Prod.ext (Prod.ext (Subtype.ext (Prod.ext rfl (funext fun v => ?_))) ?_) (funext fun v => ?_)
+  · exact mul_assoc (z.1.1.lane v) (answer u v).val (answer k v).val
+  · exact mul_assoc z.1.2 (top u) (top k)
+  · exact mul_assoc (z.2 v) (guard u v) (guard k v)
+
+end Katznelson.Eleven.Refreshing
+end
+end
+
+/-! ## Covers.AllSpins -/
+
+/-! There is no need to select directions measurably: the finite mean estimates are pointwise. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Refreshing
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Stages Spin Finset
+
+open Belief
+open Answer (Site test)
+open scoped Quaternion
+variable {S : Set Profile}
+
+def assemble (x : State S) (f : Site → Spin) : Locks
+  | .inl none => x.1.2
+  | .inl (some i) => f i
+  | .inr i => x.2 i
+
+theorem acts_on (x : State S) : ∃ u : Locks, paint u (bare (prob x)) = x := by
+  choose v hv using fun i => polar (x.1.1.lane i)
+  refine ⟨assemble x v,Prod.ext (Prod.ext (Subtype.ext (Prod.ext rfl
+    (funext fun i => ?_))) ?_) (funext fun i => ?_)⟩
+  · change Real.sqrt (x.1.1.prob.mass (test i)) • (1:ℍ) * (v i).val = x.1.1.lane i
+    rw [← x.1.1.rule,Real.sqrt_sq (norm_nonneg _)]
+    exact hv i
+  · exact one_mul _
+  · exact one_mul _
+
+theorem all_spins (x : State S) :
+    ∃ u : Locks, ∀ k, paint k x = paint (u*k) (bare (prob x)) := by
+  obtain ⟨u,hu⟩ := acts_on x
+  exact ⟨u,fun k => (congrArg (paint k) hu.symm).trans (paint_twice u k _)⟩
+
+end Katznelson.Eleven.Refreshing
+end
+end
+
+/-! ## Covers.Silence -/
+
+/-! Disjoint support of the two finite changes used in a comparison. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Gears.UnitAt Routing Loom Stages Spin
+
+variable {r : Specs} {S : Set Profile} {P : Plan S} {A : Factory r}
+
+abbrev stroke (s : Jump P A) := (tape P A).move s
+
+theorem off_range (s : Jump P A) {t : ℕ} (h : t < s.i ∨ s.l < t) : stroke s t = 0 := by
+  have hl := s.before
+  have hn : t ≠ s.l := by omega
+  have hi : t ≠ s.i := by omega
+  have ht : ¬takes P s.n s.i t := fun hh => by
+    have hu := (takes_iff s t).mp hh
+    have h1 : s.i ≤ t := hu.1.1
+    have h2 : t < s.l := hu.1.2
+    omega
+  funext j
+  by_cases e : j = 1
+  · subst j; exact (tape_addr s t).trans (diff_quiet _ hn ht)
+  cases hu : s.bit <;> simp [stroke,Program.move,tape,sign,hu,lone,e,hi]
+
+theorem stroke_bound (s : Jump P A) : FiniteAt (s.l+1) (stroke s) :=
+  fun _ h => off_range s (Or.inr h)
+
+theorem quiet_pair (a d : Jump P A) (t : ℕ) : quiet ((stroke a + stroke d) t) := by
+  intro j hj
+  rw [Pi.add_apply,Pi.add_apply,stroke,stroke,tape_quiet _ _ j hj,tape_quiet _ _ j hj,add_zero]
+
+theorem sum_bound {a d : Jump P A} (h : a.Next d) : FiniteAt (d.l+1) (stroke a + stroke d) := by
+  intro t ht
+  have hl := h.2.2.1.trans d.before
+  rw [Pi.add_apply,stroke_bound a _ (by omega),stroke_bound d _ ht,zero_add]
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.Sound -/
+
+/-! An accurately manufactured device acts as required on a single zero. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Device
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin
+
+variable {S : Set Profile} (D : Device S)
+
+structure Sound (ε : ℝ) where
+  acc : Accuracy D.ps ε
+  table : ∀ t, Rate D.r (D.ps t) t (acc.δ t)
+
+variable {D} {ε : ℝ}
+
+theorem Sound.local_step (H : D.Sound ε) (s : Jump D.P D.A) (t : ℕ) (d : Dial) :
+    (interval s).Near (D.ps t) t (D.read t d) (D.read t (stroke s t + d)) (H.acc.δ t) := by
+  unfold read front stroke
+  simp only [Pi.add_apply,tape_addr,tape_small,
+    tape_quiet s t 3 (le_refl _),zero_add]
+  exact diff_local s t (H.acc.pos t) (H.table t) _ _ _
+
+open Charts (quarter)
+
+theorem Sound.solo (H : D.Sound ε) (s : Jump D.P D.A) (hs : s.bit = false) (x : D.X) :
+    let y := (D.L.ray (s.l+1) (stroke s)).home x
+    dist (D.eye y).1 (quarter * (D.eye x).1) < ε ∨ dist (D.eye y).2 (D.eye x).2 < ε := by
+  obtain ⟨ht,hc⟩ := D.same x (stroke_bound s) (tape_quiet s)
+  have h := Interval.robust_zero H.acc (chosen s) hs ht hc (fun t => H.local_step s t _)
+  rw [D.seen] at h
+  exact h
+
+theorem Sound.dual (H : D.Sound ε) {a d : Jump D.P D.A} (h : a.Next d) (x : D.X) :
+    let y := (D.L.ray (a.l+1) (stroke a) * D.L.ray (d.l+1) (stroke d)).home x
+    dist (D.eye y).1 (quarter * (D.eye x).1) < ε ∨
+      dist (D.eye y).2 (quarter * (D.eye x).2) < ε := by
+  obtain ⟨ht,hc⟩ := D.same x (sum_bound h) (quiet_pair a d)
+  have eq : D.L.ray (a.l+1) (stroke a) * D.L.ray (d.l+1) (stroke d) =
+      D.L.ray (d.l+1) (stroke a + stroke d) := by
+    rw [D.L.ray_eq (stroke_bound a),D.L.ray_eq (stroke_bound d),D.L.ray_eq (sum_bound h)]
+    exact (D.L.turn_add _ _ _).symm
+  dsimp only
+  rw [eq,← D.seen x (sum_bound h) (quiet_pair a d)]
+  apply Interval.robust_pair H.acc (chosen a) (chosen d) (pair h) ht hc
+  intro t
+  simp only [changed,still,Pi.add_apply,show (interval a).l = a.l from rfl]
+  by_cases he : t ≤ a.l
+  · rw [ite_eq_left he,off_range d (Or.inl (he.trans_lt h.2.2.1)),add_zero]
+    exact H.local_step a t _
+  rw [ite_eq_right he,off_range a (Or.inr (not_le.mp he)),zero_add]
+  exact H.local_step d t _
+
+end Katznelson.Eleven.Device
+end
+end
+
+/-! ## Covers.Readout -/
+
+/-! The signed low translation reads the relevant bit on a pure state. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Device
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin
+
+variable {S : Set Profile} (D : Device S)
+
+open Charts (quarter)
+
+theorem lone_quiet (i t : ℕ) : quiet (lone i t) := fun j hj =>
+  ite_eq_right (fun hh => by have := hh.2; omega)
+
+theorem read_lone (i t : ℕ) (d : Dial) :
+    (D.read t (lone i t+d)).1 =
+      Answer.change t (if t = i then -1 else 0) 0 (D.read t d).1 ∧
+    (D.read t (lone i t+d)).2 = (D.read t d).2 := by
+  by_cases h : t = i
+  · subst t
+    simp [read,front,lone,raw,Stages.assemble,Answer.change,Interval.bud_zero]
+  simp [read,front,lone,h]
+
+theorem exact_lag (i : ℕ) (x : D.X)
+    (h : (prob (D.row x i)).mass (Answer.test (i,false)) = 0) :
+    let y := (D.L.ray (i+1) (lone i)).home x
+    (D.eye y).1 = (D.eye x).1 ∧ (D.eye y).2 = quarter⁻¹ * (D.eye x).2 := by
+  have hb : FiniteAt (i+1) (lone i) := (tape D.P D.A).bound i
+  have ht := (D.same x hb (lone_quiet i)).1
+  have hh := Interval.lagRead (i:=i) ht (fun t => (D.read_lone i t _).1)
+    (fun t => (D.read_lone i t _).2) h
+  rw [D.seen x hb (lone_quiet i)] at hh
+  exact hh
+
+end Katznelson.Eleven.Device
+end
+end
+
+/-! ## Covers.Fork -/
+
+/-! Closed, incompatible tests for a zero record and a pure one lag. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Charts
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Eleven Spin FiniteRotation
+
+variable (A : Scale)
+
+def First (x y : Pair) : Prop :=
+  dist y.1 (quarter*x.1) ≤ A.ε/2 ∨ dist y.2 x.2 ≤ A.ε/2
+
+def Second (x y : Pair) : Prop :=
+  dist y.1 x.1 ≤ A.ε/4 ∧ dist y.2 (quarter⁻¹*x.2) ≤ A.ε/4
+
+theorem disjoint {x y : Pair} (h : First A x y) (g : Second A x y) : False := by
+  have ht : Turned A.ε x x := by
+    rcases h with h|h
+    · left
+      exact (dist_triangle _ y.1 _).trans_lt (by linarith [g.1,dist_comm x.1 y.1,A.tol])
+    right
+    exact (dist_triangle _ y.2 _).trans_lt (by linarith [g.2,dist_comm x.2 y.2,A.tol])
+  obtain ⟨i,hi⟩ := A.hit x
+  exact (exclude A ht i (by unfold val; linarith [A.pos])).not_ge
+    (by unfold val; linarith [A.pos])
+
+def Split (x y : Pair) :=
+  dist y.1 (quarter*x.1) < A.ε ∨ dist y.2 (quarter*x.2) < A.ε
+
+theorem repel {x y : Pair} (h : Split A x y) (i : Index) (hx : A.τ ≤ val A i x)
+    (hy : A.τ ≤ val A i y) : False := by
+  rcases h with h|h
+  · exact (exclude A (Or.inl h) i hx).not_ge (A.pos.le.trans hy)
+  have hh : dist x.2 (quarter⁻¹*y.2) < A.ε := by
+    rw [← spin_left quarter,mul_inv_cancel_left,dist_comm]
+    exact h
+  exact (exclude A (Or.inr hh) i hy).not_ge (A.pos.le.trans hx)
+
+theorem apart {x : Pair} (h : Split A x x) : False := by
+  obtain ⟨i,hi⟩ := A.hit x
+  have he : A.τ ≤ val A i x := by unfold val; linarith [A.pos]
+  exact repel A h i he he
+
+variable {X : Type} [TopologicalSpace X] {x y : X → Pair}
+
+theorem first_closed (hx : Continuous x) (hy : Continuous y) :
+    IsClosed {z | First A (x z) (y z)} :=
+  (isClosed_le (hy.fst.dist (continuous_const.mul hx.fst)) continuous_const).union
+    (isClosed_le (hy.snd.dist hx.snd) continuous_const)
+
+theorem second_closed (hx : Continuous x) (hy : Continuous y) :
+    IsClosed {z | Second A (x z) (y z)} :=
+  (isClosed_le (hy.fst.dist hx.fst) continuous_const).inter
+    (isClosed_le (hy.snd.dist (continuous_const.mul hx.snd)) continuous_const)
+
+end Katznelson.Eleven.Charts
+end
+end
+
+/-! ## Covers.Tempo -/
+
+/-! A common slow generator and a single set of integer distances. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Gears.UnitAt Routing Loom Stages Spin
+
+variable {r : Specs} {S : Set Profile} {P : Plan S} {A : Factory r}
+
+open Charts
+
+theorem slow (D : Device S) (C : Scale) : ∃ E : D.L.Engine, ∀ i : Fin 11,
+    ∀ x, dist (D.eye x) (D.eye ((E.T ^ i.val).home x)) < C.ε := by
+  have hn : ∀ᶠ g in 𝓝 (1 : Motion D.X), ∀ i : Fin 11, Close D.eye C.ε (g^i.val) 1 := by
+    apply eventually_all.mpr
+    intro i
+    have hh : Tendsto (fun g : Motion D.X => g^i.val) (𝓝 1) (𝓝 1) := by
+      have hg : Continuous (fun g : Motion D.X => g^i.val) := continuous_id.pow _
+      simpa using hg.tendsto 1
+    exact hh.eventually (close_nhds D.eye_cont C.tol _)
+  obtain ⟨E,hE⟩ := D.L.engine (U:={g | ∀ i : Fin 11, Close D.eye C.ε (g^i.val) 1}) hn
+  exact ⟨E,fun i x => (dist_comm _ _).trans_lt (hE i x)⟩
+
+structure Tempo (D : Device S) where
+  C : Scale
+  H : D.Sound (C.ε/4)
+  E : D.L.Engine
+  labels : Labels D.P D.A
+  ok : (tape D.P D.A).Runs E D.eye (C.ε/32) labels
+  brake : ∀ i : Fin 11, ∀ x, dist (D.eye x) (D.eye ((E.T ^ i.val).home x)) < C.ε
+
+theorem beat {D : Device S} (C : Scale) (h : D.Sound (C.ε/4)) : Nonempty (Tempo D) := by
+  obtain ⟨E,he⟩ := slow D C
+  obtain ⟨l,hl⟩ := (tape D.P D.A).run E D.eye_cont (div_pos C.tol (by norm_num : (0:ℝ) < 32))
+  exact ⟨⟨C,h,E,l,hl,he⟩⟩
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.BPM -/
+
+/-! The geometric estimates hold at actual integer times, not merely for abstract rotations. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+
+abbrev T := B.E.T
+abbrev R := B.labels.R
+abbrev reading (x : D.X) (n : ℤ) := D.eye ((B.T ^ n).home x)
+
+theorem first (s : Jump D.P D.A) (hs : s.bit = false) (x : D.X) :
+    First B.C (D.eye x) (B.reading x (B.labels.num s)) := by
+  have ht := B.C.tol
+  have hh := (B.ok.jump (by positivity) s).close x
+  rw [sign,ite_eq_right (by simp [hs]),Prod.dist_eq,max_lt_iff] at hh
+  rcases B.H.solo s hs x with h|h
+  · exact Or.inl ((dist_triangle _ _ _).trans
+      ((add_le_add hh.1.le h.le).trans (by linarith)))
+  exact Or.inr ((dist_triangle _ _ _).trans
+    ((add_le_add hh.2.le h.le).trans (by linarith)))
+
+theorem second (i : ℕ) (x : D.X) (h : (prob (D.row x i)).mass (Answer.test (i,false)) = 0) :
+    Second B.C (D.eye x) (B.reading x (B.labels.L i)) := by
+  have hh := (B.ok.lag i).close x
+  have ht := B.C.tol
+  have hl := (tol_le (show 0 < B.C.ε/32 by positivity) i).trans
+    (by linarith : B.C.ε/32 ≤ B.C.ε/4)
+  rw [Prod.dist_eq,max_lt_iff] at hh
+  obtain ⟨hg,hd⟩ := D.exact_lag i x h
+  unfold Second
+  rw [← hg,← hd]
+  exact ⟨hh.1.le.trans hl,hh.2.le.trans hl⟩
+
+theorem separate {a d : Jump D.P D.A} (h : a.Next d) (x : D.X) :
+    Split B.C (D.eye x) (B.reading x (B.labels.num a - B.labels.num d)) := by
+  have ht := B.C.tol
+  have hh := (B.ok.comparison (by positivity) h).close x
+  rw [Prod.dist_eq,max_lt_iff] at hh
+  rcases B.H.dual h x with h'|h'
+  · exact Or.inl ((dist_triangle _ _ _).trans_lt
+      ((add_le_add hh.1.le h'.le).trans_lt (by linarith)))
+  exact Or.inr ((dist_triangle _ _ _).trans_lt
+    ((add_le_add hh.2.le h'.le).trans_lt (by linarith)))
+
+theorem positive : 0 ∉ B.R := by
+  rintro ⟨a,d,h,he⟩
+  have h0 := Int.natAbs_eq_zero.mp he.symm
+  have hh := B.separate h (Classical.arbitrary _)
+  rw [reading,h0,zpow_zero,id_home] at hh
+  exact apart B.C hh
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.DialClock -/
+
+/-! The clock runs simultaneously with the base and commutes with every test time. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+
+abbrev Clock := ZMod 11
+scoped instance clockTop : TopologicalSpace Clock := ⊥
+scoped instance clockDisc : DiscreteTopology Clock := ⟨rfl⟩
+scoped instance clockMeas : MeasurableSpace Clock := borel _
+scoped instance clockBorel : BorelSpace Clock := ⟨rfl⟩
+abbrev name (v : Clock) : Index := ⟨v.val,ZMod.val_lt v⟩
+
+def tick : System Clock where
+  run n v := n + v
+  zero _ := by simp
+  add n m v := by simp only [Int.cast_add,add_assoc]
+  cont _ := continuous_of_discreteTopology
+
+theorem turn_to (v : Clock) (i : Index) : ∃ j : Fin 11, name (tick j.val v) = i := by
+  let u : Clock := i.val - v
+  refine ⟨name u,?_⟩
+  have h : tick (name u).val v = (i.val:Clock) := by
+    change (((u.val:ℤ):Clock)+v) = _
+    rw [Int.cast_natCast,ZMod.natCast_zmod_val]; exact sub_add_cancel _ _
+  rw [h]
+  exact Fin.ext (by simp [ZMod.val_natCast,Nat.mod_eq_of_lt i.isLt])
+
+theorem on_time {n : ℤ} (h : 11 ∣ n) (v : Clock) : tick n v = v := by
+  obtain ⟨m,rfl⟩ := h
+  change ((↑((11:ℤ)*m):Clock)+v) = v
+  rw [Int.cast_mul,show ((↑(11:ℤ)):Clock) = 0 by decide,zero_mul,zero_add]
+
+abbrev flow := Paper.action B.T.home
+abbrev Room (D : Device S) := D.X × Clock
+abbrev time := B.flow.prod tick
+
+theorem travel (x : D.X) (n : ℤ) : B.flow n x = (B.T ^ n).home x := rfl
+theorem beat_at (x : D.X) (n : ℕ) : B.flow n x = (B.T ^ n).home x := by
+  rw [travel,zpow_natCast]
+
+theorem both (n : ℤ) (x : Room D) :
+    B.time n x = (B.flow n x.1,tick n x.2) := rfl
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.Longitude -/
+
+/-! The longitude fibers of a nontrivial affine test have at most two points. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Charts
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Eleven
+
+theorem circle_inj : Injective (ch 1) := by
+  intro x y h
+  apply AddCircle.injective_toCircle one_ne_zero
+  exact Subtype.ext (by simpa only [ch,one_smul] using h)
+
+theorem line {a : ℂ} (ha : a ≠ 0) (c : ℝ) :
+    {t : Torus | (a * ch 1 t).re = c}.Finite := by
+  let f : Torus → ℂ := fun t => a * ch 1 t
+  have hi : Injective f := fun _ _ h => circle_inj (mul_left_cancel₀ ha h)
+  let A := {t : Torus | (f t).re = c}
+  rcases A.eq_empty_or_nonempty with h|⟨s,hs⟩
+  · exact show A.Finite from h.symm ▸ finite_empty
+  have e : (f s).re = c := hs
+  have nn (t : Torus) : (f t).re^2 + (f t).im^2 = ‖a‖^2 := by
+    rw [sq (f t).re,sq (f t).im,← Complex.normSq_apply,← Complex.sq_norm]
+    simp [f]
+  apply ((Set.finite_singleton (star (f s))).insert (f s)).preimage hi.injOn |>.subset
+  intro t ht
+  have h : (f t).re = c := ht
+  have k : (f t).im^2 = (f s).im^2 := by
+    have e₁ := nn t
+    have e₂ := nn s
+    rw [h] at e₁
+    rw [e] at e₂
+    linarith
+  exact (sq_eq_sq_iff_eq_or_eq_neg.mp k).imp (fun hh => Complex.ext (h.trans e.symm) hh)
+    (fun hh => Complex.ext (by simpa using h.trans e.symm) (by simpa using hh))
+
+theorem linear_ae {p q : ℝ} (hp : p ≠ 0 ∨ q ≠ 0) (c : ℝ) :
+    {t : Torus | p * (ch 1 t).re + q * (ch 1 t).im = c}.Finite := by
+  let a : ℂ := ⟨p,-q⟩
+  have ha : a ≠ 0 := by
+    intro h
+    exact hp.elim (fun hn => hn (congrArg Complex.re h)) (fun hn =>
+      hn (neg_eq_zero.mp (congrArg Complex.im h)))
+  apply (line ha c).subset
+  intro t ht
+  change p * (ch 1 t).re + q * (ch 1 t).im = c at ht
+  change (a * ch 1 t).re = c
+  simpa [Complex.mul_re,a] using ht
+
+end Katznelson.Eleven.Charts
+end
+end
+
+/-! ## Covers.Area -/
+
+/-! Sphere area in height and longitude coordinates (up to the immaterial constant 2π). -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Charts
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Eleven
+
+def sphere (zt : ℝ × Torus) : Vec :=
+  ![Real.sqrt (1-zt.1^2)*(ch 1 zt.2).re,Real.sqrt (1-zt.1^2)*(ch 1 zt.2).im,zt.1]
+
+theorem sphere_cont : Continuous sphere := by
+  have h : Continuous (fun zt : ℝ × Torus => Real.sqrt (1-zt.1^2)) :=
+    (continuous_const.sub (continuous_fst.pow 2)).sqrt
+  apply continuous_pi
+  intro i
+  fin_cases i
+  · exact h.mul (Complex.continuous_re.comp ((ch_cont 1).comp continuous_snd))
+  · exact h.mul (Complex.continuous_im.comp ((ch_cont 1).comp continuous_snd))
+  exact continuous_fst
+
+def latitude := (volume : Measure ℝ).restrict (Ioo (-1) 1)
+def area : Measure Vec :=
+  (latitude.prod (volume : Measure Torus)).map sphere
+
+theorem area_planes : NoPlanes area := by
+  let _ : NullSingletonClass (volume : Measure Torus) := ⟨fun x => by
+    rw [← Metric.closedBall_zero, AddCircle.volume_closedBall]
+    simp⟩
+  intro p q r c h
+  have hv : Continuous (fun x : Vec => p * x 0 + q * x 1 + r * x 2) := by fun_prop
+  have ha := (isClosed_eq hv (continuous_const (y:=c))).measurableSet
+  rw [area,Measure.map_apply sphere_cont.measurable ha]
+  apply (Measure.measure_prod_null (ha.preimage sphere_cont.measurable)).mpr
+
+  unfold latitude
+  by_cases e : p ≠ 0 ∨ q ≠ 0
+  · filter_upwards [ae_restrict_mem measurableSet_Ioo] with z hz
+    have h₀ : 0 < Real.sqrt (1-z^2) := Real.sqrt_pos.mpr (by nlinarith [hz.1,hz.2])
+    refine measure_mono_null ?_ ((linear_ae e ((c-r*z)/Real.sqrt (1-z^2))).measure_zero _)
+    intro t ht
+    change p*(Real.sqrt (1-z^2)*(ch 1 t).re) + q*(Real.sqrt (1-z^2)*(ch 1 t).im) +
+      r*z = c at ht
+    change _ = _ / _
+    rw [eq_div_iff h₀.ne']
+    linear_combination ht
+  push Not at e
+  obtain ⟨rfl,rfl⟩ := e
+  have hr : r ≠ 0 := by tauto
+  have hn : ∀ᵐ z ∂(volume : Measure ℝ).restrict (Ioo (-1) 1), z ≠ c / r :=
+    ae_restrict_of_ae (ae_iff.mpr (by simp))
+  filter_upwards [hn] with z hz
+  suffices he : (Prod.mk z) ⁻¹' (sphere ⁻¹' {x | (0:ℝ)*x 0 + 0*x 1 + r*x 2 = c}) = ∅ from
+    by simp only [he,measure_empty,Pi.zero_apply]
+  apply Set.eq_empty_of_forall_notMem
+  intro t ht
+  apply hz
+  rw [eq_div_iff hr,mul_comm]
+  change (0:ℝ) * _ + 0*_ + r*z = c at ht
+  simpa using ht
+
+theorem chart_levels (A : Atlas) (i : Index) (c : ℝ) :
+    area {x | A.f i x = c} = 0 ∧ area {x | A.h i x = c} = 0 :=
+  ⟨A.thinF i area area_planes c,A.thinH i area area_planes c⟩
+
+end Katznelson.Eleven.Charts
+end
+end
+
+/-! ## Covers.Threshold -/
+
+/-! An independent threshold in the safe interval; its endpoints can be included. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+
+def threshold (x : D.X) : ℝ := B.C.τ / 2 * (3 + (coin (D.base x 0 0)).val)
+
+theorem threshold_cont : Continuous B.threshold :=
+  by
+    have h : Continuous (fun x : D.X => D.base x 0) := (continuous_apply (0:ℕ)).comp D.base_cont
+    have h' : Continuous (fun x : D.X => D.base x 0 0) := (continuous_apply (0:ℕ)).comp h
+    exact continuous_const.mul (continuous_const.add (coin_cont.comp h').subtype_val)
+
+theorem bounds (x : D.X) : B.C.τ ≤ B.threshold x ∧ B.threshold x ≤ 2 * B.C.τ := by
+  obtain ⟨h1,h2⟩ := abs_le.mp (coin (D.base x 0 0)).property
+  unfold threshold
+  constructor <;> nlinarith [B.C.pos]
+
+def gap (z : Room D) := val B.C (name z.2) (D.eye z.1) - B.threshold z.1
+
+theorem gap_cont : Continuous B.gap := by
+  have h : Continuous (fun z : Room D => val B.C (name z.2) (D.eye z.1)) := by
+    rw [continuous_iff_continuousAt]
+    intro z
+    apply (((pass_cont B.C.toAtlas (name z.2)).comp (D.eye_cont.comp
+      continuous_fst)).continuousAt (x:=z)).congr
+    filter_upwards [(show Continuous (fun w : Room D => w.2) from continuous_snd).continuousAt.eventually (isOpen_discrete {z.2} |>.mem_nhds rfl)] with w hw
+    change w.2 = z.2 at hw
+    dsimp only [comp_apply]
+    rw [hw]; rfl
+  exact h.sub (B.threshold_cont.comp continuous_fst)
+
+theorem within (z : Room D) : ∃ j : Fin 11, 0 < B.gap (B.time j.val z) := by
+  obtain ⟨i,hi⟩ := B.C.hit (D.eye z.1)
+  obtain ⟨j,hj⟩ := turn_to z.2 i
+  refine ⟨j,?_⟩
+  rw [gap,both]
+  simp only [hj,B.beat_at,val]
+  have h := (abs_lt.mp (B.C.close i _ _ (B.brake j z.1))).2
+  linarith [(B.bounds ((B.T^j.val).home z.1)).2]
+
+theorem no_both {a d : Jump D.P D.A} (h : a.Next d) (z : Room D)
+    (hx : 0 ≤ B.gap z) :
+    B.gap (B.time (B.labels.num a - B.labels.num d) z) < 0 := by
+  rw [gap,both]
+  simp only [on_time (B.ok.comparison (div_pos B.C.tol (by norm_num)) h).div]
+  by_contra! he
+  exact repel B.C (B.separate h z.1) (name z.2)
+    ((B.bounds _).1.trans (sub_nonneg.mp hx)) ((B.bounds _).1.trans (sub_nonneg.mp he))
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.Sweep -/
+
+/-! Null fibers along a continuous measure-preserving circle of transformations. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+
+variable {X : Type} [TopologicalSpace X] [MeasurableSpace X] [BorelSpace X]
+    [SecondCountableTopology X]
+
+theorem swept (μ : Measure X) [IsFiniteMeasure μ] (f : X → Torus → X)
+    (h : Continuous (uncurry f)) (he : ∀ s, MeasurePreserving (fun x => f x s) μ μ)
+    {b : Set X} (hb : MeasurableSet b) (hf : ∀ x, (f x ⁻¹' b).Finite) : μ b = 0 := by
+  let _ : NullSingletonClass (volume : Measure Torus) := ⟨fun x => by
+    rw [← Metric.closedBall_zero, AddCircle.volume_closedBall]
+    simp⟩
+  have hm := hb.preimage h.measurable
+  have hh : (μ.prod (volume : Measure Torus)) (uncurry f ⁻¹' b) = 0 :=
+    (Measure.measure_prod_null hm).mpr (ae_of_all _ fun x => (hf x).measure_zero _)
+
+  have hs : ((volume : Measure Torus).prod μ) (Prod.swap ⁻¹' (uncurry f ⁻¹' b)) = 0 := by
+    rw [← Measure.map_apply measurable_swap hm,Measure.prod_swap,hh]
+  obtain ⟨s,hs⟩ := (Measure.measure_prod_null (hm.preimage measurable_swap) |>.mp hs).exists
+  exact ((he s).measure_preimage hb.nullMeasurableSet).symm.trans hs
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.Shade -/
+
+/-! Moving the unused zeroth coordinate leaves the entire root test unchanged. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+
+def shade (s : Torus) : Deck := fun t j => if t = 0 ∧ j = 0 then s else 0
+theorem shade_finite (s : Torus) : FiniteAt 1 (shade s) :=
+  fun _ h => funext fun _ => ite_eq_right fun he => (Nat.ne_of_gt h) he.1
+
+def tune (D : Device S) (x : D.X) (s : Torus) := D.L.act 1 _ (shade_finite s) x
+
+theorem tune_cont (D : Device S) : Continuous (uncurry (tune D)) := by
+  have h : Continuous (fun p : D.X × Torus => shade p.2) := by
+    apply continuous_pi; intro t
+    apply continuous_pi; intro j
+    by_cases he : t = 0 ∧ j = 0
+    · simp only [shade,ite_eq_left he]; exact continuous_snd
+    simp only [shade,ite_eq_right he]; exact continuous_const
+  exact D.L.move_cont h continuous_fst (fun _ => shade_finite _)
+
+theorem shade_eye (x : D.X) (s : Torus) : D.eye (tune D x s) = D.eye x := by
+  have hf : D.row (tune D x s) 1 = D.row x 1 :=
+    D.L.act_st (ha:=shade_finite s) x le_rfl
+  have hq : quiet (shade s 0) := fun _ hj => ite_eq_right fun h => by have := h.2; omega
+  have hb : D.base (tune D x s) = shade s + D.base x := rfl
+  rw [Device.eye,Device.eye,D.update,D.update x,hf,hb,Pi.add_apply,Device.state,Device.state,
+    fill_eq _ _ hq]
+  simp [Device.read,front,shade]
+
+theorem thin_fiber (i : Index) (x : D.X) :
+    {s : Torus | val B.C i (D.eye (tune D x s)) = B.threshold (tune D x s)}.Finite := by
+  let y := D.base x 0 0
+  have h : ch 1 y ≠ 0 := norm_ne_zero_iff.mp (by rw [ch_norm]; exact one_ne_zero)
+  refine (line h (val B.C i (D.eye x) / (B.C.τ / 2) - 3)).subset ?_
+  intro s hs
+  change val B.C i (D.eye (tune D x s)) = B.threshold (tune D x s) at hs
+  have hb : D.base (tune D x s) 0 0 = y + s := by
+    change shade s 0 0 + y = y+s
+    simp [shade,add_comm]
+  simp only [shade_eye,threshold,hb,coin,ch_add'] at hs
+  rw [mem_ofPred_eq,hs]
+  have he : B.C.τ / 2 ≠ 0 := (div_pos B.C.pos (by norm_num : (0:ℝ) < 2)).ne'
+  rw [mul_div_cancel_left₀ _ he]
+  ring
+
+theorem thin {μ : ProbabilityMeasure D.X} (h : B.flow.InvariantLaw μ) (i : Index) :
+    (μ : Measure D.X) {x | val B.C i (D.eye x) = B.threshold x} = 0 :=
+  swept _ (tune D) (tune_cont D)
+    (fun s => B.E.stable h (g:=D.L.turn _ _ (shade_finite s)) ⟨_,_,_,rfl⟩)
+    (isClosed_eq ((pass_cont _ _).comp D.eye_cont) B.threshold_cont).measurableSet
+    (thin_fiber B i)
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.Push -/
+
+/-! Pushing laws through equivariant maps without assuming surjectivity. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+
+variable {X Y : Type} [TopologicalSpace X] [MeasurableSpace X] [BorelSpace X]
+  [TopologicalSpace Y] [MeasurableSpace Y] [BorelSpace Y]
+  {T : System X} {V : System Y} {μ : ProbabilityMeasure X}
+  {f : X → Y}
+
+theorem mapped (hf : Continuous f) (he : ∀ i x, f (T i x) = V i (f x))
+    (h : T.InvariantLaw μ) : V.InvariantLaw (μ.map f) := by
+  intro i
+  refine ⟨(V.cont i).measurable,?_⟩
+  rw [ProbabilityMeasure.toMeasure_map,Measure.map_map (V.cont i).measurable hf.measurable,
+    show V i ∘ f = f ∘ T i from (funext (he _)).symm,
+    ← Measure.map_map hf.measurable (T.cont _).measurable,(h i).map_eq]
+
+theorem projected (hf : Continuous f) (he : ∀ i x, f (T i x) = V i (f x))
+    (h : T.ErgodicLaw μ) : V.ErgodicLaw (μ.map f) := by
+  have h' : MeasurePreserving f (μ : Measure X) (μ.map f) := ⟨hf.measurable,rfl⟩
+  exact System.ergodic_iff.mpr
+    (h'.ergodic_of_ergodic_semiconj h.generator (V.cont _).measurable (he 1))
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.SameLevel -/
+
+/-! Invariance on the clock extension implies invariance at each individual level. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+
+def raise (g : Motion D.X) : Motion (Room D) := g.home.prodCongr (Homeomorph.refl _)
+
+theorem raise_cont (D : Device S) : Continuous (raise (D:=D)) := by
+  have h : Continuous (fun g : Motion D.X => Motion.front (raise g)) :=
+    (⟨_,(eval_cont continuous_fst continuous_snd.fst).prodMk
+      continuous_snd.snd⟩ : C(Motion D.X × Room D, Room D)).curry.continuous
+  rw [emb.continuous_iff]
+  exact h.prodMk (h.comp continuous_inv)
+
+variable {μ : ProbabilityMeasure (Room D)}
+theorem levels (h : B.time.InvariantLaw μ) :
+    MeasurePreserving (raise B.T).home (μ:Measure (Room D)) μ := by
+  have hc : IsClosed {g : Motion D.X | MeasurePreserving (raise g).home
+      (μ:Measure (Room D)) μ} := (closed_preserving μ).preimage (raise_cont D)
+  apply closure_minimal _ hc B.E.approx
+  intro g hg
+  apply closure_minimal _ hc (B.E.mult hg)
+  rintro _ ⟨n,rfl⟩
+  have e : B.time (↑(11*n:ℕ)) = (raise (B.T ^ (11*n:ℕ))).home := by
+    funext z
+    rw [both,beat_at,on_time (by exact_mod_cast dvd_mul_right 11 n)]
+    rfl
+  change MeasurePreserving (raise (B.T ^ (11*n:ℕ))).home (μ:Measure (Room D)) μ
+  rw [← e]
+  exact h _
+
+theorem repeat_preserve (h : B.time.InvariantLaw μ) (j : ℕ) :
+    MeasurePreserving (raise (B.T^j)).home (μ:Measure (Room D)) μ := by
+  induction j with
+  | zero => rw [pow_zero]; exact MeasurePreserving.id _
+  | succ n ih => rw [pow_succ]; exact ih.comp (B.levels h)
+
+def offset (v : Clock) (z : Room D) := (z.1,z.2-v)
+theorem offset_cont (v : Clock) : Continuous (offset (D:=D) v) :=
+  continuous_fst.prodMk ((continuous_of_discreteTopology (f:=fun w : Clock => w-v)).comp
+    continuous_snd)
+
+
+theorem offsets (h : B.time.InvariantLaw μ) (v : Clock) :
+    MeasurePreserving (offset v) (μ:Measure (Room D)) μ := by
+  have e : offset (D:=D) v = B.time (-(v.val:ℤ)) ∘ (raise (B.T ^ v.val)).home := by
+    funext z
+    change (z.1,z.2-v) = B.time _ ((B.T^v.val).home z.1,z.2)
+    rw [both]
+    change (_,_) = (B.flow (-v.val) ((B.T^v.val).home z.1), ((↑(-(v.val:ℤ)):Clock)+z.2))
+    rw [← B.beat_at,← System.add,neg_add_cancel,System.zero,Int.cast_neg,Int.cast_natCast,
+      ZMod.natCast_zmod_val,sub_eq_add_neg,add_comm z.2]
+  rw [e]
+  exact (h _).comp (B.repeat_preserve h _)
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.UniformClock -/
+
+/-! The finite clock contributes no degrees of freedom to the invariant law. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+
+variable {μ ν : ProbabilityMeasure (Room D)}
+
+abbrev floorLaw (μ : ProbabilityMeasure (Room D)) := μ.map Prod.fst
+
+theorem spread (h : B.time.InvariantLaw μ) (f : Room D → ℝ) (hf : Continuous f) :
+    (∫ x, ∑ v : Clock, f (x,v) ∂(floorLaw μ : Measure D.X)) =
+    (Fintype.card Clock:ℝ) * ∫ z, f z ∂(μ : Measure (Room D)) := by
+  have hc : Continuous (fun x : D.X => ∑ v : Clock, f (x,v)) :=
+    continuous_finsetSum _ (fun _ _ => hf.comp (continuous_id.prodMk continuous_const))
+  have he (z : Room D) : (∑ v : Clock, f (offset v z)) = ∑ v : Clock, f (z.1,v) := by
+    exact Equiv.sum_comp (Equiv.subLeft z.2) (fun v => f (z.1,v))
+  have ha (v : Clock) : (∫ z, f (offset v z) ∂(μ:Measure (Room D))) =
+      ∫ z, f z ∂(μ:Measure (Room D)) := by
+    rw [← integral_map (offset_cont v).measurable.aemeasurable hf.aestronglyMeasurable,
+      (B.offsets h v).map_eq]
+  rw [floorLaw,ProbabilityMeasure.toMeasure_map,integral_map measurable_fst.aemeasurable
+    hc.aestronglyMeasurable]
+  simp_rw [← he]
+  rw [integral_finsetSum (f:=fun v z => f (offset v z)) _ (fun v _ => (hf.comp (offset_cont v)).integrable_of_hasCompactSupport
+    (HasCompactSupport.of_compactSpace _))]
+  simp only [ha,Finset.sum_const,Finset.card_univ,nsmul_eq_mul]
+
+theorem equal_on_compact {X : Type} [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X]
+    [MeasurableSpace X] [BorelSpace X] {m n : ProbabilityMeasure X}
+    (h : ∀ f : C(X,ℝ), (∫ x, f x ∂(m:Measure X)) = ∫ x, f x ∂(n:Measure X)) : m = n :=
+  ProbabilityMeasure.toMeasure_injective
+    (Measure.ext_of_integral_eq_on_compactlySupported fun f => h f.toContinuousMap)
+
+theorem clock_inj (h : B.time.InvariantLaw μ) (k : B.time.InvariantLaw ν)
+    (e : floorLaw μ = floorLaw ν) : μ = ν := by
+  apply equal_on_compact
+  intro f
+  have hh := B.spread h _ f.continuous
+  rw [e,B.spread k _ f.continuous] at hh
+  exact (mul_left_cancel₀ (by positivity : (Fintype.card Clock:ℝ) ≠ 0) hh).symm
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.Film -/
+
+/-! Clopen coding preserves both the eleven consecutive visits and nonrecurrence. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+
+def U := {z | 0 < B.gap z}
+theorem window_open : IsOpen B.U := isOpen_lt continuous_const B.gap_cont
+abbrev Film := Coding B.time B.U
+
+theorem exposed : Nonempty B.Film := Coding.exists_code _ _
+
+abbrev ElevenHits (Y : Binary) := ∀ x : Y.states, ∃ j : Fin 11, Y.act j.val x ∈ Y.one
+
+theorem eleven (C : B.Film) : ElevenHits C.model := by
+  rintro ⟨_,z,hz,rfl⟩
+  obtain ⟨i,hi⟩ := B.within z.1
+  refine ⟨i,?_⟩
+  change z.2 (0 + (i.val:ℤ)) = true
+  rw [zero_add]
+  exact hull_true (C.sub hz) B.window_open hi
+
+theorem misses : ¬ B.time.Returns B.R B.U := by
+  rintro ⟨_,⟨a,d,h,rfl⟩,_,z,hz,hz'⟩
+  change 0 < B.gap z at hz
+  let n := B.labels.num a - B.labels.num d
+  have he : ((n.natAbs:ℕ):ℤ) = n ∨ ((n.natAbs:ℕ):ℤ) = -n := by omega
+  change 0 < B.gap (B.time (n.natAbs:ℤ) z) at hz'
+  rcases he with e|e
+  · rw [e] at hz'
+    exact (B.no_both h z hz.le).not_ge hz'.le
+  rw [e] at hz'
+  have he' := B.no_both h (B.time (-n) z) hz'.le
+  change B.gap (B.time n (B.time (-n) z)) < 0 at he'
+  rw [← System.add,add_neg_cancel,System.zero] at he'
+  exact he'.not_ge hz.le
+
+theorem avoids (C : B.Film) : C.model.Avoids B.R := by
+  constructor
+  · obtain ⟨j,h⟩ := B.eleven C (Classical.arbitrary _)
+    exact ⟨_,h⟩
+  rintro ⟨n,hr,hp,⟨_,z,hz,rfl⟩,hy,he⟩
+  change z.2 (0+(n:ℤ)) = true at he
+  rw [zero_add] at he
+  exact hull_no_pair (C.sub hz) B.misses hr hp hy he
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.Origin -/
+
+/-! Forgetting the name and then the clock. Neither operation needs an onto hypothesis. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+
+variable (C : B.Film)
+
+def point (x : C.M) : Room D := x.val.1
+def origin (x : C.M) : D.X := x.val.1.1
+theorem point_cont : Continuous (B.point C) := continuous_subtype_val.fst
+theorem origin_cont : Continuous (B.origin C) := (B.point_cont C).fst
+
+def down (μ : ProbabilityMeasure C.M) := μ.map (B.origin C)
+def middle (μ : ProbabilityMeasure C.M) := μ.map (B.point C)
+
+theorem down_cont : Continuous (B.down C) := ProbabilityMeasure.continuous_map (B.origin_cont C)
+variable {C} {μ : ProbabilityMeasure C.M}
+
+theorem down_inv (h : C.move.InvariantLaw μ) : B.flow.InvariantLaw (B.down C μ) :=
+  mapped (B.origin_cont C) (fun _ _ => rfl) h
+
+theorem down_erg (h : C.move.ErgodicLaw μ) : B.flow.ErgodicLaw (B.down C μ) :=
+  projected (B.origin_cont C) (fun _ _ => rfl) h
+
+theorem middle_inv (h : C.move.InvariantLaw μ) : B.time.InvariantLaw (B.middle C μ) :=
+  mapped (B.point_cont C) (fun _ _ => rfl) h
+
+theorem zero_frontier (h : C.move.InvariantLaw μ) :
+    (B.middle C μ : Measure (Room D)) (frontier B.U) = 0 := by
+  rw [middle,ProbabilityMeasure.map_apply' _ (B.point_cont C).measurable.aemeasurable
+    isClosed_frontier.measurableSet]
+  have hh : ∀ᵐ x ∂(μ:Measure C.M), ∀ i,
+      val B.C i (D.eye (B.origin C x)) ≠ B.threshold (B.origin C x) := by
+    apply ae_all_iff.mpr
+    intro i
+    have ht := B.thin (B.down_inv h) i
+    have hm : MeasurableSet {x | val B.C i (D.eye x) = B.threshold x} :=
+      (isClosed_eq ((pass_cont B.C.toAtlas i).comp D.eye_cont) B.threshold_cont).measurableSet
+    rw [down,ProbabilityMeasure.map_apply' _ (B.origin_cont C).measurable.aemeasurable hm] at ht
+    rw [ae_iff]; simp only [ne_eq,not_not]; exact ht
+  apply measure_eq_zero_iff_ae_notMem.mpr
+  filter_upwards [hh] with x hx hz
+  rw [mem_preimage,B.window_open.frontier_eq] at hz
+  have hc : closure B.U ⊆ {z | 0 ≤ B.gap z} :=
+    closure_minimal (fun z he => (show 0 < B.gap z from he).le) (isClosed_le continuous_const B.gap_cont)
+  have he : B.gap (B.point C x) = 0 := le_antisymm (not_lt.mp hz.2) (hc hz.1)
+  exact hx _ (sub_eq_zero.mp he)
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.Shadow -/
+
+/-! Uniqueness over a base law for the joint name model. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+
+variable {C : B.Film} {μ ν : ProbabilityMeasure C.M}
+
+theorem forget (hi : C.move.InvariantLaw μ) :
+    (μ : Measure C.M).map Subtype.val =
+      (B.middle C μ : Measure (Room D)).map (fun x => (x,Katznelson.name B.time B.U x)) := by
+  have hp := B.middle_inv hi
+  have hz := B.zero_frontier hi
+  have ho := B.window_open
+  have hg : ∀ᵐ z ∂(μ : Measure C.M), ∀ i : ℤ, B.time i z.val.1 ∉ frontier B.U := by
+    refine ae_all_iff.mpr fun i => ?_
+    have hu : MeasurableSet (frontier B.U) := isClosed_frontier.measurableSet
+    have hh : (μ.map (B.point C) : Measure (Room D)) (B.time i ⁻¹' frontier B.U) = 0 :=
+      ((hp i).measure_preimage hu.nullMeasurableSet).trans hz
+    rw [ProbabilityMeasure.map_apply' _ (B.point_cont C).measurable.aemeasurable
+      (hu.preimage (B.time.cont i).measurable)] at hh
+    rw [ae_iff]
+    simp only [not_not]
+    exact hh
+  rw [middle,ProbabilityMeasure.toMeasure_map,Measure.map_map (name_measurable _ ho)
+    (B.point_cont C).measurable]
+  apply Measure.map_congr
+  filter_upwards [hg] with z hz'
+  refine Prod.ext rfl (funext fun i => ?_)
+  change z.val.2 i = Katznelson.name B.time B.U z.val.1 i
+  by_cases hx : B.time i z.val.1 ∈ B.U
+  · exact (hull_true (C.sub z.property) ho hx).trans ((name_eq _ _ _ _).mpr hx).symm
+  · have hc : B.time i z.val.1 ∉ closure B.U := by
+      rw [ho.frontier_eq] at hz'
+      exact fun h => hz' i ⟨h,hx⟩
+    exact (Bool.eq_false_iff.mpr (hull_false (C.sub z.property) hc)).trans
+      (Bool.eq_false_iff.mpr (fun h => hx ((name_eq _ _ _ _).mp h))).symm
+
+theorem floor_down (μ : ProbabilityMeasure C.M) : floorLaw (B.middle C μ) = B.down C μ := by
+  apply ProbabilityMeasure.toMeasure_injective
+  simp only [floorLaw,middle,down,ProbabilityMeasure.toMeasure_map]
+  rw [Measure.map_map measurable_fst (B.point_cont C).measurable]
+  rfl
+
+theorem faithful (h : C.move.InvariantLaw μ) (k : C.move.InvariantLaw ν)
+    (e : B.down C μ = B.down C ν) : μ = ν := by
+  have he := B.clock_inj (B.middle_inv h) (B.middle_inv k)
+    ((B.floor_down μ).trans (e.trans (B.floor_down ν).symm))
+  have hm := B.forget h
+  rw [he] at hm
+  exact ProbabilityMeasure.toMeasure_injective
+    ((MeasurableEmbedding.subtype_coe C.closed.measurableSet).map_injective
+      (hm.trans (B.forget k).symm))
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.Contrast -/
+
+/-! The graph limits of zero records obey a closed alternative. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+
+variable (C : B.Film)
+
+def watch (z : C.M) := D.eye (B.origin C z)
+
+theorem watch_cont : Continuous (B.watch C) := D.eye_cont.comp (B.origin_cont C)
+
+def alt := {w : C.M × C.M | First B.C (B.watch C w.1) (B.watch C w.2)}
+def memLag := {w : C.M × C.M | Second B.C (B.watch C w.1) (B.watch C w.2)}
+
+theorem alt_closed : IsClosed (B.alt C) :=
+  first_closed _ ((B.watch_cont C).comp continuous_fst) ((B.watch_cont C).comp continuous_snd)
+
+theorem lag_closed : IsClosed (B.memLag C) :=
+  second_closed _ ((B.watch_cont C).comp continuous_fst) ((B.watch_cont C).comp continuous_snd)
+
+theorem contained (k : ℕ) :
+    (B.labels.log 0).relation C.move k false ⊆ B.alt C := by
+  intro w hw
+  refine closure_minimal ?_ (B.alt_closed C) (mem_iInter.mp hw 0)
+  rintro ⟨x,y⟩ ⟨n,⟨_,⟨s,_,rfl⟩,_,hs,_,rfl⟩,he⟩
+  change C.move _ x = y at he
+  subst y
+  exact B.first s hs _
+
+def profile (t : ℕ) (x : D.X) := prob (D.row x t)
+theorem profile_cont (t : ℕ) : Continuous (profile (D:=D) t) :=
+  Answer.Ribbon.prob_cont.comp (D.row_cont t).fst.fst
+
+theorem observed {p : S} {i : ℕ} (hp : p.val (ask i) = true) {z : C.M}
+    (he : profile i (B.origin C z) = Belief.Law.point p) :
+    (z,C.move (B.labels.L i) z) ∈ B.memLag C := by
+  apply B.second i (B.origin C z)
+  change (profile i (B.origin C z)).mass _ = _
+  rw [he]
+  change Belief.Law.hit p.val (Belief.Law.bit (ask i) false) = 0
+  exact Belief.Law.hit_no (by simp [hp])
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.Track -/
+
+/-! A uniform mass bound at a moving point is closed in the parameter and the law. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+
+open scoped ENNReal
+
+variable {X Y P : Type} [TopologicalSpace X] [MeasurableSpace X] [BorelSpace X]
+    [MetrizableSpace X] [TopologicalSpace Y] [MetrizableSpace Y]
+    [TopologicalSpace P] {f : X → Y} {g : P → Y}
+
+theorem track_fixed (hf : Continuous f) (hg : Continuous g) (δ : ℝ≥0∞) :
+    IsClosed {z : P × ProbabilityMeasure X | (z.2:Measure X) {x | f x ≠ g z.1} ≤ δ} := by
+  let _ := metrizableSpaceMetric Y
+  let H (U : Set Y) := {z : P × ProbabilityMeasure X | g z.1 ∈ closure U} ∪
+    {z | (z.2:Measure X) (f ⁻¹' U) ≤ δ}
+  have hc (U : Set Y) (h : IsOpen U) : IsClosed (H U) :=
+    (isClosed_closure.preimage (hg.comp continuous_fst)).union
+      (((law_lsc (h.preimage hf)).isClosed_preimage δ).preimage continuous_snd)
+  convert (isClosed_iInter fun U => isClosed_iInter (hc U)) using 1
+  ext z
+  constructor
+  · intro h
+    refine mem_iInter₂.mpr fun U _ => or_iff_not_imp_left.mpr fun he => ?_
+    refine (measure_mono ?_).trans h
+    intro x hx e
+    exact he (show g z.1 ∈ closure U by rw [← e]; exact subset_closure hx)
+  intro h
+  let U (i : ℕ) := {y | 1 / ((i:ℝ)+1) < dist y (g z.1)}
+  have hm : Monotone (fun i => f ⁻¹' U i) := by
+    intro i j he x hx
+    exact lt_of_le_of_lt (one_div_le_one_div_of_le (by positivity)
+      (show (i:ℝ)+1 ≤ (j:ℝ)+1 by exact_mod_cast Nat.add_le_add_right he 1)) hx
+
+  have he : {x | f x ≠ g z.1} = ⋃ i, f ⁻¹' U i := by
+    ext x
+    refine ⟨fun hx => ?_,fun hx he => ?_⟩
+    · obtain ⟨n,hn⟩ := exists_nat_one_div_lt (dist_pos.mpr (show f x ≠ g z.1 from hx))
+      exact mem_iUnion.mpr ⟨n,hn⟩
+    obtain ⟨i,hi⟩ := mem_iUnion.mp hx
+    change 1 / ((i:ℝ)+1) < dist (f x) (g z.1) at hi
+    rw [he,dist_self] at hi
+    exact hi.not_ge (by positivity)
+  change (z.2:Measure X) {x | f x ≠ g z.1} ≤ δ
+  rw [he,hm.measure_iUnion]
+  apply iSup_le
+  intro i
+  have ho : IsOpen (U i) := isOpen_lt continuous_const (continuous_id.dist continuous_const)
+  apply (mem_iInter₂.mp h (U i) ho).resolve_left
+  intro hz
+  have hs : closure (U i) ⊆ {y | 1/((i:ℝ)+1) ≤ dist y (g z.1)} :=
+    closure_minimal (fun y hy => (show 1/((i:ℝ)+1) < dist y (g z.1) from hy).le)
+      (isClosed_le continuous_const (continuous_id.dist continuous_const))
+  have hh : 1/((i:ℝ)+1) ≤ dist (g z.1) (g z.1) := hs hz
+  rw [dist_self] at hh
+  exact hh.not_gt (by positivity)
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.Catalog -/
+
+/-! Continuity by the closed graph of the full-profile estimate. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+open scoped ENNReal
+
+
+def Accurate (D : Device S) (γ : ℕ → ℝ≥0∞) (p : S) (μ : ProbabilityMeasure D.X) :=
+  ∀ t, (μ:Measure D.X) {x | profile t x ≠ Belief.Law.point p} ≤ γ t
+
+structure Classifies (γ : ℕ → ℝ≥0∞) : Prop where
+  decay : Tendsto γ atTop (𝓝 0)
+  assigns : ∀ μ, B.flow.ErgodicLaw μ → ∃ p : S, Accurate D γ p μ
+  unique : ∀ {μ ν} (p : S), B.flow.InvariantLaw μ → B.flow.InvariantLaw ν →
+    Accurate D γ p μ → Accurate D γ p ν → μ = ν
+
+variable {B} {γ : ℕ → ℝ≥0∞} {C : B.Film}
+
+def Assigned (C : B.Film) (γ : ℕ → ℝ≥0∞) (p : S) (μ : ProbabilityMeasure C.M) :=
+  C.move.InvariantLaw μ ∧ Accurate D γ p (B.down C μ)
+
+theorem Classifies.single (H : B.Classifies γ) {μ ν : ProbabilityMeasure C.M}
+    {p : S} (hm : Assigned C γ p μ) (hn : Assigned C γ p ν) : μ = ν :=
+  B.faithful hm.1 hn.1 (H.unique p (B.down_inv hm.1) (B.down_inv hn.1) hm.2 hn.2)
+
+set_option synthInstance.maxSize 1024 in
+theorem Classifies.cont (H : B.Classifies γ) {f : S → ProbabilityMeasure C.M}
+    (h : ∀ p, Assigned C γ p (f p)) : Continuous f := by
+  apply continuous_iff_isClosed_graph.mpr
+  let K (t : ℕ) := {z : S × ProbabilityMeasure D.X |
+    (z.2:Measure D.X) {x | profile t x ≠ Belief.Law.point z.1} ≤ γ t}
+  let u (z : S × ProbabilityMeasure C.M) := (z.1,B.down C z.2)
+  have hc (t : ℕ) : IsClosed (K t) :=
+    track_fixed (profile_cont _) Belief.Law.point_cont _
+  have hu : Continuous u := continuous_fst.prodMk ((B.down_cont C).comp continuous_snd)
+  have eq : Function.graph f =
+      {x : S × ProbabilityMeasure C.M | C.move.InvariantLaw x.2} ∩
+      ⋂ t, u ⁻¹' K t := by
+    ext ⟨p,μ⟩
+    change (f p = μ) ↔ _
+    constructor
+    · rintro rfl
+      exact ⟨(h p).1,mem_iInter.mpr (h p).2⟩
+    rintro ⟨hm,hh⟩
+    exact H.single (h p) ⟨hm,fun i => mem_iInter.mp hh i⟩
+  rw [eq]
+  exact (C.move.law_closed.preimage continuous_snd).inter
+    (isClosed_iInter fun t => (hc t).preimage hu)
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.Recover -/
+
+/-! A forced zero cannot be read as an eventual one. Antichain coding then gives equality. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+open scoped ENNReal
+
+
+set_option synthInstance.maxSize 1024
+
+def Antichain (S : Set Profile) := ∀ x y : S, (∀ k, x.val k = false → y.val k = false) → x = y
+variable {B} {γ : ℕ → ℝ≥0∞} {C : B.Film} {μ : ProbabilityMeasure C.M} {p q : S}
+
+theorem lag_bound (h : Assigned C γ p μ) {i : ℕ} (hp : p.val (ask i) = true) :
+    (graphLaw C.move μ (B.labels.L i) : Measure (C.M × C.M)) (B.memLag C)ᶜ ≤ γ i := by
+  have hb := h.2 i
+  have hm : MeasurableSet {x : D.X | profile i x ≠ Belief.Law.point p} :=
+    (isOpen_ne_fun (profile_cont _) continuous_const).measurableSet
+  rw [down,ProbabilityMeasure.map_apply' _ (B.origin_cont C).measurable.aemeasurable hm] at hb
+  have hx : Continuous (fun x => (x,C.move (B.labels.L i) x)) :=
+    continuous_id.prodMk (C.move.cont _)
+  rw [graphLaw,ProbabilityMeasure.map_apply' _ hx.measurable.aemeasurable (B.lag_closed C).measurableSet.compl]
+  refine le_trans (measure_mono ?_) hb
+  intro z hne
+  exact fun hq => hne (B.observed C hp (z:=z) hq)
+
+theorem Classifies.recover (H : B.Classifies γ) (hs : Antichain S)
+    (h : Assigned C γ p μ) (hg : Good B.labels.log C.move B.labels.L q.val μ) : q = p := by
+  refine hs q p fun k hk => Bool.eq_false_iff.mpr fun hp => ?_
+  obtain ⟨φ,hφ,he,ν,hν⟩ := graph_cluster
+    (B.labels.directed B.positive).repeatQ C.move μ B.labels.L k
+  have ht : Tendsto (fun n => (graphLaw C.move μ (B.labels.L (φ n)) :
+      Measure (C.M × C.M)) (B.memLag C)ᶜ) atTop (𝓝 0) := by
+    apply tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds (H.decay.comp hφ)
+      (Eventually.of_forall (fun _ => zero_le))
+    filter_upwards [he] with n hn
+    apply lag_bound h
+    change ask (φ n) = k at hn
+    rwa [hn]
+  have ha : (ν : Measure (C.M × C.M)) (B.memLag C)ᶜ = 0 :=
+    nonpos_iff_eq_zero.mp ((ProbabilityMeasure.le_liminf_measure_open_of_tendsto hν
+      (B.lag_closed C).isOpen_compl).trans ht.liminf_eq.le)
+  have hb : ∀ᵐ z ∂(ν:Measure (C.M × C.M)), z ∈ B.memLag C := ha
+  obtain ⟨z,hz,hz'⟩ := ((hg 0 k φ hφ he ν hν).and hb).exists
+  rw [hk] at hz
+  exact Charts.disjoint B.C (B.contained C k hz) hz'
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.Anti -/
+
+/-! Complementary coordinates turn every nonempty closed parameter space into an antichain. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+open scoped ENNReal
+
+
+def complementary (p : Profile) : Profile := fun t =>
+  if (Nat.unpair t).2 = 0 then p (Nat.unpair t).1 else !(p (Nat.unpair t).1)
+
+theorem complementary_cont : Continuous complementary := by
+  apply continuous_pi
+  intro t
+  unfold complementary
+  by_cases h : (Nat.unpair t).2 = 0
+  · simp only [h,ite_true]; exact continuous_apply _
+  simp only [h,ite_false]
+  exact (continuous_of_discreteTopology (f:=Bool.not)).comp (continuous_apply _)
+
+theorem incomparable (p q : Profile)
+    (h : ∀ i, complementary p i = false → complementary q i = false) : p = q := by
+  funext i
+  have h₁ := h (Nat.pair i 0)
+  have h₂ := h (Nat.pair i 1)
+  simp only [complementary,Nat.unpair_pair] at h₁ h₂
+  cases hp : p i <;> cases hq : q i <;> simp_all
+
+theorem recode (S : Set Profile) (hn : S.Nonempty) (hs : IsClosed S) :
+    ∃ W : Set Profile, W.Nonempty ∧ IsClosed W ∧ Antichain W ∧ Nonempty (S ≃ₜ W) := by
+  let W := complementary '' S
+  refine ⟨W,hn.image _,(hs.isCompact.image complementary_cont).isClosed,?_,?_⟩
+  · rintro ⟨_,p,_,rfl⟩ ⟨_,q,_,rfl⟩ he
+    exact Subtype.ext (congrArg complementary (incomparable _ _ he))
+  let g : S → W := fun x => ⟨complementary x.val,x.val,x.property,rfl⟩
+  have hi : Injective g := by
+    intro x y e
+    have he : complementary x.val = complementary y.val := congrArg Subtype.val e
+    exact Subtype.ext (incomparable _ _ (by rw [he]; exact fun _ h => h))
+  have ho : Surjective g := by rintro ⟨_,x,hx,rfl⟩; exact ⟨⟨x,hx⟩,rfl⟩
+  let _ : CompactSpace S := isCompact_iff_compactSpace.mp hs.isCompact
+  have hc : Continuous g := (complementary_cont.comp continuous_subtype_val).subtype_mk _
+  exact ⟨Continuous.homeoOfEquivCompactToT2 (f:=Equiv.ofBijective g ⟨hi,ho⟩) hc⟩
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.Pulse -/
+
+/-! Rankwise circle motions preserve all base laws and freeze the higher states. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+open scoped ENNReal
+
+open Belief Belief.Law
+variable {B} {μ : ProbabilityMeasure D.X}
+
+def pulse (t j : ℕ) (s : Torus) : Deck :=
+  fun u i => if u = t ∧ i = j then s else 0
+
+theorem pulse_bound (t j : ℕ) (s : Torus) : FiniteAt (t+1) (pulse t j s) :=
+  fun _ h => funext fun _ => ite_eq_right fun he => (Nat.ne_of_gt h) he.1
+
+def changeAt (D : Device S) (t j : ℕ) (s : Torus) (x : D.X) :=
+  D.L.act (t+1) _ (pulse_bound t j s) x
+
+theorem change_preserves (h : B.flow.InvariantLaw μ) (t j : ℕ) (s : Torus) :
+    MeasurePreserving (changeAt D t j s) (μ:Measure D.X) μ :=
+  B.E.stable h (g:=D.L.turn _ _ (pulse_bound t j s)) ⟨_,_,_,rfl⟩
+
+theorem changed_base (t j : ℕ) (s : Torus) (x : D.X) (u i : ℕ) :
+    D.base (changeAt D t j s x) u i = (if u = t ∧ i = j then s else 0) + D.base x u i := rfl
+
+theorem changed_late (t j : ℕ) (s : Torus) (x : D.X) :
+    D.row (changeAt D t j s x) (t+1) = D.row x (t+1) :=
+  D.L.act_st (ha:=pulse_bound t j s) x le_rfl
+
+def spill (D : Device S) (t : ℕ) : Set D.X :=
+  {x | (summit (D.A t) (D.base x t 1)).tail ≠ 0}
+def calm (D : Device S) (n : ℕ) : Set D.X := (⋃ t ≥ n, spill D t)ᶜ
+
+theorem spill_open (t : ℕ) : IsOpen (spill D t) := by
+  have hc : Continuous (fun x : D.X => D.base x t 1) :=
+    (continuous_apply (1:ℕ)).comp ((continuous_apply t).comp D.base_cont)
+  exact isOpen_ne_fun (Iris.Bud.tail_cont.comp
+    (((Iris.fuse_cont _).comp (D.A t).hill_cont).comp hc)) continuous_const
+
+theorem calm_closed (n : ℕ) : IsClosed (calm D n) :=
+  (isOpen_iUnion (fun t => isOpen_iUnion (fun _ => spill_open t))).isClosed_compl
+
+theorem calm_iff {n : ℕ} {x : D.X} :
+    x ∈ calm D n ↔ ∀ t ≥ n, (summit (D.A t) (D.base x t 1)).tail = 0 := by
+  simp [calm,spill]
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.Conditional -/
+
+/-! The local conditional update on the good tail. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+open scoped ENNReal
+
+open Belief Belief.Law
+variable {B} {μ : ProbabilityMeasure D.X}
+
+theorem update_profile {n t : ℕ} (ht : n ≤ t) {x : D.X} (hx : x ∈ calm D n) :
+    profile t x = (profile (t+1) x).biased (Answer.question t) (coin (D.base x t 3)) := by
+  unfold profile
+  rw [D.update x t]
+  exact blend_zero (D.ps t) (calm_iff.mp hx t ht) _
+
+theorem fixed_calm (D : Device S) (n t : ℕ) (s : Torus) :
+    changeAt D t 3 s ⁻¹' calm D n = calm D n := by
+  ext x
+  simp only [mem_preimage,calm_iff,changed_base,show (1:ℕ) ≠ 3 by decide,and_false,
+    ite_false,zero_add]
+
+theorem changed_profile {n t : ℕ} (ht : n ≤ t) (s : Torus) {x : D.X} (hx : x ∈ calm D n) :
+    profile t (changeAt D t 3 s x) =
+      (profile (t+1) x).biased (Answer.question t) (coin (s + D.base x t 3)) := by
+  have hh : changeAt D t 3 s x ∈ calm D n := by
+    rw [← mem_preimage, fixed_calm]
+    exact hx
+  rw [update_profile ht hh,changed_base,ite_eq_left ⟨rfl,rfl⟩]
+  unfold profile
+  rw [changed_late]
+
+theorem change_home (D : Device S) (t j : ℕ) (s : Torus) :
+    MeasurableEmbedding (changeAt D t j s) :=
+  (D.L.turn _ _ (pulse_bound t j s)).home.measurableEmbedding
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.Variance -/
+
+/-! The four phases give a variance increment equal to half the squared covariance. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Spin Belief Belief.Law FiniteRotation
+
+def uncertainty (q : ℝ) := q * (1-q)
+
+theorem plus_minus (s : Torus) :
+    (coin (root 2 + s)).val = -(coin s).val := by
+  simp [coin,ch_add',Palette.half]
+
+theorem phase_pair (s : Torus) :
+    (coin s).val^2 + (coin (root 4 + s)).val^2 = 1 := by
+  have h := congrArg (· ^ (2:ℕ)) (ch_norm 1 s)
+  rw [Complex.sq_norm,Complex.normSq_apply,one_pow] at h
+  simp only [coin,ch_add',Tower.quarter,Complex.mul_re,Complex.I_re,Complex.I_im,
+    zero_mul,one_mul,zero_sub,sq,neg_mul_neg]
+  exact h
+
+theorem rotation_mean (s : Torus) (q c : ℝ) :
+    uncertainty (q + (coin s).val*c) + uncertainty (q + (coin (root 2+s)).val*c) +
+      uncertainty (q + (coin (root 4+s)).val*c) +
+      uncertainty (q + (coin (root 2+(root 4+s))).val*c) =
+      4*uncertainty q - 2*c^2 := by
+  rw [plus_minus,plus_minus (root 4+s)]
+  unfold uncertainty
+  linear_combination -2*c^2 * phase_pair s
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.Risk -/
+
+/-! One-bit uncertainty and the covariance with the question posed at a given rank. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+open scoped ENNReal
+
+open Belief Belief.Law
+variable {B} {μ : ProbabilityMeasure D.X}
+
+def risk (k t : ℕ) (x : D.X) := uncertainty ((profile t x).mass (bit k true))
+def corr (k t : ℕ) (x : D.X) :=
+  (profile (t+1) x).cov (bit k true) (Answer.question t)
+
+theorem risk_cont (k t : ℕ) : Continuous (risk (D:=D) k t) :=
+  let h := (Law.eval (bit k true)).comp (profile_cont (D:=D) t)
+  h.mul (continuous_const.sub h)
+
+theorem corr_cont (k t : ℕ) : Continuous (corr (D:=D) k t) :=
+  ((Law.eval _).sub ((Law.eval _).mul (Law.eval _))).comp (profile_cont (t+1))
+
+theorem risk_bound (k t : ℕ) (x : D.X) : risk k t x ∈ Icc (0:ℝ) 1 := by
+  have ⟨h1,h2⟩ := (profile t x).bound (bit k true)
+  exact ⟨mul_nonneg h1 (sub_nonneg.mpr h2),
+    (mul_le_of_le_one_right h1 (sub_le_self _ h1)).trans h2⟩
+
+theorem corr_same {k t : ℕ} (h : ask t = k) : corr (D:=D) k t = risk k (t+1) := by
+  subst k
+  funext x
+  exact (profile (t+1) x).cov_sq (bit _ true)
+
+theorem point_mean {n t : ℕ} (ht : n ≤ t) {x : D.X} (hx : x ∈ calm D n) (k : ℕ) :
+    risk k t x + risk k t (changeAt D t 3 (root 2) x) +
+    risk k t (changeAt D t 3 (root 4) x) +
+    risk k t (changeAt D t 3 (root 2+root 4) x) =
+    4*risk k (t+1) x - 2*(corr k t x)^2 := by
+  unfold risk
+  rw [update_profile ht hx, changed_profile ht _ hx, changed_profile ht _ hx,
+    changed_profile ht _ hx,add_assoc (root 2)]
+  exact rotation_mean (D.base x t 3) ((profile (t+1) x).mass (bit k true)) (corr k t x)
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.MeanGap -/
+
+/-! Averaging a real-valued test over four measure-preserving changes of variables. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Filter Set MeasureTheory TopologicalSpace
+
+variable {X : Type} [TopologicalSpace X] [CompactSpace X] [MeasurableSpace X] [BorelSpace X]
+  {m : Measure X} [IsFiniteMeasure m]
+
+theorem intg {f : X → ℝ} (h : Continuous f) : Integrable f m :=
+  h.integrable_of_hasCompactSupport (HasCompactSupport.of_compactSpace _)
+
+theorem square_mean {f : X → ℝ} (hf : Continuous f) (hm : m.real univ ≤ 1) :
+    (∫ x, f x ∂m)^2 ≤ ∫ x, (f x)^2 ∂m := by
+  let a := ∫ x, f x ∂m
+  have hh := integral_mono (((intg hf).const_mul (2*a)).sub (integrable_const (a^2)))
+    (intg (hf.pow 2)) (μ:=m) (fun x => by change 2*a*f x-a^2 ≤ f x^2; nlinarith [sq_nonneg (f x - a)])
+  simp only [Pi.sub_apply,Pi.pow_apply] at hh
+  rw [integral_sub ((intg hf).const_mul _) (integrable_const _),integral_const_mul,
+    integral_const,smul_eq_mul] at hh
+  refine le_trans ?_ hh
+  change a^2 ≤ 2*a*a - m.real univ*a^2
+  nlinarith [mul_le_mul_of_nonneg_right hm (sq_nonneg a)]
+
+theorem mean_gap {f g z : X → ℝ} (hf : Continuous f) (hg : Continuous g)
+    (hz : Continuous z) {a b c : X → X} (ha : MeasurePreserving a m m)
+    (hb : MeasurePreserving b m m) (hc : MeasurePreserving c m m)
+    (ea : MeasurableEmbedding a) (eb : MeasurableEmbedding b) (ec : MeasurableEmbedding c)
+    (he : ∀ᵐ x ∂m, f x + f (a x) + f (b x) + f (c x) = 4*g x - 2*z x^2) :
+    (∫ x, z x^2 ∂m) = 2*((∫ x, g x ∂m) - (∫ x, f x ∂m)) := by
+  have h0 : Integrable f m := intg hf
+  have h1 : Integrable (fun x => f (a x)) m := ha.integrable_comp_of_integrable h0
+  have h2 : Integrable (fun x => f (b x)) m := hb.integrable_comp_of_integrable h0
+  have h3 : Integrable (fun x => f (c x)) m := hc.integrable_comp_of_integrable h0
+  have h4 : Integrable (fun x => f x + f (a x)) m := h0.add h1
+  have h5 : Integrable (fun x => f x + f (a x) + f (b x)) m := h4.add h2
+  have h6 : Integrable (fun x => z x^2) m := intg (hz.pow 2)
+  have h := integral_congr_ae he
+  rw [integral_add h5 h3,integral_add h4 h2,integral_add h0 h1,ha.integral_comp ea f,
+    hb.integral_comp eb f,hc.integral_comp ec f,
+    integral_sub ((intg hg).const_mul _) (h6.const_mul _),
+    integral_const_mul,integral_const_mul] at h
+  linarith
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.RestrictCalm -/
+
+/-! Integration over the whole good tail; no conditioning by a possibly zero probability. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+open scoped ENNReal
+
+open Belief Belief.Law
+variable {B} {μ : ProbabilityMeasure D.X}
+
+abbrev limited (μ : ProbabilityMeasure D.X) (n : ℕ) :=
+  (μ:Measure D.X).restrict (calm D n)
+
+theorem limited_preserves (h : B.flow.InvariantLaw μ) (n t : ℕ) (s : Torus) :
+    MeasurePreserving (changeAt D t 3 s) (limited μ n) (limited μ n) := by
+  have he := (change_preserves h t 3 s).restrict_preimage
+    (calm_closed (D:=D) n).measurableSet
+  rwa [fixed_calm] at he
+
+theorem limited_mass (μ : ProbabilityMeasure D.X) (n : ℕ) :
+    (limited μ n).real univ ≤ 1 := by
+  rw [limited,measureReal_def,Measure.restrict_apply_univ]
+  exact ENNReal.toReal_le_of_le_ofReal zero_le_one (by
+    rw [ENNReal.ofReal_one]; exact prob_le_one)
+
+def mean (μ : ProbabilityMeasure D.X) (n k t : ℕ) :=
+  ∫ x, risk k t x ∂(limited μ n)
+
+theorem mean_inc (h : B.flow.InvariantLaw μ) (k : ℕ) {n t : ℕ} (ht : n ≤ t) :
+    (∫ x, corr k t x ^ 2 ∂(limited μ n)) = 2*(mean μ n k (t+1) - mean μ n k t) := by
+  apply mean_gap (risk_cont k t) (risk_cont k (t+1)) (corr_cont k t)
+    (limited_preserves h n t (root 2)) (limited_preserves h n t (root 4))
+    (limited_preserves h n t (root 2+root 4))
+    (change_home ..) (change_home ..) (change_home ..)
+  exact (ae_restrict_mem (calm_closed n).measurableSet).mono fun _ hx => point_mean ht hx k
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.Increment -/
+
+/-! A bounded nondecreasing sequence with recurrent quadratic gains must vanish. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Routing
+
+theorem vanishing (u : ℕ → ℝ) (k n : ℕ) (hp : ∀ t, 0 ≤ u t) (hb : ∀ t, u t ≤ 1)
+    (h : ∀ t ≥ n, u t ≤ u (t+1))
+    (he : ∀ t ≥ n, ask t = k → u (t+1)^2 ≤ 2*(u (t+1)-u t)) :
+    ∀ t ≥ n, u t = 0 := by
+  have mono (j : ℕ) (hj : n ≤ j) (l : ℕ) (hl : j ≤ l) : u j ≤ u l := by
+    induction l, hl using Nat.le_induction with
+    | base => exact le_rfl
+    | succ i hi ih => exact ih.trans (h i (hj.trans hi))
+  intro t ht
+  by_contra hne
+  have pos : 0 < u t ^ 2 / 2 := by have := lt_of_le_of_ne (hp t) (Ne.symm hne); positivity
+  obtain ⟨m,hm⟩ := exists_nat_gt (1 / (u t ^ 2 / 2))
+  have aux (j : ℕ) : ∃ l ≥ t, (j:ℝ) * (u t ^ 2 / 2) ≤ u l := by
+    induction j with
+    | zero => exact ⟨t,le_rfl,by simpa using hp t⟩
+    | succ j ih =>
+      obtain ⟨r,hr,hu⟩ := ih
+      obtain ⟨i,hi,hi'⟩ := repeats k r
+      have hv := mono r (ht.trans hr) i hi
+      have hw := mono t ht (i+1) (by omega)
+      refine ⟨i+1,by omega,?_⟩
+      rw [Nat.cast_succ]
+      nlinarith [he i (by omega) hi',hp t]
+  obtain ⟨l,_,hl⟩ := aux m
+  exact (not_le_of_gt ((div_lt_iff₀ pos).mp hm)) (hl.trans (hb l))
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.ZeroRisk -/
+
+/-! The one-bit variances vanish simultaneously at every sufficiently late rank. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+open scoped ENNReal
+
+open Belief Belief.Law
+variable {B} {μ : ProbabilityMeasure D.X}
+
+theorem risk_ae (h : B.flow.InvariantLaw μ) {n t : ℕ} (ht : n ≤ t) (k : ℕ) :
+    ∀ᵐ x ∂limited μ n, risk k t x = 0 := by
+  have eq : mean μ n k t = 0 := by
+    apply vanishing (mean μ n k) k n _ _ _ _ t ht
+    · exact fun _ => integral_nonneg fun x => (risk_bound _ _ x).1
+    · intro i
+      have hu := integral_mono (intg (risk_cont k i)) (integrable_const (1:ℝ))
+        (μ:=limited μ n) (fun x => (risk_bound _ _ x).2)
+      rw [integral_const,smul_eq_mul,mul_one] at hu
+      exact hu.trans (limited_mass μ n)
+    · intro i hi
+      have hn : 0 ≤ ∫ x, corr k i x ^ 2 ∂limited μ n := integral_nonneg fun _ => sq_nonneg _
+      rw [mean_inc h k hi] at hn
+      linarith
+    · intro i hi hh
+      rw [← mean_inc h k hi,corr_same hh]
+      exact square_mean (risk_cont _ _) (limited_mass μ n)
+  exact (integral_eq_zero_iff_of_nonneg (fun x => (risk_bound k t x).1)
+    (intg (risk_cont _ _))).mp eq
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.CountLaw -/
+
+/-! A uniform orbit count bounds the mass under every invariant law. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+
+open scoped ENNReal
+open Finset
+
+variable {X I : Type} [MeasurableSpace X] [Fintype I] [Nonempty I]
+
+theorem orbit_count (μ : Measure X) [IsProbabilityMeasure μ] (g : I → X → X)
+    (hp : ∀ i, MeasurePreserving (g i) μ μ) {A : Set X} (ha : MeasurableSet A)
+    {δ : ℝ} (hc : ∀ x, Switches.Less δ (fun i => g i x ∈ A)) : μ A ≤ ENNReal.ofReal δ := by
+  classical
+  let f (i : I) := (g i ⁻¹' A).indicator (fun _ => (1:ℝ))
+  have hi (i : I) : Integrable (f i) μ := (integrable_const _).indicator
+    (ha.preimage (hp i).measurable)
+  have he (i : I) : (∫ x, f i x ∂μ) = μ.real A := by
+    unfold f
+    rw [integral_indicator_const _ (ha.preimage (hp i).measurable),
+      measureReal_def,(hp i).measure_preimage ha.nullMeasurableSet,smul_eq_mul,mul_one]
+    rfl
+  have hh (x : X) : (∑ i, f i x) ≤ δ*Fintype.card I := by
+    let C := univ.filter (fun i => g i x ∈ A)
+    have hb := (hc x C (fun i h => (mem_filter.mp h).2)).le
+    convert hb using 1
+    simp [C,f,Set.indicator]
+
+  have h := integral_mono (integrable_finsetSum _ fun i _ => hi i)
+    (integrable_const _) hh
+  rw [integral_finsetSum _ (fun i _ => hi i),integral_const,probReal_univ,one_smul] at h
+  simp only [he,Finset.sum_const,Finset.card_univ,nsmul_eq_mul] at h
+  rw [mul_comm δ] at h
+  have hb : μ.real A ≤ δ := le_of_mul_le_mul_left h (by positivity)
+  exact (ENNReal.ofReal_toReal (measure_ne_top μ A)).symm.le.trans (ENNReal.ofReal_le_ofReal hb)
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.Spills -/
+
+/-! Translation in one finite hub controls the probability of an exceptional rank. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+open scoped ENNReal
+
+open Belief Belief.Law
+variable {B} {μ : ProbabilityMeasure D.X}
+
+theorem count_spill {r : Specs} {t : ℕ} (A : UnitAt r t) (x : Torus) :
+    Switches.Less (dust t) (fun i : A.H => (summit A (x + Hub.token A.dial i)).tail ≠ 0) := by
+  classical
+  intro C hc
+  obtain ⟨b,hb⟩ := (Hub.peak (Hub.N A.H) x).2
+  let f : A.H → A.H := (A.point x b + ·)
+  have hi : Injective f := fun _ _ h => add_left_cancel h
+  rw [← Finset.card_image_of_injective C hi]
+  apply A.rare
+  intro z hz
+  obtain ⟨u,hu,rfl⟩ := Finset.mem_image.mp hz
+  change Switches.light (A.face (A.point x b + u)) = true
+  obtain ⟨h1,h2⟩ := A.move x u b
+  rw [← h1]
+  by_contra! h
+  exact hc _ hu (Iris.fuse_full _ _ b (A.hill_on (h2.trans hb) (Bool.eq_false_iff.mpr h)))
+
+theorem spill_mass (h : B.flow.InvariantLaw μ) (t : ℕ) :
+    (μ:Measure D.X) (spill D t) ≤ ENNReal.ofReal (dust t) := by
+  refine orbit_count _ (fun i : (D.A t).H => changeAt D t 1 (Hub.token (D.A t).dial i))
+    (fun _ => change_preserves h _ _ _) (spill_open t).measurableSet ?_
+  intro x C hc
+  apply count_spill (D.A t) (D.base x t 1) C
+  intro i hi
+  have he := hc i hi
+  simpa only [spill,mem_ofPred_eq,changed_base,and_self,ite_true,add_comm] using he
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.Calm -/
+
+/-! A common tail bound for every invariant probability. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+open scoped ENNReal
+
+open Belief Belief.Law
+variable {B} {μ : ProbabilityMeasure D.X}
+
+def err (n : ℕ) : ℝ≥0∞ := ∑' i, testWeight (i+n)
+
+theorem err_lim : Tendsto err atTop (𝓝 0) := by
+  apply ENNReal.tendsto_sum_nat_add
+  unfold testWeight
+  rw [ENNReal.tsum_geometric_two]
+  norm_num
+
+theorem dust_le (t : ℕ) : ENNReal.ofReal (dust t) ≤ testWeight t := by
+  apply (ENNReal.ofReal_le_iff_le_toReal (weight_ne_top _)).mpr
+  rw [dust,testWeight,ENNReal.toReal_pow,ENNReal.toReal_inv,ENNReal.toReal_ofNat,inv_pow,
+    pow_add]
+  field_simp
+  norm_num
+
+theorem calm_mass (h : B.flow.InvariantLaw μ) (n : ℕ) :
+    (μ:Measure D.X) (calm D n)ᶜ ≤ err n := by
+  refine (measure_mono ?_).trans ((measure_iUnion_le (fun i => spill D (i+n))).trans
+    (ENNReal.tsum_le_tsum fun i => (spill_mass h (i+n)).trans (dust_le _)))
+  rw [calm,compl_compl]
+  intro x hx
+  obtain ⟨j,hj⟩ := mem_iUnion.mp hx
+  obtain ⟨hn,hx⟩ := mem_iUnion.mp hj
+  exact mem_iUnion.mpr ⟨j-n,by rwa [Nat.sub_add_cancel hn]⟩
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.PureTail -/
+
+/-! From the vanishing relative variances to an eventual point mass. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+open scoped ENNReal
+
+open Belief Belief.Law
+variable {B} {μ : ProbabilityMeasure D.X}
+
+def settled (x : D.X) (p : S) := ∀ᶠ i in atTop, profile i x = Law.point p
+
+theorem back_point {x : D.X} {p : S} {n : ℕ} (hx : x ∈ calm D n) (hp : settled x p) :
+    profile n x = Law.point p := by
+  obtain ⟨j,hj,hj'⟩ := (hp.and (eventually_ge_atTop n)).exists
+  refine Watch.backwards (P:=fun i => profile i x = Law.point p) hj ?_ hj'
+  intro i hi _ h
+  rw [update_profile hi hx,h,biased_point]
+
+theorem pure_calm (hs : IsClosed S) (h : B.flow.InvariantLaw μ) (n : ℕ) :
+    ∀ᵐ x ∂limited μ n, ∃ p : S, settled x p := by
+  have hh : ∀ᵐ x ∂limited μ n, ∀ t ≥ n, ∃ p : S, profile t x = Law.point p := by
+    refine ae_all_iff.mpr fun t => ae_all_iff.mpr fun ht => ?_
+    exact (ae_all_iff.mpr (fun k => risk_ae h ht k)).mono fun _ hu => Law.pure hs hu
+  filter_upwards [hh,ae_restrict_mem (μ:=(μ:Measure D.X)) (calm_closed n).measurableSet] with x hx he
+  obtain ⟨p,hp⟩ := hx n le_rfl
+  refine ⟨p,?_⟩
+  filter_upwards [eventually_ge_atTop n] with i hi
+  induction i,hi using Nat.le_induction with
+  | base => exact hp
+  | succ i hi ih =>
+    obtain ⟨q,hq⟩ := hx (i+1) (by omega)
+    rw [update_profile hi he,hq,biased_point] at ih
+    exact hq.trans ih
+
+theorem settled_ae (hs : IsClosed S) (h : B.flow.InvariantLaw μ) :
+    ∀ᵐ x ∂(μ:Measure D.X), ∃ p : S, settled x p := by
+  apply ae_iff.mpr
+  refine nonpos_iff_eq_zero.mp (le_of_tendsto_of_tendsto tendsto_const_nhds err_lim ?_)
+  filter_upwards with n
+  refine le_trans ?_ (calm_mass h n)
+  have he := (ae_restrict_iff' (calm_closed n).measurableSet).mp (pure_calm hs h n)
+  exact measure_mono_ae (he.mono fun x hx hh => fun hu => hh (hx hu))
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.Dichotomy -/
+
+/-! Ergodicity for the finite motions: the closed group of a conditional law contains the generator. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+open scoped ENNReal
+
+open Belief Belief.Law
+variable {B} {μ : ProbabilityMeasure D.X}
+
+theorem invariant_of_moves {ν : ProbabilityMeasure D.X}
+    (h : ∀ g ∈ D.L.moves, MeasurePreserving g.home (ν:Measure D.X) ν) :
+    B.flow.InvariantLaw ν := by
+  apply (Paper.invariant_iff _ _).mpr
+  exact closure_minimal (s:=D.L.moves) (fun g hg => h g hg) (closed_preserving ν) B.E.approx
+
+theorem tail_event (he : B.flow.ErgodicLaw μ) {A : Set D.X} (ha : MeasurableSet A)
+    (hi : ∀ g ∈ D.L.moves, g.home ⁻¹' A = A) :
+    (μ:Measure D.X) A = 0 ∨ (μ:Measure D.X) Aᶜ = 0 := by
+  refine or_iff_not_imp_left.mpr fun hp => ?_
+  have hh : B.flow.InvariantLaw (restrictedLaw μ A hp) := by
+    apply invariant_of_moves
+    exact fun g hg => restrictedLaw_preserving hp ha (B.E.stable he.1 hg)
+      (by rw [hi g hg])
+  have heq : restrictedLaw μ A hp = μ := he.eq_of_ac hh ProbabilityTheory.cond_absolutelyContinuous
+  rw [← heq]
+  change (((μ:Measure D.X) A)⁻¹ • (μ:Measure D.X).restrict A) (Aᶜ) = 0
+  rw [Measure.smul_apply,Measure.restrict_apply ha.compl,compl_inter_self,
+    measure_empty,smul_zero]
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.BitTail -/
+
+/-! Each eventual answer is a tail event for all finite base changes. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+open scoped ENNReal
+
+open Belief Belief.Law
+variable {B} {μ : ProbabilityMeasure D.X}
+
+def yes (D : Device S) (k : ℕ) := {x : D.X | ∀ᶠ t in atTop, (profile t x).mass (bit k true) = 1}
+
+theorem yes_meas (k : ℕ) : MeasurableSet (yes D k) := by
+  have he : yes D k = ⋃ n : ℕ, ⋂ t ≥ n, {x : D.X | (profile t x).mass (bit k true) = 1} := by
+    ext x
+    simp [yes,eventually_atTop]
+  rw [he]
+  exact MeasurableSet.iUnion fun _ => MeasurableSet.iInter fun t => MeasurableSet.iInter fun _ =>
+    (isClosed_eq ((Law.eval _).comp (profile_cont t)) continuous_const).measurableSet
+
+theorem yes_inv (k : ℕ) (g : Motion D.X) (hg : g ∈ D.L.moves) :
+    g.home ⁻¹' yes D k = yes D k := by
+  obtain ⟨n,a,ha,rfl⟩ := hg
+  ext x
+  apply eventually_congr
+  filter_upwards [eventually_ge_atTop n] with i hi
+  have eq : profile i ((D.L.turn n a ha).home x) = profile i x :=
+    congrArg (fun z : State S => prob z) (D.L.act_st (ha:=ha) x hi)
+  rw [eq]
+
+theorem yes_agree (he : B.flow.ErgodicLaw μ) (k : ℕ) :
+    ∀ᵐ x ∂(μ:Measure D.X), ∀ᵐ y ∂(μ:Measure D.X), x ∈ yes D k ↔ y ∈ yes D k := by
+  rcases tail_event he (yes_meas k) (yes_inv k) with h|h
+  · have hv : ∀ᵐ x ∂(μ:Measure D.X), x ∉ yes D k := by simpa [ae_iff] using h
+    exact hv.mono fun _ hx => hv.mono fun _ hy => iff_of_false hx hy
+  have hv : ∀ᵐ x ∂(μ:Measure D.X), x ∈ yes D k := h
+  exact hv.mono fun _ hx => hv.mono fun _ hy => iff_of_true hx hy
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.Assign -/
+
+/-! Every ergodic law has one eventual profile, with a common quantitative tail. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+open scoped ENNReal
+
+open Belief Belief.Law
+variable {B} {μ : ProbabilityMeasure D.X}
+
+theorem settled.test {x : D.X} {p : S} (h : settled x p) (k : ℕ) :
+    x ∈ yes D k ↔ p.val k = true := by
+  constructor
+  · intro hx
+    obtain ⟨t,ht,ht'⟩ := (h.and (show ∀ᶠ t in atTop, (profile t x).mass (bit k true) = 1 from hx)).exists
+    rw [ht] at ht'
+    change hit p.val (bit k true) = 1 at ht'
+    by_contra hn
+    rw [hit_no hn] at ht'
+    exact zero_ne_one ht'
+  intro he
+  exact h.mono fun t ht => by rw [ht]; exact hit_yes he
+
+theorem stable_assignment (hs : IsClosed S) (h : B.flow.ErgodicLaw μ) :
+    ∃ p : S, (∀ᵐ x ∂(μ:Measure D.X), settled x p) ∧ Accurate D err p μ := by
+  have ht := settled_ae hs h.1
+  obtain ⟨x,⟨p,hp⟩,hu⟩ := (ht.and (ae_all_iff.mpr (yes_agree h))).exists
+  have hh : ∀ᵐ y ∂(μ:Measure D.X), settled y p := by
+    filter_upwards [ht,ae_all_iff.mpr hu] with y hy he
+    obtain ⟨q,hq⟩ := hy
+    have heq : p = q := by
+      apply Subtype.ext
+      funext k
+      have eq := (hp.test k).symm.trans ((he k).trans (hq.test k))
+      revert eq
+      cases p.val k <;> cases q.val k <;> simp
+    exact heq.symm ▸ hq
+  refine ⟨p,hh,fun n => le_trans ?_ (calm_mass h.1 n)⟩
+  apply measure_mono_ae
+  filter_upwards [hh] with y hy
+  exact fun hn hc => hn (back_point hc hy)
+
+theorem assignment (hs : IsClosed S) (h : B.flow.ErgodicLaw μ) :
+    ∃ p : S, Accurate D err p μ := by
+  obtain ⟨p,_,hp⟩ := stable_assignment hs h
+  exact ⟨p,hp⟩
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.Daily -/
+
+/-! Finite equal-weight means and the two orders of averaging. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Refreshing
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Stages Spin Finset
+
+variable {I J : Type} [Fintype I] [Fintype J]
+def avg (f : I → ℝ) := (Fintype.card I : ℝ)⁻¹ * ∑ i, f i
+
+theorem avg_const (I : Type) [Fintype I] [Nonempty I] (x : ℝ) :
+    avg (fun _ : I => x) = x := by
+  rw [avg,Finset.sum_const,card_univ,nsmul_eq_mul,← mul_assoc,inv_mul_cancel₀ (by positivity),one_mul]
+
+theorem avg_bounds [Nonempty I] {f g : I → ℝ} {e : ℝ} (h : ∀ i, |f i - g i| ≤ e) :
+    |avg f - avg g| ≤ e := by
+  rw [avg,avg,← mul_sub,← sum_sub_distrib,abs_mul,abs_of_nonneg (by positivity : 0 ≤ (Fintype.card I:ℝ)⁻¹)]
+  calc
+    _ ≤ avg (fun _ : I => e) :=
+      mul_le_mul_of_nonneg_left ((abs_sum_le_sum_abs _ _).trans
+        (sum_le_sum (fun i _ => h i))) (by positivity)
+    _ = e := avg_const _ _
+
+theorem avg_pair (f : I × J → ℝ) : avg f = avg (fun i => avg (fun j => f (i,j))) := by
+  simp only [avg,Fintype.card_prod,Nat.cast_mul,Fintype.sum_prod_type,← mul_sum]
+  rw [mul_inv, mul_assoc]
+
+theorem avg_rev (f : I × J → ℝ) : avg f = avg (fun j => avg (fun i => f (i,j))) := by
+  rw [avg_pair]
+  simp only [avg,← mul_sum]
+  rw [sum_comm,mul_left_comm]
+
+theorem avg_tower {m : ℕ} (f : Fin m → ℝ) : avg f = Tower.mean f := by
+  simp only [avg,Tower.mean,Fintype.card_fin,← mul_sum,one_div]
+
+theorem avg_integral {X : Type} [MeasurableSpace X] {μ : Measure X}
+    {f : I → X → ℝ} (hf : ∀ i, Integrable (f i) μ) :
+    (∫ x, avg (fun i => f i x) ∂μ) = avg (fun i => ∫ x, f i x ∂μ) := by
+  simp only [avg,integral_const_mul,integral_finsetSum _ (fun i _ => hf i)]
+
+end Katznelson.Eleven.Refreshing
+end
+end
+
+/-! ## Covers.BadSet -/
+
+/-! Cost of discarding an exceptional subset when comparing two averages. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Refreshing
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Stages Spin Finset
+
+variable {X I : Type} [MeasurableSpace X] [Fintype I] [Nonempty I]
+
+omit [Nonempty I] in
+theorem avg_integrable {μ : Measure X} {f : I → X → ℝ} (h : ∀ i, Integrable (f i) μ) :
+    Integrable (fun x => avg (fun i => f i x)) μ :=
+  (integrable_finsetSum _ (fun i _ => h i)).const_mul _
+
+theorem avg_bounded {f : I → ℝ} {M : ℝ} (h : ∀ i, |f i| ≤ M) : |avg f| ≤ M := by
+  have hh := avg_bounds (f:=f) (g:=fun _ => 0) (e:=M) (fun i => by simpa using h i)
+  rwa [avg_const,sub_zero] at hh
+
+theorem ignore_bad {μ : Measure X} [IsProbabilityMeasure μ] {f g : X → ℝ}
+    {M ε : ℝ} {E : Set X} (hf : Integrable f μ) (hg : Integrable g μ)
+    (hm : MeasurableSet E) (he : 0 ≤ ε) (hb : ∀ x, |f x| ≤ M) (hb' : ∀ x, |g x| ≤ M)
+    (hc : ∀ x, x ∉ E → |f x - g x| ≤ ε) :
+    |(∫ x, f x ∂μ) - ∫ x, g x ∂μ| ≤ ε + μ.real E * (2*M) := by
+  have hu (x : X) : |f x-g x| ≤ ε + E.indicator (fun _ => 2*M) x := by
+    by_cases hx : x ∈ E
+    · rw [Set.indicator_of_mem hx]
+      linarith [abs_sub (f x) (g x),hb x,hb' x]
+    rw [Set.indicator_of_notMem hx,add_zero]
+    exact hc x hx
+  have ht := abs_integral_le_integral_abs.trans (integral_mono (hf.sub hg).abs
+    ((integrable_const ε).add ((integrable_const (2*M)).indicator hm)) hu)
+  change |∫ x, f x - g x ∂μ| ≤ ∫ x, ε + E.indicator (fun _ => 2*M) x ∂μ at ht
+  rw [integral_sub hf hg,integral_add (integrable_const _)
+    ((integrable_const _).indicator hm),integral_const,integral_indicator_const _ hm,
+    probReal_univ,one_smul,smul_eq_mul] at ht
+  exact ht
+
+end Katznelson.Eleven.Refreshing
+end
+end
+
+/-! ## Covers.Reversal -/
+
+/-! The fixed change of frame on the answer sphere reverses the quarter turn. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.FourCopies
+open Spin FiniteRotation
+
+def frame : Spin := ⟨joinQ 0 1,joinQ_norm_one _ _ (by norm_num)⟩
+
+theorem reverse_phase (a : Torus) : frame * rot a = (rot a)⁻¹ * frame := by
+  have h : rot (-a) = (rot a)⁻¹ := by
+    apply eq_inv_of_mul_eq_one_left
+    rw [← rot_add,neg_add_cancel,rot_zero]
+  rw [← h]
+  apply Subtype.ext
+  simp only [Metric.unitSphere.coe_mul,frame,rot,AddCircle.toCircle_neg,Circle.coe_inv_eq_conj]
+  ext <;> simp [joinQ]
+
+theorem reversed (a b c : Spin) (θ : Torus) (h : b = rot θ) :
+    dist (frame * c) (b⁻¹ * (frame * a)) = dist c (b * a) := by
+  rw [h,← mul_assoc,← reverse_phase,mul_assoc,spin_left]
+
+theorem straight (a b c : Spin) (θ : Torus) (h : b = rot θ) :
+    dist (frame * c) (b * (frame * a)) = dist c (b⁻¹ * a) := by
+  have hh : frame * b⁻¹ = b * frame := by
+    rw [mul_inv_eq_iff_eq_mul]
+    rw [mul_assoc,h,reverse_phase,mul_inv_cancel_left]
+  rw [← mul_assoc,← hh,mul_assoc,spin_left]
+
+end Katznelson.FourCopies
+end
+end
+
+/-! ## Covers.CommonBit -/
+
+/-! Proposition 27.2. The same index works before and after one step. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+
+def lit (x : D.X) (i : Index) := B.threshold x < val B.C i (D.eye x)
+
+theorem dark {a d : Jump D.P D.A} (h : a.Next d) (x : D.X) (i : Index) (hx : B.lit x i) :
+    ¬ B.lit (B.flow (B.labels.num a - B.labels.num d) x) i := fun hy =>
+  repel B.C (B.separate h x) i ((B.bounds x).1.trans hx.le)
+    ((B.bounds _).1.trans hy.le)
+
+theorem proposition27_2 (x : D.X) :
+    (∃ i, B.lit x i ∧ B.lit (B.flow 1 x) i) ∧
+    ∀ r ∈ B.R, ∀ i, B.lit x i → ¬ B.lit (B.flow r x) i := by
+  constructor
+  · obtain ⟨i,hi,hj⟩ := overlap B.C (B.brake ⟨1,by decide⟩ x)
+    refine ⟨i,(B.bounds x).2.trans_lt hi,(B.bounds _).2.trans_lt ?_⟩
+    rw [show (1:ℤ) = ((1:ℕ):ℤ) by rfl,B.beat_at]
+    exact hj
+  rintro _ ⟨a,d,h,rfl⟩ i hx hy
+  let n := B.labels.num a - B.labels.num d
+  change B.lit (B.flow (n.natAbs:ℤ) x) i at hy
+  have he : (n.natAbs:ℤ) = n ∨ (n.natAbs:ℤ) = -n := by omega
+  rcases he with e|e
+  · rw [e] at hy
+    exact B.dark h x i hx hy
+  rw [e] at hy
+  have hz := B.dark h _ i hy
+  change ¬ B.lit (B.flow n (B.flow (-n) x)) i at hz
+  rw [← System.add,add_neg_cancel,System.zero] at hz
+  exact hz hx
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.CompareMoves -/
+
+/-! Uniform comparison at every later cutoff, using finite-coordinate translations instead of radix carries. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+
+open Gears.UnitAt
+
+/-- The exact methods differ from the paper. The finite moves have no rounding
+error: truncating above their last active rank does not change them. The Near
+bounds concern the actual time, uniformly in every starting state. -/
+theorem comparisons :
+    (∀ a : Jump D.P D.A, a.bit = false → ∀ n, a.l < n →
+      Near B.E D.eye (3*(B.C.ε/32)) (B.labels.num a) (D.L.ray n (stroke a))) ∧
+    (∀ a d : Jump D.P D.A, a.Next d → ∀ n, d.l < n →
+      Near B.E D.eye (6*(B.C.ε/32)) (B.labels.num a - B.labels.num d)
+        (D.L.ray n (stroke a + stroke d))) ∧
+    (∀ x, dist (D.eye x) (D.eye (B.flow 1 x)) < B.C.ε) ∧
+    (∀ i n, i < n → Near B.E D.eye (tol (B.C.ε/32) i) (B.labels.L i)
+      (D.L.ray n (lone i))) := by
+  have he : 0 < B.C.ε/32 := div_pos B.C.tol (by norm_num)
+  refine ⟨?_,?_,?_,fun i n hi => Near.enlarge hi ((tape D.P D.A).bound i) (B.ok.lag i)⟩
+  · intro a ha n hn
+    have hh := B.ok.jump he a
+    rw [sign,ite_eq_right (by simp [ha])] at hh
+    exact Near.enlarge hn (stroke_bound a) hh
+  · intro a d h n hn
+    have hh := B.ok.comparison he h
+    have heq : D.L.ray (a.l+1) (stroke a) * D.L.ray (d.l+1) (stroke d) =
+        D.L.ray (d.l+1) (stroke a + stroke d) := by
+      rw [D.L.ray_eq (stroke_bound a),D.L.ray_eq (stroke_bound d),D.L.ray_eq (sum_bound h)]
+      exact (D.L.turn_add _ _ _).symm
+    rw [show (tape D.P D.A).move a = stroke a by rfl,
+      show (tape D.P D.A).move d = stroke d by rfl,heq] at hh
+    exact Near.enlarge hn (sum_bound h) hh
+  intro x
+  rw [show (1:ℤ) = ((1:ℕ):ℤ) by rfl,B.beat_at]
+  exact B.brake ⟨1,by decide⟩ x
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.TestsAt -/
+
+/-! The two uniform tests and vanishing lag error, on every integer translate. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+
+open Gears.UnitAt
+
+theorem two_tests (x : D.X) (n : ℤ) :
+    (∀ a d : Jump D.P D.A, a.Next d →
+      Split B.C (B.reading x n) (B.reading x (n + (B.labels.num a - B.labels.num d)))) ∧
+    (∀ s : Jump D.P D.A, s.bit = false →
+      First B.C (B.reading x n) (B.reading x (n + B.labels.num s))) ∧
+    dist (B.reading x n) (B.reading x (n+1)) < B.C.ε ∧
+    (∀ i, dist (B.reading x (n + B.labels.L i))
+      (D.eye ((D.L.ray (i+1) (lone i)).home (B.flow n x))) < tol (B.C.ε/32) i) := by
+  have shift (j : ℤ) : B.reading x (n+j) = B.reading (B.flow n x) j := by
+    change D.eye (B.flow (n+j) x) = D.eye (B.flow j (B.flow n x))
+    rw [add_comm,System.add]
+  refine ⟨?_,?_,?_,?_⟩
+  · intro a d h
+    rw [shift]
+    exact B.separate h _
+  · intro s hs
+    rw [shift]
+    exact B.first s hs _
+  · rw [shift]
+    exact B.comparisons.2.2.1 _
+  intro i
+  rw [shift]
+  exact (B.ok.lag i).close _
+
+theorem vanishing : Tendsto (tol (B.C.ε/32)) atTop (𝓝 0) := tol_vanish _
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.TwoTests -/
+
+/-! The two tests with the phase signs of the manuscript, after one fixed isometric change of frame. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+
+open Gears.UnitAt FiniteRotation FourCopies
+
+def framed (z : Pair) : Pair := (z.1,FourCopies.frame*z.2)
+
+theorem framed_dist (a b : Pair) : dist (framed a) (framed b) = dist a b := by
+  simp only [Prod.dist_eq,framed,spin_left]
+
+/-- At every translate and with the same error budget. The comparison
+time is signed (zero record minus one record). -/
+theorem lemma25_2 (x : D.X) (n : ℤ) :
+    let out := fun k => framed (B.reading x k)
+    (∀ a d : Jump D.P D.A, a.Next d →
+      Turned B.C.ε (out n) (out (n+(B.labels.num a - B.labels.num d)))) ∧
+    (∀ a : Jump D.P D.A, a.bit = false →
+      dist (out (n + B.labels.num a)).1 (quarter*(out n).1) < B.C.ε ∨
+      dist (out (n + B.labels.num a)).2 (out n).2 < B.C.ε) ∧
+    dist (out n) (out (n+1)) < B.C.ε ∧
+    ∀ i, dist (out (n + B.labels.L i))
+      (framed (D.eye ((D.L.ray (i+1) (lone i)).home (B.flow n x)))) <
+        tol (B.C.ε/32) i := by
+  obtain ⟨ha,hb,hc,hd⟩ := B.two_tests x n
+  dsimp only
+  refine ⟨?_,?_,by rwa [framed_dist],fun i => by rw [framed_dist]; exact hd i⟩
+  · intro a d h
+    rcases ha _ _ h with hh|hh
+    · exact Or.inl hh
+    right
+    simp only [framed]
+    rw [FourCopies.reversed _ quarter _ (root 4) rfl]
+    exact hh
+  intro a h
+  have ht := half_lt_self B.C.tol
+  rcases hb a h with hh|hh
+  · exact Or.inl (hh.trans_lt ht)
+  right
+  simp only [framed,spin_left]
+  exact hh.trans_lt ht
+
+theorem pure_one (i : ℕ) (x : D.X) (h : (prob (D.row x i)).mass (Answer.test (i,false)) = 0) :
+    let u := framed (D.eye x)
+    let v := framed (B.reading x (B.labels.L i))
+    dist v.1 u.1 ≤ B.C.ε/4 ∧ dist v.2 (quarter * u.2) ≤ B.C.ε/4 := by
+  have ht := B.second i x h
+  refine ⟨ht.1,?_⟩
+  simp only [framed]
+  rw [FourCopies.straight _ quarter _ (root 4) rfl]
+  exact ht.2
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.FiniteTest -/
+
+/-! Open inequalities for a finite computation at an arbitrary signed time. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+
+abbrev sense (z : D.X) := framed (D.eye z)
+
+theorem sense_cont : Continuous (sense (D:=D)) := by
+  have hf : Continuous framed :=
+    continuous_fst.prodMk (continuous_const.mul continuous_snd)
+  exact hf.comp D.eye_cont
+
+theorem finite_test (j : ℤ) {p : D.X → Pair → Prop}
+    (ho : IsOpen {a : D.X × Pair | p a.1 a.2})
+    (h : ∀ x, p x (sense ((B.T^j).home x))) :
+    ∀ᶠ g in 𝓝 B.T, ∀ x, p x (sense ((g^j).home x)) := by
+  have hc : Continuous (fun a : Motion D.X × D.X => ((a.1^j).home a.2)) :=
+    eval_cont (continuous_fst.zpow j) continuous_snd
+  have hh := ho.preimage (continuous_snd.prodMk (sense_cont.comp hc))
+  obtain ⟨V,W,hV,_,hv,hw,hvw⟩ := generalized_tube_lemma
+    (isCompact_singleton (x:=B.T)) isCompact_univ hh (by
+      rintro ⟨y,x⟩ ⟨hy,_⟩
+      obtain rfl := Set.mem_singleton_iff.mp hy
+      exact h x)
+  exact Filter.mem_of_superset (hV.mem_nhds (hv (Set.mem_singleton _)))
+    (fun g hg x => hvw (show (g,x) ∈ V ×ˢ W from ⟨hg,hw (Set.mem_univ x)⟩))
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.BatchTests -/
+
+/-! All strict output tests persist on one open neighbourhood of the generator. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+
+open Gears.UnitAt
+
+abbrev report (g : Motion D.X) (x : D.X) (n : ℤ) := sense ((g ^ n).home x)
+
+structure Checks (F : Finset (Jump D.P D.A)) (k : ℕ) (g : Motion D.X) : Prop where
+  pair : ∀ a d : ↥F, a.val.Next d.val → ∀ x, Turned B.C.ε (sense x)
+    (report g x (B.labels.num a - B.labels.num d))
+  single : ∀ a : ↥F, a.val.bit = false → ∀ x,
+    dist (report g x (B.labels.num a)).1 (quarter*(sense x).1) < B.C.ε ∨
+    dist (report g x (B.labels.num a)).2 (sense x).2 < B.C.ε
+  identity : ∀ x, dist (sense x) (report g x 1) < B.C.ε
+  lag : ∀ i : Fin k, ∀ x, dist (report g x (B.labels.L i.val))
+    (sense ((D.L.ray (i.val+1) (lone i.val)).home x)) < tol (B.C.ε/32) i.val
+
+theorem native_checks (F : Finset (Jump D.P D.A)) (k : ℕ) : B.Checks F k B.T := by
+  constructor
+  · intro a d ha x
+    simpa only [zero_add,reading,zpow_zero,id_home] using (B.lemma25_2 x 0).1 a d ha
+  · intro a ha x
+    simpa only [zero_add,reading,zpow_zero,id_home] using (B.lemma25_2 x 0).2.1 a ha
+  · intro x
+    simpa only [zero_add,reading,zpow_zero,id_home] using (B.lemma25_2 x 0).2.2.1
+  · intro i x
+    simpa only [zero_add,reading,zpow_zero,id_home,System.zero] using
+      (B.lemma25_2 x 0).2.2.2 i.val
+
+theorem tested_near (F : Finset (Jump D.P D.A)) (k : ℕ) :
+    ∀ᶠ g in 𝓝 B.T, B.Checks F k g := by
+  have h := B.native_checks F k
+  have cs : Continuous (fun z : D.X × Pair => sense z.1) := sense_cont.comp continuous_fst
+  have cc : Continuous (fun z : D.X × Pair => z.2) := continuous_snd
+  have a : ∀ᶠ g in 𝓝 B.T, ∀ a d : ↥F, a.val.Next d.val → ∀ x, Turned B.C.ε (sense x)
+      (report g x (B.labels.num a - B.labels.num d)) := by
+    apply eventually_all.mpr
+    intro a
+    apply eventually_all.mpr
+    intro d
+    by_cases hs : a.val.Next d.val
+    · have e := B.finite_test (B.labels.num a - B.labels.num d)
+        (p:=fun x y => Turned B.C.ε (sense x) y) (by
+          exact (isOpen_lt (cc.fst.dist (continuous_const.mul cs.fst)) continuous_const).union
+            (isOpen_lt (cc.snd.dist (continuous_const.mul cs.snd)) continuous_const)) (h.pair a d hs)
+      exact e.mono fun _ he _ => he
+    exact Eventually.of_forall fun _ h' => (hs h').elim
+  have b : ∀ᶠ g in 𝓝 B.T, ∀ a : ↥F, a.val.bit = false → ∀ x,
+      dist (report g x (B.labels.num a)).1 (quarter*(sense x).1) < B.C.ε ∨
+      dist (report g x (B.labels.num a)).2 (sense x).2 < B.C.ε := by
+    apply eventually_all.mpr
+    intro a
+    by_cases hs : a.val.bit = false
+    · have e := B.finite_test (B.labels.num a)
+        (p:=fun x y => dist y.1 (quarter*(sense x).1) < B.C.ε ∨ dist y.2 (sense x).2 < B.C.ε)
+        (by
+          exact (isOpen_lt (cc.fst.dist (continuous_const.mul cs.fst)) continuous_const).union
+            (isOpen_lt (cc.snd.dist cs.snd) continuous_const)) (h.single a hs)
+      exact e.mono fun _ he _ => he
+    exact Eventually.of_forall fun _ h' => (hs h').elim
+  have c := B.finite_test 1 (p:=fun x y => dist (sense x) y < B.C.ε)
+    (isOpen_lt (cs.dist cc) continuous_const) h.identity
+  have d : ∀ᶠ g in 𝓝 B.T, ∀ i : Fin k, ∀ x, dist (report g x (B.labels.L i.val))
+      (sense ((D.L.ray (i.val+1) (lone i.val)).home x)) < tol (B.C.ε/32) i.val := by
+    apply eventually_all.mpr
+    intro i
+    exact B.finite_test (B.labels.L i.val)
+      (p:=fun x y => dist y (sense ((D.L.ray (i.val+1) (lone i.val)).home x)) <
+        tol (B.C.ε/32) i.val)
+      (isOpen_lt (cc.dist (sense_cont.comp
+        ((D.L.ray _ _).home.continuous.comp continuous_fst))) continuous_const) (h.lag i)
+  filter_upwards [a,b,c,d] with g ha hb hc hd
+  exact ⟨ha,hb,hc,hd⟩
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.BeforeCoding -/
+
+/-! Profile reading directly on the underlying compact space, before coding. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+open scoped ENNReal
+
+open Belief Belief.Law
+variable {B} {μ : ProbabilityMeasure D.X}
+
+set_option synthInstance.maxSize 1024
+
+def zeroTest (B : Tempo D) := {z : D.X × D.X | First B.C (D.eye z.1) (D.eye z.2)}
+def lagTest (B : Tempo D) := {z : D.X × D.X | Second B.C (D.eye z.1) (D.eye z.2)}
+
+theorem zero_rel (B : Tempo D) (k : ℕ) :
+    (B.labels.log 0).relation B.flow k false ⊆ B.zeroTest := by
+  intro w hw
+  have hc : IsClosed B.zeroTest :=
+    first_closed _ (D.eye_cont.comp continuous_fst) (D.eye_cont.comp continuous_snd)
+  refine closure_minimal ?_ hc (mem_iInter.mp hw 0)
+  rintro ⟨x,y⟩ ⟨n,⟨_,⟨s,_,rfl⟩,_,hs,_,rfl⟩,he⟩
+  change B.flow _ x = y at he
+  subst y
+  exact B.first s hs _
+
+theorem lag_isClosed (B : Tempo D) : IsClosed B.lagTest :=
+  second_closed _ (D.eye_cont.comp continuous_fst) (D.eye_cont.comp continuous_snd)
+
+theorem lag_error {p : S} (h : Accurate D err p μ) {i : ℕ} (hp : p.val (ask i) = true) :
+    (graphLaw B.flow μ (B.labels.L i) : Measure (D.X × D.X)) B.lagTestᶜ ≤ err i := by
+  have hx : Continuous (fun x => (x,B.flow (B.labels.L i) x)) :=
+    continuous_id.prodMk (B.flow.cont _)
+  rw [graphLaw,ProbabilityMeasure.map_apply' _ hx.measurable.aemeasurable B.lag_isClosed.measurableSet.compl]
+  refine le_trans (measure_mono ?_) (h i)
+  intro x hne he
+  apply hne
+  apply B.second i x
+  change (profile i x).mass _ = _
+  change profile i x = Belief.Law.point p at he
+  rw [he]
+  change Belief.Law.hit p.val (Belief.Law.bit (ask i) false) = 0
+  exact Belief.Law.hit_no (by simp [hp])
+
+theorem recognized {q p : S} (hs : Antichain S) (h : Accurate D err p μ)
+    (hg : Good B.labels.log B.flow B.labels.L q.val μ) : q = p := by
+  refine hs q p fun k hk => Bool.eq_false_iff.mpr fun hp => ?_
+  obtain ⟨φ,hφ,he,ν,hν⟩ := graph_cluster
+    (B.labels.directed B.positive).repeatQ B.flow μ B.labels.L k
+  have ht : Tendsto (fun n => (graphLaw B.flow μ (B.labels.L (φ n)) :
+      Measure (D.X × D.X)) (B.lagTest)ᶜ) atTop (𝓝 0) := by
+    apply tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds (err_lim.comp hφ)
+      (Eventually.of_forall (fun _ => zero_le))
+    filter_upwards [he] with n hn
+    apply lag_error h
+    change ask (φ n) = k at hn
+    rwa [hn]
+  have ha : (ν : Measure (D.X × D.X)) (B.lagTest)ᶜ = 0 :=
+    nonpos_iff_eq_zero.mp ((ProbabilityMeasure.le_liminf_measure_open_of_tendsto hν
+      (B.lag_isClosed).isOpen_compl).trans ht.liminf_eq.le)
+  have hb : ∀ᵐ z ∂(ν:Measure (D.X × D.X)), z ∈ B.lagTest := ha
+  obtain ⟨z,hz,hz'⟩ := ((hg 0 k φ hφ he ν hν).and hb).exists
+  rw [hk] at hz
+  exact Charts.disjoint B.C (B.zero_rel k hz) hz'
+
+/-- The profiles here are encoded by a bit and its complement. No restriction
+on the original compact profile set is needed (see recode). -/
+theorem lemma28_1 (hs : IsClosed S) (ha : Antichain S) {q : S}
+    (he : B.flow.ErgodicLaw μ) (hg : Good B.labels.log B.flow B.labels.L q.val μ) :
+    ∀ᵐ x ∂(μ : Measure D.X), ∀ᶠ i in atTop, profile i x = Belief.Law.point q := by
+  obtain ⟨p,hp,h⟩ := stable_assignment hs he
+  rw [recognized ha h hg]
+  exact hp
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.TopologyLaw -/
+
+/-! Exact topology on the ergodic measures of the binary witness. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+open scoped ENNReal
+
+
+set_option synthInstance.maxSize 1024
+
+variable {B} {γ : ℕ → ℝ≥0∞} {C : B.Film}
+
+theorem Classifies.forced (H : B.Classifies γ) (ha : Antichain S) {μ : ProbabilityMeasure C.M}
+    (he : C.move.ErgodicLaw μ) {p : S} (hc : Good B.labels.log C.move B.labels.L p.val μ) :
+    Assigned C γ p μ := by
+  obtain ⟨q,hq⟩ := H.assigns _ (B.down_erg he)
+  have hh : Assigned C γ q μ := ⟨he.1,hq⟩
+  exact (H.recover ha hh hc).symm ▸ hh
+
+theorem Classifies.transfer (H : B.Classifies γ) (ha : Antichain S) (hs : IsClosed S)
+    (C : B.Film) (f : S → ProbabilityMeasure C.M) (hf : ∀ p, C.move.ErgodicLaw (f p))
+    (hg : ∀ p, Good B.labels.log C.move B.labels.L p.val (f p)) :
+    Nonempty (S ≃ₜ C.model.act.Boundary) := by
+  let π : Factor C.move C.model.act := C.second
+  have law (p : S) := H.forced ha (hf p) (p:=p) (hg p)
+  let g : S → C.model.act.Boundary := fun p => ⟨(f p).map π.f,π.ergodic (hf p)⟩
+  have cg : Continuous g := ((ProbabilityMeasure.continuous_map π.cont).comp
+    (H.cont law)).subtype_mk _
+  have inj : Injective g := by
+    intro p q he
+    have e : (f p).map π.f = (f q).map π.f := congrArg Subtype.val he
+    have hbad : ¬ C.model.act.Recurrent B.R :=
+      fun h => (B.avoids C).2 (h _ C.model.clopen.isOpen (B.avoids C).1)
+    apply Subtype.ext
+    apply (B.labels.directed B.positive).unique (L:=B.labels.L) (μ:=(f q).map π.f)
+      C.model.minimal hbad
+    · rw [← e]
+      exact fun u => Reading.carries_map π (hg p u)
+    exact fun u => Reading.carries_map π (hg q u)
+  have sur : Surjective g := by
+    intro ν
+    obtain ⟨μ,he,hq⟩ := π.lift_ergodic (ν:=ν.val) ν.property
+    obtain ⟨p,hp⟩ := H.assigns _ (B.down_erg he)
+    have hx : f p = μ := H.single (law p) ⟨he.1,hp⟩
+    exact ⟨p,Subtype.ext (by change (f p).map π.f = ν.val; rwa [hx])⟩
+  let _ : CompactSpace S := isCompact_iff_compactSpace.mp hs.isCompact
+  exact ⟨Continuous.homeoOfEquivCompactToT2 (f:=Equiv.ofBijective g ⟨inj,sur⟩) cg⟩
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.SelectLaw -/
+
+/-! Selection of forced laws on any compact metrizable system. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+
+open scoped ENNReal
+variable {A : ℕ → Archive} {R : Set ℕ} {L : ℕ → ℕ} {η : ℕ → ℝ≥0∞}
+  {S : Set Profile}
+
+theorem necessary (d : Directed A R) (he : ∑' i, η i ≠ ∞)
+    (h : ∀ p ∈ S, Available A L η p) : Necessary R S := by
+  intro X τ c m b a n T hm hr
+  exact d.cardinal hm hr he h
+
+theorem select {X : Type} [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X]
+    [MeasurableSpace X] [BorelSpace X] [Nonempty X] (T : System X)
+    (he : ∑' i, η i ≠ ∞) (h : ∀ p ∈ S, Available A L η p) :
+    ∃ f : S → ProbabilityMeasure X, (∀ p, T.ErgodicLaw (f p)) ∧
+      ∀ p, Good A T L p.val (f p) := by
+  choose f hf hg using fun p : S => (h p.val p.property).force he T
+  exact ⟨f,hf,hg⟩
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.Classified -/
+
+/-! Unifying the universal obstruction with the exact binary model. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+open scoped ENNReal
+
+
+def Result (S : Set Profile) :=
+  ∃ R : Set ℕ, 0 ∉ R ∧ Necessary R S ∧
+    ∃ Y : Binary, Y.Avoids R ∧ ElevenHits Y ∧ Nonempty (S ≃ₜ Y.act.Boundary)
+
+variable {B} {γ : ℕ → ℝ≥0∞}
+
+theorem Classifies.result (H : B.Classifies γ) (hs : IsClosed S) (ha : Antichain S)
+    (hf : Supplied D.A) : Result S := by
+  obtain ⟨C⟩ := B.exposed
+  obtain ⟨f,he,h⟩ := Eleven.select C.move Routing.total (B.labels.all_tests hf)
+  exact ⟨B.R,B.positive,
+    Eleven.necessary (B.labels.directed B.positive) Routing.total (B.labels.all_tests hf),
+    C.model,B.avoids C,B.eleven C,H.transfer ha hs C f he h⟩
+
+theorem Result.back {W : Set Profile} (h : Result W) (e : S ≃ₜ W) : Result S := by
+  obtain ⟨R,h0,hR,Y,hY,hc,⟨g⟩⟩ := h
+  refine ⟨R,h0,?_,Y,hY,hc,⟨e.trans g⟩⟩
+  intro X τ c m b a n T hm hr
+  obtain ⟨i⟩ := hR T hm hr
+  exact ⟨e.toEquiv.toEmbedding.trans i⟩
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.Mesh -/
+
+/-! A compact family of observables has a common finite mesh in its spin coordinates. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Refreshing
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Stages Spin Finset
+
+variable {P : Type} [TopologicalSpace P] [CompactSpace P]
+
+theorem finite_min {J : Type} {w : J → ℝ} (hw : ∀ i, 0 < w i) (A : Finset J) :
+    ∃ δ > 0, ∀ i ∈ A, δ ≤ w i := by
+  classical
+  induction A using Finset.induction_on with
+  | empty => exact ⟨1,one_pos,by simp⟩
+  | @insert i A _ ih =>
+    obtain ⟨δ,hd,h⟩ := ih
+    refine ⟨min δ (w i),lt_min hd (hw i),fun j hj => ?_⟩
+    rcases mem_insert.mp hj with h'|h'
+    · exact h'.symm ▸ min_le_right _ _
+    exact (min_le_left _ _).trans (h j h')
+
+theorem mesh {f : P → Locks → ℝ} (hf : Continuous (uncurry f)) {ε : ℝ} (he : 0 < ε) :
+    ∃ I : Finset Slot, ∃ δ > 0, ∀ p k l, (∀ i ∈ I, dist (k i) (l i) < δ) →
+      |f p k - f p l| ≤ ε := by
+  classical
+  let J := Slot × Set.Ioi (0:ℝ)
+  let E := {x : P × Locks × Locks | ε ≤ |f x.1 x.2.1 - f x.1 x.2.2|}
+  have hc : IsCompact E := (isClosed_le continuous_const
+    (((hf.comp (continuous_fst.prodMk continuous_snd.fst)).sub
+      (hf.comp (continuous_fst.prodMk continuous_snd.snd))).abs)).isCompact
+  let C (i : J) := {x : P × Locks × Locks | dist (x.2.1 i.1) (x.2.2 i.1) ≤ i.2.val}
+  have hs (i : J) : IsClosed (C i) := isClosed_le
+    (((continuous_apply i.1).comp continuous_snd.fst).dist
+      ((continuous_apply i.1).comp continuous_snd.snd)) continuous_const
+  by_contra! hn
+  obtain ⟨⟨p,k,l⟩,he',hh⟩ := hc.inter_iInter_nonempty C hs (by
+    intro A
+    obtain ⟨δ,hδ,hm⟩ := finite_min (w:=fun i : J => i.2.val) (fun i => i.2.property) A
+    obtain ⟨p,k,l,hk,hl⟩ := hn (A.image Prod.fst) δ hδ
+    exact ⟨(p,k,l),hl.le,mem_iInter₂.mpr fun i hi =>
+      (hk i.1 (mem_image_of_mem _ hi)).le.trans (hm i hi)⟩)
+  have hkl : k = l := by
+    funext i
+    by_contra hne
+    have hh' := dist_pos.mpr hne
+    have hu : dist (k i) (l i) ≤ dist (k i) (l i)/2 :=
+      mem_iInter.mp hh (i,⟨_,half_pos hh'⟩)
+    linarith
+  change ε ≤ |f p k - f p l| at he'
+  rw [hkl,sub_self,abs_zero] at he'
+  exact (not_le_of_gt he) he'
+
+end Katznelson.Eleven.Refreshing
+end
+end
+
+/-! ## Covers.OneGrid -/
+
+/-! One continuous phase curve works for a whole uniformly controlled family of tests. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Refreshing
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Stages Spin Finset
+
+def Even (F : Refresh) (m : ℕ) (M δ ε : ℝ) :=
+  ∀ f : Spin → ℝ, Continuous f → (∀ x, |f x| ≤ M) →
+  (∀ x y, dist x y < δ → |f x - f y| ≤ ε/4) →
+  ∀ (t : Torus) (u v : Spin), |avg (fun l : Fin m => f (u * F (t+l.val • root m))) -
+    avg (fun l : Fin m => f (v * F (t+l.val • root m)))| ≤ ε
+
+theorem even_grid {M δ ε : ℝ} (hm : 0 < M) (hd : 0 < δ) (he : 0 < ε) :
+    ∃ F : Refresh, ∃ m : ℕ, 0 < m ∧ Even F m M δ ε := by
+  obtain ⟨m,r,hn,hr,_,hg⟩ := Spacer.spacer hd (by positivity : 0 < ε/4/(2*M))
+  refine ⟨⟨r,hr⟩,m,by omega,?_⟩
+  intro f hf hb hu t u v
+  have h (s : Spin) :
+      |avg (fun l : Fin m => f (s * r (t+l.val • root m))) - ∫ y, f y ∂Spacer.law| ≤ ε/2 := by
+    have ht := Tower.coupled_bound (by omega : 0 < m) (hg t)
+      (fun l => f (s * r (t+l.val • root m))) (fun y => f (s*y))
+      (hf.comp (continuous_const.mul continuous_id)) (fun _ => hb _) (fun _ => hb _)
+      (by positivity : 0 ≤ ε/4) (fun _ _ hy => hu _ _ (by rw [FiniteRotation.spin_left]; exact hy))
+    rw [integral_mul_left_eq_self,div_mul_cancel₀ _ (by positivity : 2*M ≠ 0)] at ht
+    rw [avg_tower]
+    exact ht.trans (by linarith)
+  exact (abs_sub_le _ _ _).trans ((add_le_add (h u)
+    ((abs_sub_comm _ _).le.trans (h v))).trans (by linarith))
+
+end Katznelson.Eleven.Refreshing
+end
+end
+
+/-! ## Covers.GSample -/
+
+/-! A sampling family uses only the free directions, never the four reserved coordinates. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Refreshing
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Stages Spin Finset
+
+structure Grid where
+  I : Type
+  [ft : Fintype I]
+  [inb : Nonempty I]
+  q : I → Dial
+  low : ∀ i j, j < 4 → q i j = 0
+
+attribute [instance] Grid.ft Grid.inb
+
+def idle : Grid where
+  I := Unit
+  q _ := 0
+  low _ _ _ := rfl
+
+def tick (a : Slot) (t : Torus) : Dial :=
+  fun i => if i = slotNo a then t else 0
+
+def extra (a : Slot) (m : ℕ) (hm : 0 < m) : Grid where
+  I := Fin m
+  inb := ⟨⟨0,hm⟩⟩
+  q i := tick a (i.val • root m)
+  low _ _ hj := ite_eq_right (ne_of_lt (hj.trans_le (slotNo_ge a)))
+
+def Grid.pair (s r : Grid) : Grid where
+  I := s.I × r.I
+  q i := s.q i.1 + r.q i.2
+  low i j hj := by rw [Pi.add_apply,s.low _ _ hj,r.low _ _ hj,add_zero]
+
+def Grid.view (s : Grid) (F : Refresh) (f : Locks → ℝ) (d : Dial) (k : Locks) :=
+  avg fun i => f (k * fill F (d + s.q i))
+
+theorem Grid.pair_view (s r : Grid) (F : Refresh) (f : Locks → ℝ) (d : Dial) (k : Locks) :
+    (s.pair r).view F f d k = avg (fun i => r.view F f (d+s.q i) k) := by
+  unfold Grid.view
+  change avg (fun i : s.I × r.I => f (k * fill F (d + (s.q i.1 + r.q i.2)))) = _
+  rw [avg_pair]
+  simp only [add_assoc]
+
+theorem Grid.pair_flip (s r : Grid) (F : Refresh) (f : Locks → ℝ) (d : Dial) (k : Locks) :
+    (s.pair r).view F f d k = avg (fun i => s.view F f (d+r.q i) k) := by
+  unfold Grid.view
+  change avg (fun i : s.I × r.I => f (k * fill F (d + (s.q i.1 + r.q i.2)))) = _
+  rw [avg_rev]
+  simp only [add_assoc,add_comm (s.q _) (r.q _)]
+
+end Katznelson.Eleven.Refreshing
+end
+end
+
+/-! ## Covers.EditSlot -/
+
+/-! A single independent coordinate may be replaced up to the chosen averaging tolerance. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Refreshing
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Stages Spin Finset
+
+def tweak (k : Locks) (a : Slot) (z : Spin) : Locks :=
+  fun b => if b = a then z else k b
+
+theorem tweak_cont (k : Locks) (a : Slot) : Continuous (tweak k a) := by
+  apply continuous_pi
+  intro b
+  by_cases h : b = a
+  · simp only [tweak,ite_eq_left h]; exact continuous_id
+  simp only [tweak,ite_eq_right h]; exact continuous_const
+
+theorem tick_eq (d : Dial) (F : Refresh) (a : Slot) (k l : Locks) (h : ∀ b, b ≠ a → k b = l b)
+    (t : Torus) :
+    k * fill F (d + tick a t) =
+    tweak (l * fill F d) a (k a * F (d (slotNo a)+t)) := by
+  funext b
+  rw [Pi.mul_apply,fill,Pi.add_apply,tick,tweak]
+  by_cases he : b = a
+  · subst b
+    simp
+  rw [ite_eq_right (show slotNo b ≠ slotNo a from fun h' => he (slotNo_inj h')),ite_eq_right he,add_zero,h _ he]
+  rfl
+
+end Katznelson.Eleven.Refreshing
+end
+end
+
+/-! ## Covers.SampleStep -/
+
+/-! Uniform replacement for a single slot; the remaining spin values are parameters. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Refreshing
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Stages Spin Finset
+
+variable {F : Refresh} {m : ℕ} {M δ ε : ℝ}
+
+def Traced (M δ ε : ℝ) (f : Locks → ℝ) :=
+  Continuous f ∧ (∀ x, |f x| ≤ M) ∧
+    ∀ k l : Locks, (∀ i, dist (k i) (l i) < δ) → |f k - f l| ≤ ε/4
+
+theorem extra_view (a : Slot) (hm : 0 < m) (d : Dial) (k l : Locks)
+    (h : ∀ b, b ≠ a → k b = l b) (f : Locks → ℝ) :
+    (extra a m hm).view F f d k =
+      avg (fun j : Fin m => f (tweak (l * fill F d) a (k a * F (d (slotNo a)+j.val • root m)))) := by
+  change avg (fun j : Fin m => f (k * fill F (d + tick a (j.val • root m)))) = _
+  simp_rw [tick_eq d F a k l h]
+
+theorem extra_bound (hd : 0 < δ) (hm : 0 < m) (he : Even F m M δ ε)
+    (a : Slot) {f : Locks → ℝ} (hf : Traced M δ ε f) (d : Dial)
+    {k l : Locks} (h : ∀ b, b ≠ a → k b = l b) :
+    |(extra a m hm).view F f d k - (extra a m hm).view F f d l| ≤ ε := by
+  rw [extra_view a hm d k l h,extra_view a hm d l l (fun _ _ => rfl)]
+  apply he (f ∘ tweak (l * fill F d) a) (hf.1.comp (tweak_cont _ _)) (fun _ => hf.2.1 _)
+  intro x y hxy
+  apply hf.2.2
+  intro i
+  unfold tweak
+  split
+  · exact hxy
+  simpa using hd
+
+end Katznelson.Eleven.Refreshing
+end
+end
+
+/-! ## Covers.Resampling -/
+
+/-! Product quadrature: one marginal replacement at a time, then reverse the order of averaging. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Refreshing
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Stages Spin Finset
+
+theorem replace_set {F : Refresh} {m : ℕ} {M δ ε : ℝ}
+    (hd : 0 < δ) (hm : 0 < m) (he : Even F m M δ ε)
+    (A : Finset Slot) :
+    ∃ s : Grid, ∀ f : Locks → ℝ, Traced M δ ε f → ∀ (d : Dial) (k l : Locks),
+      (∀ b ∉ A, k b = l b) → |s.view F f d k - s.view F f d l| ≤ A.card*ε := by
+  classical
+  induction A using Finset.induction_on with
+  | empty =>
+    refine ⟨idle,fun f _ d k l h => ?_⟩
+    have e : k = l := funext fun i => h _ (notMem_empty i)
+    simp [e]
+  | @insert a A ha ih =>
+    obtain ⟨s,hs⟩ := ih
+    let r := extra a m hm
+    refine ⟨s.pair r,fun f hf d k l h => ?_⟩
+    let v := tweak k a (l a)
+    have hv (b : Slot) (hb : b ≠ a) : k b = v b := (ite_eq_right hb).symm
+    have hw (b : Slot) (hb : b ∉ A) : v b = l b := by
+      by_cases h' : b = a
+      · subst b; exact ite_eq_left rfl
+      exact (hv _ h').symm.trans (h _ (by simp [hb,h']))
+    rw [card_insert_of_notMem ha,Nat.cast_add,Nat.cast_one,add_mul,one_mul,add_comm]
+    apply (abs_sub_le _ ((s.pair r).view F f d v) _).trans
+    apply add_le_add
+    · rw [Grid.pair_view,Grid.pair_view]
+      exact avg_bounds fun _ => extra_bound hd hm he _ hf _ hv
+    · rw [Grid.pair_flip,Grid.pair_flip]
+      exact avg_bounds fun _ => hs _ hf _ _ _ hw
+
+end Katznelson.Eleven.Refreshing
+end
+end
+
+/-! ## Covers.UniformGrid -/
+
+/-! A finite averaging family erases arbitrary left factors, uniformly over a compact family of tests. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Refreshing
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Stages Spin Finset
+
+variable {P : Type} [TopologicalSpace P] [CompactSpace P]
+
+def Scrubs (F : Refresh) (s : Grid) (f : P → Locks → ℝ) (ε : ℝ) :=
+  ∀ p d k l, |s.view F (f p) d k - s.view F (f p) d l| ≤ ε
+
+theorem uniform_grid {f : P → Locks → ℝ} (hf : Continuous (uncurry f)) {ε : ℝ} (he : 0 < ε) :
+    ∃ F : Refresh, ∃ s : Grid, Scrubs F s f ε := by
+  classical
+  obtain ⟨I,ρ,hρ,close⟩ := mesh hf (half_pos he)
+  let a := ε/2/((I.card:ℝ)+1)
+  have ha : 0 < a := by unfold a; positivity
+  obtain ⟨_,δ,hd,hd'⟩ := mesh hf (by positivity : 0 < a/4)
+  obtain ⟨M,hM⟩ := isCompact_univ.bddAbove_image hf.abs.continuousOn
+  obtain ⟨F,m,hm,hg⟩ := even_grid (lt_of_lt_of_le one_pos (le_max_left (1:ℝ) M)) hd ha
+  obtain ⟨s,hs⟩ := replace_set hd hm hg I
+  refine ⟨F,s,fun p d k l => ?_⟩
+  let u : Locks := fun i => if i ∈ I then l i else k i
+  have ht : Traced (max 1 M) δ a (f p) :=
+    ⟨hf.comp (f:=fun x => (p,x)) (continuous_const.prodMk continuous_id),
+      fun x => (hM ⟨(p,x),mem_univ _,rfl⟩).trans (le_max_right _ _),
+      fun x y h => hd' p x y (fun i _ => h i)⟩
+  have hb : (I.card:ℝ)*a ≤ ε/2 := by
+    have hh : ((I.card:ℝ)+1)*a = ε/2 := mul_div_cancel₀ _ (by positivity)
+    nlinarith
+  have hh : |s.view F (f p) d u - s.view F (f p) d l| ≤ ε/2 := by
+    apply avg_bounds
+    intro j
+    apply close
+    intro i hi
+    simpa only [Pi.mul_apply,u,ite_eq_left hi,dist_self] using hρ
+  exact (abs_sub_le _ (s.view F (f p) d u) _).trans
+    ((add_le_add ((hs _ ht d k u fun _ hi => (ite_eq_right hi).symm).trans hb) hh).trans
+      (by linarith))
+
+end Katznelson.Eleven.Refreshing
+end
+end
+
+/-! ## Covers.Clamped -/
+
+/-! Uniform tests for the prefix below a cut. All earlier controls can be arbitrary. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Refreshing
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Stages Spin Finset
+open Loom Routing Belief
+variable {S : Set Profile}
+
+set_option synthInstance.maxSize 1024
+
+abbrev Ambient (S : Set Profile) := Deck × (ℕ → State S)
+abbrev Earlier := Deck × (ℕ → Input)
+abbrev Args (S : Set Profile) := Earlier × Law S
+
+variable (P : Answer.Choice S)
+
+def climb : ℕ → ℕ → Earlier × State S → State S
+  | 0,_,x => x.2
+  | n+1,j,x => stage j (P j) (x.1.2 j) (climb n (j+1) x)
+
+set_option maxHeartbeats 700000 in
+theorem climb_cont (n j : ℕ) : Continuous (climb P n j) := by
+  induction n generalizing j with
+  | zero => exact continuous_snd
+  | succ n ih =>
+    change Continuous (fun x : Earlier × State S => climb P (n+1) j x)
+    simp only [climb]
+    exact (stage_cont j (P j)).comp (f:=fun x : Earlier × State S => (x.1.2 j, climb P n (j+1) x))
+      (((continuous_apply j).comp continuous_fst.snd).prodMk (ih (j+1)))
+
+def truncate (t : ℕ) (x : Earlier × State S) : Ambient S :=
+  (x.1.1,fun j => climb P (t-j) j x)
+
+theorem truncate_cont (t : ℕ) : Continuous (truncate P t) :=
+  continuous_fst.fst.prodMk (continuous_pi fun j => climb_cont P (t-j) j)
+
+def test (t : ℕ) (f : C(Ambient S,ℝ)) (x : Args S) (k : Locks) :=
+  f (truncate P t (x.1,paint k (bare x.2)))
+
+theorem test_cont (t : ℕ) (f : C(Ambient S,ℝ)) : Continuous (uncurry (test P t f)) :=
+  f.continuous.comp ((truncate_cont P t).comp
+    (continuous_fst.fst.prodMk (paint_cont.comp
+      (continuous_snd.prodMk (bare_cont.comp continuous_fst.snd)))))
+
+theorem grid_test (t : ℕ) (f : C(Ambient S,ℝ)) {ε : ℝ} (he : 0 < ε) :
+    ∃ F : Refresh, ∃ s : Grid, Scrubs F s (test P t f) ε :=
+  uniform_grid (test_cont P t f) he
+
+end Katznelson.Eleven.Refreshing
+end
+end
+
+/-! ## Covers.PrefixTest -/
+
+/-! Prefix agreement suffices for any continuous real-valued test on the two sequences. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Refreshing
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Stages Spin Finset
+
+variable {X Y : Type} [TopologicalSpace X] [TopologicalSpace Y]
+  [T2Space X] [T2Space Y] [CompactSpace X] [CompactSpace Y]
+
+def agree (n : ℕ) (x y : (ℕ → X) × (ℕ → Y)) :=
+  ∀ j < n, x.1 j = y.1 j ∧ x.2 j = y.2 j
+
+theorem prefix_bound (f : C((ℕ → X) × (ℕ → Y),ℝ)) {ε : ℝ} (he : 0 < ε) :
+    ∃ n, ∀ x y, agree n x y → |f x - f y| ≤ ε := by
+  let A := (ℕ → X) × (ℕ → Y)
+  let K (n : ℕ) := {z : A × A | ε ≤ |f z.1 - f z.2| ∧ agree n z.1 z.2}
+  have hc (n : ℕ) : IsClosed (K n) := by
+    change IsClosed ({z : A × A | ε ≤ |f z.1 - f z.2|} ∩ {z | agree n z.1 z.2})
+    refine IsClosed.inter (isClosed_le continuous_const
+      ((f.continuous.comp continuous_fst).sub (f.continuous.comp continuous_snd)).abs) ?_
+    have heq : {z : A × A | agree n z.1 z.2} =
+        ⋂ j < n, {z : A × A | z.1.1 j = z.2.1 j ∧ z.1.2 j = z.2.2 j} := by
+      ext; simp [agree]
+    rw [heq]
+    refine isClosed_iInter fun j => isClosed_iInter fun _ => ?_
+    change IsClosed ({z : A × A | z.1.1 j = z.2.1 j} ∩ {z | z.1.2 j = z.2.2 j})
+    exact
+      (isClosed_eq ((continuous_apply _).comp continuous_fst.fst)
+        ((continuous_apply _).comp continuous_snd.fst)).inter
+      (isClosed_eq ((continuous_apply _).comp continuous_fst.snd)
+        ((continuous_apply _).comp continuous_snd.snd))
+  have ha : Antitone K := fun _ _ h _ hz => ⟨hz.1,fun i hi => hz.2 i (hi.trans_le h)⟩
+  by_contra! hh
+  obtain ⟨⟨x,y⟩,h⟩ := IsCompact.nonempty_iInter_of_directed_nonempty_isCompact_isClosed K
+    (fun i j => ⟨max i j,ha (le_max_left _ _),ha (le_max_right _ _)⟩)
+    (fun n => by obtain ⟨x,y,heq,hxy⟩ := hh n; exact ⟨(x,y),hxy.le,heq⟩)
+    (fun n => (hc n).isCompact) hc
+  have heq (i : ℕ) := (mem_iInter.mp h (i+1)).2 i (Nat.lt_succ_self i)
+  have hxy : x = y := Prod.ext (funext fun i => (heq i).1) (funext fun i => (heq i).2)
+  have h' : ε ≤ |f x - f y| := (mem_iInter.mp h 0).1
+  rw [hxy,sub_self,abs_zero] at h'
+  exact not_le_of_gt he h'
+
+end Katznelson.Eleven.Refreshing
+end
+end
+
+/-! ## Covers.Rewind -/
+
+/-! Recompute the prefix from the base and a single incoming state at the cut. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Device
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Refreshing Belief
+
+set_option synthInstance.maxSize 1024
+variable {S : Set Profile} (D : Device S)
+
+def ports (t : ℕ) (d : Dial) := (D.read t d,fill (D.F t) d)
+
+def past (t : ℕ) (d : Deck) : Earlier :=
+  (cut t d,fun j => D.ports j (cut t d j))
+
+theorem past_cont (t : ℕ) : Continuous (D.past t) :=
+  (cut_cont _).prodMk (continuous_pi fun j =>
+    (((front_cont D.P D.A j).prodMk (fill_cont (D.F j))).comp
+      ((continuous_apply j).comp (cut_cont t))))
+
+theorem climb_row (t : ℕ) (x : D.X) (n j : ℕ) (h : j+n=t) :
+    climb D.ps n j (D.past t (D.base x),D.row x t) = D.row x j := by
+  induction n generalizing j with
+  | zero => rw [climb,← h,Nat.add_zero]
+  | succ n ih =>
+    have ht : j < t := by omega
+    rw [climb,ih (j+1) (by omega),D.update x j]
+    simp only [past,cut,ite_eq_left ht]
+    rfl
+
+def outline (t : ℕ) (x : D.X) : Ambient S := truncate D.ps t (D.past t (D.base x),D.row x t)
+
+theorem prefix_agrees {n t : ℕ} (ht : n ≤ t) (x : D.X) : agree n (D.outline t x) x.val := by
+  intro j hj
+  exact ⟨ite_eq_left (hj.trans_le ht),D.climb_row t x _ j (by omega)⟩
+
+end Katznelson.Eleven.Device
+end
+end
+
+/-! ## Covers.SharedValue -/
+
+/-! A reference value using only the common profile and the base. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Device
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Refreshing Belief
+
+set_option synthInstance.maxSize 1024
+variable {S : Set Profile} (D : Device S)
+
+variable (t : ℕ) (s : Grid) (f : C(Ambient S,ℝ)) (p : S)
+
+def shared (d : Deck) := s.view (D.F t) (test D.ps t f (D.past t d,Law.point p)) (d t) 1
+
+theorem shared_cont : Continuous (D.shared t s f p) := by
+  unfold shared Grid.view avg
+  apply continuous_const.mul
+  apply continuous_finsetSum
+  intro i _
+  exact (test_cont D.ps t f).comp (f:=fun d : Deck => ((D.past t d,Law.point p),
+    (1:Locks) * fill (D.F t) (d t + s.q i)))
+    (((D.past_cont t).prodMk continuous_const).prodMk
+      (continuous_const.mul ((fill_cont _).comp ((continuous_apply _).add continuous_const))))
+
+theorem shared_bound (d : Deck) : |D.shared t s f p d| ≤ ‖f‖ :=
+  avg_bounded fun _ => (Real.norm_eq_abs _).symm.le.trans (f.norm_coe_le_norm _)
+
+end Katznelson.Eleven.Device
+end
+end
+
+/-! ## Covers.FreeChange -/
+
+/-! All sampling translations preserve the past and the incoming state. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Device
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Refreshing Belief
+
+set_option synthInstance.maxSize 1024
+variable {S : Set Profile} (D : Device S)
+
+def modulate (t : ℕ) (q : Dial) : Deck := fun i => if i = t then q else 0
+
+theorem mod_valid (t : ℕ) (q : Dial) : FiniteAt (t+1) (modulate t q) :=
+  fun _ h => ite_eq_right (Nat.ne_of_gt h)
+
+def change (t : ℕ) (q : Dial) (x : D.X) := D.L.act (t+1) _ (mod_valid t q) x
+
+theorem change_keeps {B : Tempo D} {μ : ProbabilityMeasure D.X}
+    (h : B.flow.InvariantLaw μ) (t : ℕ) (q : Dial) :
+    MeasurePreserving (D.change t q) (μ:Measure D.X) μ :=
+  B.E.stable h (g:=D.L.turn _ _ (mod_valid t q)) ⟨_,_,_,rfl⟩
+
+theorem change_embedding (t : ℕ) (q : Dial) : MeasurableEmbedding (D.change t q) :=
+  (D.L.turn _ _ (mod_valid t q)).home.measurableEmbedding
+
+theorem change_past (t : ℕ) (q : Dial) (x : D.X) :
+    D.past t (D.base (D.change t q x)) = D.past t (D.base x) := by
+  have eq : cut t (D.base (D.change t q x)) = cut t (D.base x) := by
+    change cut t (modulate t q + D.base x) = _
+    funext i
+    by_cases hi : i < t
+    · simp only [cut,ite_eq_left hi,Pi.add_apply,modulate,ite_eq_right hi.ne,zero_add]
+    simp only [cut,ite_eq_right hi]
+  rw [past,past,eq]
+
+theorem change_base (t : ℕ) (q : Dial) (x : D.X) :
+    D.base (D.change t q x) t = D.base x t + q := by
+  change (modulate t q + D.base x) t = _
+  rw [Pi.add_apply,modulate,ite_eq_left rfl,add_comm]
+
+end Katznelson.Eleven.Device
+end
+end
+
+/-! ## Covers.CutOrbit -/
+
+/-! The changed state is the original incoming state with new right factors. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Device
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Refreshing Belief
+
+set_option synthInstance.maxSize 1024
+variable {S : Set Profile} (D : Device S)
+
+def fresh (t : ℕ) (x : D.X) :=
+  start t (D.ps t) (D.read t (D.base x t)) (D.row x (t+1))
+
+theorem fresh_prob (t : ℕ) (x : D.X) : prob (D.fresh t x) = Tempo.profile t x := by
+  unfold Tempo.profile
+  rw [D.update x t]
+  rfl
+
+theorem change_row (t : ℕ) (q : Dial) (hq : ∀ j < 4, q j = 0) (x : D.X) :
+    D.row (D.change t q x) t = paint (fill (D.F t) (D.base x t + q)) (D.fresh t x) := by
+  have ht : D.row (D.change t q x) (t+1) = D.row x (t+1) :=
+    D.L.act_st (ha:=mod_valid t q) x le_rfl
+  rw [D.update (D.change t q x) t,state,ht,D.change_base]
+  simp only [stage,fresh,read,front,Pi.add_apply,hq 1 (by decide),hq 2 (by decide),
+    hq 3 (by decide),add_zero]
+
+theorem cut_orbit (t : ℕ) (x : D.X) {p : S} (hp : Tempo.profile t x = Law.point p) :
+    ∃ u : Locks, ∀ q : Dial, (∀ j < 4, q j = 0) →
+      D.outline t (D.change t q x) =
+      truncate D.ps t (D.past t (D.base x),paint (u * fill (D.F t) (D.base x t + q))
+        (bare (Law.point p))) := by
+  obtain ⟨u,hu⟩ := all_spins (D.fresh t x)
+  refine ⟨u,fun q hq => ?_⟩
+  rw [outline,change_past,change_row _ _ _ hq,hu,fresh_prob,hp]
+
+end Katznelson.Eleven.Device
+end
+end
+
+/-! ## Covers.ShiftedMean -/
+
+/-! Finite averages of the observed test keep its integral under any invariant law. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Device
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Refreshing Belief
+
+set_option synthInstance.maxSize 1024
+variable {S : Set Profile} (D : Device S)
+
+variable (t : ℕ) (s : Grid) (f : C(Ambient S,ℝ))
+
+def trials (i : s.I) (x : D.X) := f (D.change t (s.q i) x).val
+def sampled (x : D.X) := avg fun i => D.trials t s f i x
+
+theorem sampled_bound (x : D.X) : |D.sampled t s f x| ≤ ‖f‖ :=
+  avg_bounded fun _ => (Real.norm_eq_abs _).symm.le.trans (f.norm_coe_le_norm _)
+
+variable {B : Tempo D} {μ : ProbabilityMeasure D.X}
+
+theorem trials_int (h : B.flow.InvariantLaw μ) (i : s.I) :
+    Integrable (D.trials t s f i) (μ:Measure D.X) :=
+  (D.change_keeps h t (s.q i)).integrable_comp_of_integrable (g:=fun x : D.X => f x.val)
+    (intg (X:=D.L.Space) (f:=fun x => f x.val) (f.continuous.comp continuous_subtype_val))
+
+theorem sampled_int (h : B.flow.InvariantLaw μ) :
+    Integrable (D.sampled t s f) (μ:Measure D.X) :=
+  avg_integrable (D.trials_int t s f h)
+
+theorem sampled_eq (h : B.flow.InvariantLaw μ) :
+    (∫ x, D.sampled t s f x ∂(μ:Measure D.X)) = ∫ x, f x.val ∂(μ:Measure D.X) := by
+  have he (i : s.I) :
+      (∫ x, D.trials t s f i x ∂(μ:Measure D.X)) = ∫ x, f x.val ∂(μ:Measure D.X) :=
+    (D.change_keeps h t (s.q i)).integral_comp (D.change_embedding _ _) (fun x => f x.val)
+  unfold sampled
+  rw [avg_integral (D.trials_int t s f h)]
+  simp only [he,avg_const]
+
+end Katznelson.Eleven.Device
+end
+end
+
+/-! ## Covers.CutTest -/
+
+/-! At a good rank the averaged observable is close to the common reference value. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Device
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Refreshing Belief
+
+set_option synthInstance.maxSize 1024
+variable {S : Set Profile} (D : Device S)
+
+variable {t n : ℕ} {s : Grid} {f : C(Ambient S,ℝ)} {p : S} {ε : ℝ}
+
+theorem compare (ht : n ≤ t) (h : ∀ x y, agree n x y → |f x - f y| ≤ ε)
+    (hs : Scrubs (D.F t) s (test D.ps t f) ε)
+    (x : D.X) (hp : Tempo.profile t x = Law.point p) :
+    |D.sampled t s f x - D.shared t s f p (D.base x)| ≤ ε+ε := by
+  obtain ⟨u,hu⟩ := D.cut_orbit t x hp
+  let a : Args S := (D.past t (D.base x),Law.point p)
+  refine (abs_sub_le _ (s.view (D.F t) (test D.ps t f a) (D.base x t) u) _).trans
+    (add_le_add ?_ (hs a _ u 1))
+  unfold sampled Grid.view
+  apply avg_bounds
+  intro i
+  have hw := h _ _ (D.prefix_agrees ht (D.change t (s.q i) x))
+  rw [hu _ (s.low i),abs_sub_comm] at hw
+  exact hw
+
+end Katznelson.Eleven.Device
+end
+end
+
+/-! ## Covers.DenseInt -/
+
+/-! Determination of a law by countably many ambient moments. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Refreshing
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Stages Spin Finset
+
+variable {X Y : Type} [TopologicalSpace X] [TopologicalSpace Y] [CompactSpace X] [CompactSpace Y]
+  [MetrizableSpace X] [MetrizableSpace Y] [MeasurableSpace X] [BorelSpace X]
+
+theorem determined {μ ν : ProbabilityMeasure X} {k : X → Y} (hc : Continuous k) (hi : Injective k)
+    (h : ∀ j : ℕ, (∫ x, denseSeq C(Y,ℝ) j (k x) ∂(μ:Measure X)) =
+      ∫ x, denseSeq C(Y,ℝ) j (k x) ∂(ν:Measure X)) : μ = ν := by
+  let _ : MeasurableSpace Y := borel _
+  let _ : BorelSpace Y := ⟨rfl⟩
+  have he : MeasurableEmbedding k := (hc.isClosedEmbedding hi).measurableEmbedding
+  have ha (f : C(Y,ℝ)) : (∫ x, f (k x) ∂(μ:Measure X)) = ∫ x, f (k x) ∂(ν:Measure X) :=
+    congrFun ((denseRange_denseSeq C(Y,ℝ)).equalizer
+      ((int_cont μ).comp (ContinuousMap.continuous_precomp (⟨k,hc⟩ : C(X,Y))))
+      ((int_cont ν).comp (ContinuousMap.continuous_precomp (⟨k,hc⟩ : C(X,Y)))) (funext h)) f
+  apply ProbabilityMeasure.toMeasure_injective
+  apply he.map_injective
+  apply Measure.ext_of_integral_eq_on_compactlySupported
+  intro f
+  change (∫ x, f.toContinuousMap x ∂(Measure.map k (μ:Measure X))) =
+    ∫ x, f.toContinuousMap x ∂(Measure.map k (ν:Measure X))
+  rw [integral_map he.measurable.aemeasurable f.continuous.aestronglyMeasurable,
+    integral_map he.measurable.aemeasurable f.continuous.aestronglyMeasurable]
+  exact ha f.toContinuousMap
+
+end Katznelson.Eleven.Refreshing
+end
+end
+
+/-! ## Covers.VisitTests -/
+
+/-! A single choice of phase curves, independent of the invariant law, revisits each test infinitely often. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Refreshing
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Stages Spin Finset
+open Loom Routing Belief
+variable {S : Set Profile}
+
+set_option synthInstance.maxSize 1024
+
+theorem ambient_metric : MetrizableSpace (Ambient S) := by
+  let _ : MetrizableSpace (State S) := state_metric
+  infer_instance
+
+def obs (S : Set Profile) : ℕ → C(Ambient S,ℝ) := by
+  let _ : MetrizableSpace (Ambient S) := ambient_metric
+  exact denseSeq _
+
+def tol (t : ℕ) := (1 : ℝ) / (t+1)
+
+theorem tol_pos (t : ℕ) : 0 < tol t := by unfold tol; positivity
+
+theorem tol_lim : Tendsto tol atTop (𝓝 0) :=
+  tendsto_one_div_add_atTop_nhds_zero_nat
+
+def NormedTests (P : Answer.Choice S) (F : Install) :=
+  ∀ t, ∃ s : Grid, Scrubs (F t) s (test P t (obs S (ask t))) (tol t)
+
+theorem install (P : Answer.Choice S) : ∃ F : Install, NormedTests P F :=
+  Classical.axiomOfChoice (fun t => grid_test P t (obs S (ask t)) (tol_pos t))
+
+theorem agree_law {D : Device S} {μ ν : ProbabilityMeasure D.X}
+    (hh : ∀ k, (∫ x, obs S k x.val ∂(μ:Measure D.X)) = ∫ x, obs S k x.val ∂(ν:Measure D.X)) :
+    μ = ν := by
+  let _ : MetrizableSpace (Ambient S) := ambient_metric
+  exact determined (k:=fun x : D.X => (x.val : Ambient S)) continuous_subtype_val
+    Subtype.val_injective hh
+
+end Katznelson.Eleven.Refreshing
+end
+end
+
+/-! ## Covers.DeckLaw -/
+
+/-! Any two invariant laws have the same base marginal, by translation invariance and Fubini. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+open scoped ENNReal
+
+open Belief Belief.Law
+variable {B} {μ : ProbabilityMeasure D.X}
+
+theorem fixed_below (h : B.flow.InvariantLaw μ) (f : Deck → ℝ) (d : Deck) (n : ℕ) :
+    (∫ x, f (cut n d + D.base x) ∂(μ:Measure D.X)) =
+      ∫ x, f (D.base x) ∂(μ:Measure D.X) :=
+  (B.E.stable h (D.L.ray_mem n d)).integral_comp
+    (D.L.ray n d).home.measurableEmbedding (fun x => f (D.base x))
+
+theorem fixed_all (h : B.flow.InvariantLaw μ) {f : Deck → ℝ} (hf : Continuous f) (d : Deck) :
+    (∫ x, f (d + D.base x) ∂(μ:Measure D.X)) =
+      ∫ x, f (D.base x) ∂(μ:Measure D.X) := by
+  let g : C(Deck × D.X,ℝ) := ⟨_,hf.comp (continuous_fst.add (D.base_cont.comp continuous_snd))⟩
+  have ht : Tendsto (fun n => cut n d) atTop (𝓝 d) := by
+    apply tendsto_pi_nhds.mpr
+    intro i
+    exact tendsto_const_nhds.congr' (f₁:=fun _ => d i)
+      ((eventually_gt_atTop i).mono fun _ hi => (ite_eq_left hi).symm)
+  have hc := ((int_cont μ).comp g.curry.continuous).continuousAt.tendsto.comp ht
+  exact tendsto_nhds_unique hc
+    (tendsto_const_nhds.congr (fun n => (fixed_below h f d n).symm))
+
+theorem same_deck {ν : ProbabilityMeasure D.X} (h : B.flow.InvariantLaw μ)
+    (h' : B.flow.InvariantLaw ν) {f : Deck → ℝ} (hf : Continuous f) :
+    (∫ x, f (D.base x) ∂(μ:Measure D.X)) = ∫ x, f (D.base x) ∂(ν:Measure D.X) := by
+  have hi : Integrable (fun z : D.X × D.X => f (D.base z.1 + D.base z.2))
+      ((μ:Measure D.X).prod ν) :=
+    intg (hf.comp ((D.base_cont.comp continuous_fst).add (D.base_cont.comp continuous_snd)))
+  have he := integral_integral_swap (f:=fun x y => f (D.base x + D.base y)) hi
+  simp_rw [fixed_all h' hf,add_comm (D.base _) (D.base _),fixed_all h hf] at he
+  simpa using he.symm
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.Estimate -/
+
+/-! A uniform integral comparison with the common base marginal. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+open scoped ENNReal
+
+open Belief Belief.Law
+variable {B} {μ : ProbabilityMeasure D.X}
+open Refreshing
+set_option synthInstance.maxSize 1024
+
+variable {t n : ℕ} {s : Grid} {f : C(Ambient S,ℝ)} {p : S} {ε : ℝ}
+
+theorem compare_int (h : B.flow.InvariantLaw μ) (hp : Accurate D err p μ)
+    (ht : n ≤ t) (he : 0 ≤ ε) (hs : Scrubs (D.F t) s (Refreshing.test D.ps t f) ε)
+    (hc : ∀ x y, agree n x y → |f x - f y| ≤ ε) :
+    |(∫ x, f x.val ∂(μ:Measure D.X)) - ∫ x, D.shared t s f p (D.base x) ∂(μ:Measure D.X)| ≤
+      (ε+ε) + (err t).toReal * (2*‖f‖) := by
+  let E := {x : D.X | profile t x ≠ Law.point p}
+  have hm : MeasurableSet E := (isOpen_ne_fun (profile_cont _) continuous_const).measurableSet
+  have hv : Continuous (fun x => D.shared t s f p (D.base x)) :=
+    (D.shared_cont t s f p).comp D.base_cont
+  rw [← D.sampled_eq t s f h]
+  refine (ignore_bad (D.sampled_int t s f h) (intg hv) hm (add_nonneg he he)
+    (D.sampled_bound _ _ _) (fun x => D.shared_bound _ _ _ _ _) (fun x hx =>
+      D.compare ht hc hs x (not_not.mp hx))).trans ?_
+  apply add_le_add le_rfl
+  apply mul_le_mul_of_nonneg_right _ (by positivity)
+  apply ENNReal.toReal_mono _ (hp t)
+  unfold err testWeight
+  simp_rw [pow_add,ENNReal.tsum_mul_right,ENNReal.tsum_geometric_two]
+  finiteness
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.UniqueProfile -/
+
+/-! Equality of the full laws for a prescribed eventual profile. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+open scoped ENNReal
+
+open Belief Belief.Law
+variable {B} {μ : ProbabilityMeasure D.X}
+open Refreshing
+set_option synthInstance.maxSize 1024
+
+variable {ν : ProbabilityMeasure D.X}
+
+theorem small_visit (n k : ℕ) {ε : ℝ} (he : 0 < ε) (M : ℝ) :
+    ∃ t ≥ n, ask t = k ∧ Refreshing.tol t < ε ∧ (err t).toReal * M < ε := by
+  have h : Tendsto (fun i => (err i).toReal * M) atTop (𝓝 0) := by
+    simpa only [Function.comp_def,ENNReal.toReal_zero,zero_mul] using
+      ((ENNReal.tendsto_toReal ENNReal.zero_ne_top).comp err_lim).mul_const M
+  obtain ⟨m,hm⟩ := eventually_atTop.mp ((eventually_ge_atTop n).and
+    ((tol_lim.eventually (gt_mem_nhds he)).and (h.eventually (gt_mem_nhds he))))
+  obtain ⟨t,ht,hk⟩ := repeats k m
+  exact ⟨t,(hm t ht).1,hk,(hm t ht).2⟩
+
+theorem unique_profile (hr : NormedTests D.ps D.F)
+    (h : B.flow.InvariantLaw μ) (h' : B.flow.InvariantLaw ν)
+    {p : S} (hp : Accurate D err p μ) (hp' : Accurate D err p ν) : μ = ν := by
+  apply agree_law
+  intro k
+  let f := obs S k
+  let a := ∫ x, f x.val ∂(μ:Measure D.X)
+  let b := ∫ x, f x.val ∂(ν:Measure D.X)
+  change a = b
+  by_contra hne
+  let ε := |a-b|/7
+  have he : 0 < ε := div_pos (abs_pos.mpr (sub_ne_zero.mpr hne)) (by norm_num)
+  obtain ⟨n,hc⟩ := prefix_bound f he
+  obtain ⟨t,ht,hk,hs,he'⟩ := small_visit n k he (2*‖f‖)
+  obtain ⟨s,hg⟩ := hr t
+  rw [hk] at hg
+  have hw : Scrubs (D.F t) s (Refreshing.test D.ps t f) ε :=
+    fun z d u v => (hg z d u v).trans hs.le
+  have hm := compare_int h hp ht he.le hw hc
+  have hn := compare_int h' hp' ht he.le hw hc
+  rw [same_deck h h' (D.shared_cont t s f p)] at hm
+  let r := ∫ x, D.shared t s f p (D.base x) ∂(ν:Measure D.X)
+  change |a-r| ≤ _ at hm
+  change |b-r| ≤ _ at hn
+  have hu := (abs_sub_le a r b).trans (add_le_add hm ((abs_sub_comm _ _).le.trans hn))
+  unfold ε at *
+  linarith
+
+theorem classify (hs : IsClosed S) (hr : NormedTests D.ps D.F) : B.Classifies err :=
+  ⟨err_lim,fun _ => assignment hs,fun _ h h' hp hp' => unique_profile hr h h' hp hp'⟩
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.ElevenCover -/
+
+/-! The simultaneous boundary theorem with the consecutive eleven-cover. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+open scoped ENNReal
+
+open Belief Belief.Law
+variable {B} {μ : ProbabilityMeasure D.X}
+open Refreshing
+set_option synthInstance.maxSize 1024
+
+theorem antichain_result (hn : S.Nonempty) (hs : IsClosed S) (ha : Antichain S) : Result S := by
+  obtain ⟨C⟩ := Charts.scale
+  obtain ⟨P⟩ := Routing.plan hn
+  obtain ⟨acc⟩ := Stages.allowance (choices P) (div_pos C.tol (by norm_num : (0:ℝ) < 4))
+  obtain ⟨r,⟨h⟩⟩ := Stages.schedule acc
+  obtain ⟨F,hf⟩ := install (choices P)
+  let D' : Device S := ⟨P,r,supplyAt r,F⟩
+  obtain ⟨A⟩ := beat (D:=D') C ⟨acc,h⟩
+  exact (classify (B:=A) hs hf).result hs ha (supplied r)
+
+theorem complete (P : Set Profile) (hn : P.Nonempty) (hs : IsClosed P) : Result P := by
+  obtain ⟨_,hw,hc,ha,⟨e⟩⟩ := recode P hn hs
+  exact (antichain_result hw hc ha).back e
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.Boundary -/
+
+/-! Theorem D with the explicit eleven consecutive inverse images in the same system. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Revised
+open Paper Set MeasureTheory TopologicalSpace Filter Topology
+
+theorem paperD_eleven (P : Set Profile) (hne : P.Nonempty) (hc : IsClosed P) :
+    ∃ R : Set ℕ, 0 ∉ R ∧
+      (∀ {Z : Type} [TopologicalSpace Z] [CompactSpace Z] [MetrizableSpace Z]
+        [Nonempty Z] [MeasurableSpace Z] [BorelSpace Z] (T : Z ≃ₜ Z),
+        (∀ x, Dense (Set.range (fun n : ℤ => (T ^ n) x))) →
+        (∃ U, IsOpen U ∧ Set.Nonempty U ∧ missed T R U) →
+          Nonempty (P ↪ ergodics T)) ∧
+      ∃ Y : Binary, (∀ x, Dense (Set.range (fun n : ℤ => (shift Y ^ n) x))) ∧
+        Nonempty (P ≃ₜ ergodics (shift Y)) ∧ Y.one.Nonempty ∧ missed (shift Y) R Y.one ∧
+          (⋃ i : Fin 11, (shift Y : Y.states → Y.states)^[i.val] ⁻¹' Y.one) = univ := by
+  obtain ⟨R,h0,hb,Y,ha,hcvr,hy⟩ := Eleven.Tempo.complete P hne hc
+  refine ⟨R,h0,?_,Y,dense_orbits Y,?_,ha.1,misses h0 ha,?_⟩
+  · intro Z _ _ _ _ _ _ T hm h
+    rw [← boundary_eq]
+    obtain ⟨U,ho,hn,hu⟩ := h
+    exact hb (action T) ((minimal_iff T).mpr hm)
+      (fun ht => (omitted h0).mpr hu (ht U ho hn))
+  · rw [identifies] at hy
+    exact hy
+  · refine eq_univ_iff_forall.mpr fun x => ?_
+    obtain ⟨i,hi⟩ := hcvr x
+    apply Set.mem_iUnion.mpr
+    refine ⟨i,?_⟩
+    rw [Set.mem_preimage,← at_nat,shift,recover]
+    exact hi
+
+end Katznelson.Revised
+end
+end
+
+/-! ## Covers.Build -/
+
+/-! The compact-intersection argument with an arbitrary initial model. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.ZeroCase.Clock
+open Finset Set TopologicalSpace Filter Topology Spin Sphere CompactGrid MeasureTheory
+open Sampler
+
+theorem sequence (initial : Model) : ∃ A : ℕ → Model, A 0 = initial ∧
+    ∀ j, (A j).Improves (A (j+1)) (sample j) j (err j) := by
+  choose f h using fun j (a : Model) => improve a (sample j) j (err_pos j)
+  let A : ℕ → Model := Nat.rec initial (fun j a => f j a)
+  exact ⟨A,rfl,fun j => h j (A j)⟩
+
+theorem build (A₀ : Model) (hg : ∀ x ∈ A₀.U, 1 < dist (x 1) (x 0)) :
+    ∃ X : Set Ω, Nonempty (Record X) ∧ X ⊆ A₀.U := by
+  obtain ⟨A,h₀,h⟩ := sequence A₀
+  let K (i : ℕ) := core (A i)
+  have hm : Antitone K := antitone_nat_of_succ_le fun i => core_sub (h i)
+  have hn : (⋂ i, K i).Nonempty :=
+    IsCompact.nonempty_iInter_of_directed_nonempty_isCompact_isClosed K
+      (fun i j => ⟨max i j,hm (le_max_left _ _),hm (le_max_right _ _)⟩)
+      (fun _ => core_nonempty _) (fun _ => (core_closed _).isCompact)
+      (fun _ => core_closed _)
+  have hi : σ.Invariant (⋂ i, K i) := fun t _ hx =>
+    mem_iInter.mpr fun i => core_inv _ t (mem_iInter.mp hx i)
+  obtain ⟨X,hX,hne,hc,hI,hmin⟩ :=
+    System.min_inside hn (isClosed_iInter fun _ => core_closed _) hi
+  choose D hf ha hl hh hs using h
+  have hall (i : ℕ) (x : Ω) (hx : x ∈ X) :=
+    hs i (uncore (mem_iInter.mp (hX hx) (i+1)))
+  have hx₀ : X ⊆ A₀.U := by
+    intro x hx
+    have hv := (hall 0 x hx).1.1
+    rw [h₀] at hv
+    exact hv
+  refine ⟨X,⟨⟨hne,hc,hI,hmin,fun x hx => hg x (hx₀ hx),D,hf,ha,hl,hh,?_,?_⟩⟩,hx₀⟩
+  · intro j d hd x hx
+    exact mem_iInter₂.mp (hall j x hx).1.2 d hd
+  intro i j hij
+  exact ⟨(A (j+1)).q,lt_of_lt_of_le (by decide : 0 < 2) (A (j+1)).large,center (A j) (tests i),
+    fun x hx => mem_iInter₂.mp (hall j x hx).2 _ (in_sample hij)⟩
+
+
+end Katznelson.ZeroCase.Clock
+end
+end
+
+/-! ## Covers.Cases -/
+
+/-! All three applications of the eleven-translate theorem, with the covering conclusion on the realizing witness. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Examples
+open Routing Filter Topology Set Function Eleven.Tempo
+
+theorem bounded_finite (n : ℕ) :
+    ∃ R : Set ℕ, 0 ∉ R ∧
+      TRn n R ∧ ¬ TRn (n+1) R ∧
+      ∃ Y : Binary, Y.Avoids R ∧ ElevenHits Y ∧ Nonempty (Fin (n+1) ≃ Y.act.Boundary) := by
+  obtain ⟨R,h0,hmin,Y,hy,h11,⟨e⟩⟩ := Eleven.Tempo.complete (finiteProfiles n) (Set.range_nonempty _) (Set.finite_range _).isClosed
+  let g := (finEq n).trans e.toEquiv
+  refine ⟨R,h0,hmin.test (Q := fun A => Nonempty (A ↪ Fin n)) ?_,
+    hy.no_test (Q := fun A => Nonempty (A ↪ Fin (n+1))) ⟨g.symm.toEmbedding⟩,Y,hy,h11,⟨g⟩⟩
+  rintro A ⟨f⟩ j
+  have hcard := Fintype.card_le_of_injective _ (((finEq n).toEmbedding.trans j).trans f).injective
+  simp only [Fintype.card_fin] at hcard
+  omega
+
+theorem bounded_limit :
+    ∃ R : Set ℕ, 0 ∉ R ∧
+      TRfin R ∧ ¬ TRcount R ∧
+      ∃ Y : Binary, Y.Avoids R ∧ ElevenHits Y ∧ ∃ e : ℕ ≃ Y.act.Boundary,
+        Tendsto e atTop (𝓝 (e 0)) := by
+  obtain ⟨R,h0,hmin,Y,hy,h11,⟨e⟩⟩ := Eleven.Tempo.complete limitProfiles (Set.range_nonempty _) limit_closed
+  let g := limEq.trans e.toEquiv
+  have hc : Countable Y.act.Boundary := g.symm.injective.countable
+  refine ⟨R,h0,hmin.test (Q := Finite) ?_,hy.no_test (Q := Countable) hc,Y,hy,h11,g,?_⟩
+  · intro A ha j
+    have : Finite A := ha
+    have hf : Finite ℕ := Finite.of_injective _ (limEq.toEmbedding.trans j).injective
+    exact _root_.not_finite ℕ
+  · exact (e.continuous.tendsto _).comp limEq_tendsto
+
+theorem bounded_all :
+    ∃ R : Set ℕ, 0 ∉ R ∧
+      TRcount R ∧ ¬ TopRec R ∧
+      HasContinuumWitnesses R ∧
+      ∃ Y : Binary, Y.Avoids R ∧ ElevenHits Y ∧ Nonempty (Profile ≃ₜ Y.act.Boundary) := by
+  obtain ⟨R,h0,hmin,Y,hy,h11,⟨e⟩⟩ := Eleven.Tempo.complete Set.univ Set.univ_nonempty isClosed_univ
+  refine ⟨R,h0,hmin.test (Q := Countable) ?_,hy.no_top,?_,Y,hy,h11,⟨(Homeomorph.Set.univ Profile).symm.trans e⟩⟩
+  · intro A hA j
+    have : Countable A := hA
+    exact uncountable_profiles ((Equiv.Set.univ Profile).symm.toEmbedding.trans j).injective.countable
+  · intro X τ c m a b ne T hm hnr
+    obtain ⟨j⟩ := hmin T hm hnr
+    obtain ⟨k⟩ := embeds_profiles T.Boundary
+    exact Embedding.antisymm ((Equiv.Set.univ Profile).symm.toEmbedding.trans j) k
+
+end Katznelson.Examples
+end
+end
+
+/-! ## Covers.Dilation -/
+
+/-! Section 22. Dilation acts on integer labels and lags, never on the minimal action. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Function MeasureTheory Filter Topology Set TopologicalSpace
+open scoped ENNReal
+
+variable {D : ℕ → Archive} {L : ℕ → ℕ} {R : Set ℕ}
+
+def timesH (H : ℕ) (a : Record) : Record := { a with d := (H : ℤ) * a.d }
+
+def spread (H : ℕ) (D : ℕ → Archive) (u : ℕ) : Archive :=
+  ⟨(D u).question, timesH H '' (D u).records⟩
+
+def gaps (H : ℕ) (L : ℕ → ℕ) := fun i => H * L i
+
+theorem Directed.spread_by (d : Directed D R) {H : ℕ} (hh : 0 < H) :
+    Directed (spread H D) ((H * ·) '' R) := by
+  refine ⟨d.same,d.repeatQ,?_,?_⟩
+  · rintro ⟨r,hr,he⟩
+    exact (Nat.mul_ne_zero hh.ne' (fun h => d.pos (h ▸ hr))) he
+  rintro _ ⟨a,ha,rfl⟩ hb
+  obtain ⟨u,N,h⟩ := d.follow a ha hb
+  refine ⟨u,N,?_⟩
+  rintro _ ⟨b,hr,rfl⟩ hm he hf
+  refine ⟨_,h b hr hm he hf,?_⟩
+  simp only [timesH,← mul_sub,Int.natAbs_mul,Int.natAbs_natCast]
+
+variable {X : Type} [TopologicalSpace X] [MeasurableSpace X] [BorelSpace X]
+    [MetrizableSpace X] [CompactSpace X] {T : System X}
+
+theorem lemma22_1 (d : Directed D R) {H : ℕ} (hh : 0 < H)
+    (hm : T.Minimal) (hbad : ¬ T.Recurrent ((H * ·) '' R))
+    {p q : Profile} {μ : ProbabilityMeasure X}
+    (hp : Good (spread H D) T (gaps H L) p μ)
+    (hq : Good (spread H D) T (gaps H L) q μ) : p = q :=
+  (d.spread_by hh).unique hm hbad hp hq
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.ChartAt -/
+
+/-! Scale the whole finite diagram, including its common label, by a fixed H. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Function MeasureTheory Filter Topology Set TopologicalSpace
+open scoped ENNReal
+
+variable {D : ℕ → Archive} {L : ℕ → ℕ} {p : Profile} {m : ℕ}
+    {η : ℕ → ℝ≥0∞} {ε : ℕ → ℕ → ℝ≥0∞}
+
+def Diagram.expand (d : Diagram D L η p m) (H : ℕ) :
+    Diagram (spread H D) (gaps H L) η p m where
+  A := d.A
+  B := d.B
+  high := d.high
+  aux := d.aux
+  label := fun x y => (H : ℤ) * d.label x y
+  size := d.size
+  thin := d.thin
+  realize := by
+    intro u x y i a b ha hb
+    obtain ⟨r,hr,hf,hp,he⟩ := d.realize u x y i a b ha hb
+    refine ⟨timesH H r,mem_image_of_mem _ hr,hf,hp,?_⟩
+    simp only [timesH,he,mul_add,mul_sub,gaps,Nat.cast_mul]
+
+/-- The extra, possibly nonsummable, bound η can always be taken to be one.
+Only the separate row estimates are used in the cost argument. -/
+def ChartsAt (D : ℕ → Archive) (L : ℕ → ℕ) (ε : ℕ → ℕ → ℝ≥0∞) (p : Profile) :=
+  ∀ m, 0 < m → ∃ (η : ℕ → ℝ≥0∞) (d : Diagram D L η p m),
+    ∀ u i, Thin (d.aux u i) (ε u i.val)
+
+theorem ChartsAt.expand (h : ChartsAt D L ε p) (H : ℕ) :
+    ChartsAt (spread H D) (gaps H L) ε p := by
+  intro m hm
+  obtain ⟨η,d,hd⟩ := h m hm
+  exact ⟨η,d.expand H,hd⟩
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.SignedRay -/
+
+/-! At a finite cutoff every signed power recomputes only a finite prefix, retaining the same terminal state. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Loom
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Eleven
+
+variable (S : Loom)
+
+theorem ray_zpow (N : ℕ) (a : Deck) (j : ℤ) :
+    S.ray N (j • a) = S.ray N a ^ j := by
+  cases j with
+  | ofNat n => simpa using S.ray_pow N a n
+  | negSucc n =>
+    rw [Int.negSucc_eq,← Nat.cast_succ,neg_smul,zpow_neg,zpow_natCast]
+    apply eq_inv_of_mul_eq_one_left
+    rw [← S.ray_pow,← S.ray_add]
+    simp only [natCast_zsmul,neg_add_cancel]
+    exact (S.ray_eq (a:=0) (n:=N) (fun _ _ => rfl)).trans (S.turn_zero _)
+
+theorem prefix_value (N : ℕ) (a : Deck) (x : S.Space) (j : ℤ) :
+    S.st ((S.ray N a ^ j).home x) 0 =
+      S.go N 0 (cut N (j • a) + S.inp x,S.st x) := by
+  rw [← S.ray_zpow]
+  change S.go (N-0) 0 _ = _
+  rfl
+
+end Katznelson.Eleven.Loom
+end
+end
+
+/-! ## Covers.CompleteTests -/
+
+/-! The two tests on arbitrarily long finite prefixes, with one displacement vector for the whole batch. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set TopologicalSpace Filter Topology Function MeasureTheory
+open Hull Hull.Motion
+open Gears Routing Loom Stages Spin Charts
+
+variable {S : Set Profile} {D : Device S} (B : Tempo D)
+
+open Gears.UnitAt
+
+/-- Every finite set of records and every initial segment of lags can be
+tested at once on a finite prefix. One and the same finite motion works at
+every larger cutoff. The computation reads the compatible terminal state
+but no control coordinates at or above the cutoff. -/
+theorem finite_comparison (F : Finset (Jump D.P D.A)) (k : ℕ) :
+    ∃ (N : ℕ) (a : Deck), FiniteAt N a ∧ k ≤ N ∧ ∀ m ≥ N, B.Checks F k (D.L.ray m a) ∧
+      ∀ x : D.X, ∀ j : ℤ, report (D.L.ray m a) x j =
+        framed (see (D.L.go m 0 (cut m (j • a) + D.base x,D.row x))) := by
+  obtain ⟨g,hg,h⟩ := mem_closure_iff_nhds.mp B.E.approx _
+    (show {g | B.Checks F k g} ∈ 𝓝 B.T from B.tested_near F k)
+  obtain ⟨n,a,ha,rfl⟩ := h
+  refine ⟨n+k,a,fun i hi => ha i (by omega),by omega,?_⟩
+  intro m hm
+  have hb : FiniteAt m a := fun i hi => ha i (by omega)
+  constructor
+  · rw [D.L.ray_eq hb,D.L.same hb ha rfl]
+    exact hg
+  intro x j
+  exact congrArg (fun z : State S => framed (see z)) (D.L.prefix_value m a x j)
+
+end Katznelson.Eleven.Tempo
+end
+end
+
+/-! ## Covers.Costs -/
+
+/-! Separate summable bounds are enough. Delay each test before using the common-cost lemma. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Function MeasureTheory Filter Topology Set TopologicalSpace
+open scoped ENNReal
+
+variable {X : Type} [TopologicalSpace X] [MeasurableSpace X] [BorelSpace X]
+    [MetrizableSpace X] [CompactSpace X] {T : System X}
+
+theorem separate_tests {E : ℕ → ℕ → Set X} (ho : ∀ j i, IsOpen (E j i))
+    {η : ℕ → ℕ → ℝ≥0∞} (hη : ∀ j, ∑' i, η j i ≠ ∞) {ρ : ProbabilityMeasure X}
+    (hi : T.InvariantLaw ρ) (h : ∀ j i, (ρ : Measure X) (E j i) ≤ η j i) :
+    ∃ μ, T.ErgodicLaw μ ∧ ∀ j, Tendsto (fun i => (μ : Measure X) (E j i)) atTop (𝓝 0) := by
+  choose N hN using fun j => ((ENNReal.tendsto_sum_nat_add (η j) (hη j)).eventually
+    (gt_mem_nhds (weight_pos j))).exists
+  let δ (i : ℕ) := ∑' j, η j (i + N j)
+  have hf : ∑' i, δ i ≠ ∞ := by
+    unfold δ
+    rw [ENNReal.tsum_comm]
+    exact ne_top_of_le_ne_top (show ∑' j, testWeight j ≠ ∞ by
+      unfold testWeight; rw [ENNReal.tsum_geometric_two]; norm_num)
+      (ENNReal.tsum_le_tsum fun j => (hN j).le)
+  obtain ⟨μ,he,hμ⟩ := System.ergodic_tests (E := fun j i => E j (i + N j))
+    (fun j i => ho _ _) hf hi fun j i => (h j _).trans
+      (ENNReal.le_tsum (f := fun k => η k (i + N k)) j)
+  exact ⟨μ,he,fun j => (tendsto_add_atTop_iff_nat (N j)).mp (hμ j)⟩
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.Roots -/
+
+/-! The clock of order twenty in Lemma 14.1. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.ShortCover
+open Spin
+
+open scoped ComplexConjugate
+
+def R := rot (root 20)
+def E := ch 1 (root 20)
+def L := E ^ 6
+
+theorem period : E ^ 20 = 1 := by
+  rw [E,← ch_nat,ch,natCast_zsmul,root_order (by decide)]
+  simp
+
+theorem halfway : E ^ 10 = -1 := by
+  have h : (E ^ 10)^2 = (1:ℂ)^2 := by rw [← pow_mul,one_pow]; exact period
+  apply (eq_or_eq_neg_of_sq_eq_sq _ _ h).resolve_left
+  rw [E,← ch_nat]
+  have e : ch ((10:ℕ) : ℤ) (root 20) = ch 1 (((10:ℕ) : ℤ) • root 20) := by
+    rw [ch,ch,one_smul]
+  rw [e]
+  exact ch_one_ne (root_nonzero (by decide) (by decide))
+
+theorem re_neg {n : ℕ} (hn : 5 < n) (hn' : n < 15) : (E ^ n).re < 0 := by
+  rw [E,← ch_nat,ch,natCast_zsmul,root,← AddCircle.coe_nsmul,nsmul_eq_mul,
+    AddCircle.toCircle_apply_mk,div_one,Circle.coe_exp,Complex.exp_ofReal_mul_I_re]
+  have h : (5:ℝ) < n := by exact_mod_cast hn
+  have h' : (n:ℝ) < 15 := by exact_mod_cast hn'
+  apply Real.cos_neg_of_pi_div_two_lt_of_lt <;> norm_num <;>
+    nlinarith [Real.pi_pos]
+
+theorem Lre : L.re < 0 := re_neg (by decide) (by decide)
+theorem Lfive : L ^ 5 = -1 := by
+  rw [L,← pow_mul, show 6*5 = 20+10 by decide, pow_add,period,one_mul,halfway]
+
+theorem Lnorm : L * conj L = 1 := by
+  rw [Complex.mul_conj,← Complex.sq_norm,L,E,norm_pow,ch_norm,one_pow,one_pow,
+    Complex.ofReal_one]
+
+theorem Leq : L ^ 2 + 1 = (2 * (L.re : ℂ)) * L := by
+  rw [← Complex.ofReal_ofNat, ← Complex.ofReal_mul, ← Complex.add_conj]
+  linear_combination -Lnorm
+
+theorem Lnonreal : L.im ≠ 0 := by
+  intro e
+  have he : conj L = L := by apply Complex.ext <;> simp [e]
+  have h := Lnorm
+  rw [he,← pow_two,L,← pow_mul,E,← ch_nat] at h
+  have hd : ch (((6*2:ℕ)) : ℤ) (root 20) = ch 1 ((((6*2:ℕ)) : ℤ) • root 20) := by
+    rw [ch,ch,one_smul]
+  rw [hd] at h
+  exact ch_one_ne (root_nonzero (by decide) (by decide)) h
+
+theorem coeff : 0 < 1 - 2 * L.re := by linarith [Lre]
+
+end Katznelson.ShortCover
+end
+end
+
+/-! ## Covers.Wind -/
+
+/-! Re-encoding a period-twenty row to retain the unit gap of the older construction. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.ZeroCase.Clock
+open Finset Set TopologicalSpace Filter Topology Spin Sphere CompactGrid MeasureTheory
+open Sampler ShortCover
+
+theorem winding (m : ℕ) :
+    ∃ p : C(Spin,Spin), ∀ a : Torus, ∀ x : Spin,
+      p (rot a * x) = rot (m • a) * p x := by
+  have hc : Continuous (chart.wind m) :=
+    flatten_cont.comp (continuous_fst.prodMk
+      ((continuous_snd.fst.nsmul m).prodMk (continuous_snd.snd.nsmul m)))
+  have hh (x y : Params) (h : flatten x = flatten y) : chart.wind m x = chart.wind m y := by
+    have hs := flatten_fiber x y h
+    unfold Surface.wind
+    by_cases hx : x.1 = 0
+    · rw [← hs.1,hx,hs.2.1 (by rw [hx]; exact zero_ne_one)]
+      exact chart.left _ _ _
+    by_cases hy : x.1 = 1
+    · rw [← hs.1,hy,hs.2.2 hx]
+      exact chart.right _ _ _
+    rw [show x = y from Prod.ext hs.1 (Prod.ext (hs.2.1 hy) (hs.2.2 hx))]
+
+  obtain ⟨g,hg,he⟩ := compact_descent flatten_cont flatten_onto hc hh
+  refine ⟨⟨g,hg⟩,fun a q => ?_⟩
+  obtain ⟨x,rfl⟩ := flatten_onto q
+  change g _ = _ * g _
+  rw [← flatten_shift,he,he]
+  let y : Params := (x.1,m • x.2.1,m • x.2.2)
+  change chart.q x.1 (m • (a+x.2.1)) (m • (a+x.2.2)) = _
+  rw [smul_add,smul_add]
+  exact flatten_shift _ y
+
+theorem ch_mult (n : ℕ) : ch 1 (n • root 20) = E^n := by
+  rw [E,← ch_nat,ch,ch,natCast_zsmul,one_smul]
+
+theorem gap (y : Spin) : 1 < dist (rot ((9:ℕ) • root 20) * y) y := by
+  let a := (9:ℕ) • root 20
+  have hz : Spin.z (rot a) = E^9 := by
+    simpa only [a,mul_one,ch_mult,show Spin.z 1 = 1 by rfl] using z_rot a 1
+  have e := FiniteRotation.spin_right (rot a) 1 y
+  rw [one_mul] at e
+  rw [e,Paper.coords_metric,hz,show Spin.z 1 = 1 by rfl,← Complex.normSq_eq_norm_sq]
+  apply Real.lt_sqrt_of_sq_lt
+  rw [Complex.normSq_apply,Complex.sub_re,Complex.sub_im,Complex.one_re,Complex.one_im]
+  nlinarith [re_neg (n:=9) (by decide) (by decide),sq_nonneg (E^9).im,
+    sq_nonneg ‖w (rot a) - w 1‖]
+
+end Katznelson.ZeroCase.Clock
+end
+end
+
+/-! ## Covers.Signal -/
+
+/-! Nonvanishing and the two characters in Lemma 14.1. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.ShortCover
+open Spin
+
+open scoped ComplexConjugate
+
+def A (q : Spin) := z q ^ 6 + conj (w q ^ 14)
+def B (q : Spin) := (z q ^ 3 * w q ^ 7).im
+def f (q : Spin) : ℝ := (A q).re + B q
+
+theorem f_cont : Continuous f :=
+  (Complex.continuous_re.comp ((z_cont.pow 6).add
+    (Complex.continuous_conj.comp (w_cont.pow 14)))).add
+    (Complex.continuous_im.comp ((z_cont.pow 3).mul (w_cont.pow 7)))
+
+theorem nonzero (q : Spin) (ha : A q = 0) (hb : B q = 0) : False := by
+  have he : (z q ^ 3)^2 = (Complex.I * conj (w q ^ 7))^2 := by
+    rw [mul_pow,Complex.I_sq,← map_pow,← pow_mul,← pow_mul,neg_one_mul]
+    exact eq_neg_of_add_eq_zero_left ha
+  have hw : w q ≠ 0 := by
+    intro h
+    have hz : z q = 0 := by simpa [A,h] using ha
+    have t := Spin.unit q
+    simp [h,hz] at t
+  have hp : 0 < ‖w q ^ 7‖ ^ 2 := pow_pos (norm_pos_iff.mpr (pow_ne_zero 7 hw)) 2
+  unfold B at hb
+  rcases sq_eq_sq_iff_eq_or_eq_neg.mp he with e|e
+  · rw [e,mul_assoc,mul_comm (conj _),Complex.mul_conj,← Complex.sq_norm,
+      Complex.mul_im,Complex.I_re,Complex.I_im,Complex.ofReal_re] at hb
+    linarith
+  · rw [e,neg_mul,Complex.neg_im,mul_assoc,mul_comm (conj _),Complex.mul_conj,
+      ← Complex.sq_norm,Complex.mul_im,Complex.I_re,Complex.I_im,Complex.ofReal_re] at hb
+    linarith
+
+theorem conj_fourteen : conj (E ^ 14) = L := by
+  apply mul_right_cancel₀ (show E ^ 14 ≠ 0 by
+    have h : E ≠ 0 := by intro t; simpa [t] using period
+    exact pow_ne_zero _ h)
+  rw [mul_comm,Complex.mul_conj,← Complex.sq_norm,L,← pow_add,period]
+  simp [E]
+
+theorem A_next (q : Spin) : A (R*q) = L * A q := by
+  rw [A,R,z_rot,w_rot,mul_pow,mul_pow,map_mul,← show E = ch 1 (root 20) by rfl,
+    conj_fourteen,A,mul_add]
+  rfl
+
+theorem B_next (q : Spin) : B (R*q) = -B q := by
+  rw [B,R,z_rot,w_rot,mul_pow,mul_pow,mul_mul_mul_comm,← pow_add]
+  change ((E ^ 10) * _).im = _
+  rw [halfway,neg_one_mul,Complex.neg_im,B]
+
+theorem f_five (q : Spin) : f (R^5*q) = -f q := by
+  have ha (n : ℕ) : A (R^n*q) = L^n * A q := by
+    induction n with
+    | zero => simp
+    | succ n ih => rw [pow_succ',mul_assoc,A_next,ih,pow_succ',mul_assoc]
+  have hb (n : ℕ) : B (R^n*q) = (-1:ℝ)^n * B q := by
+    induction n with
+    | zero => simp
+    | succ n ih => rw [pow_succ',mul_assoc,B_next,ih,pow_succ',mul_assoc,neg_one_mul]
+  rw [f,ha,hb,Lfive,neg_one_mul,Complex.neg_re,f]
+  ring
+
+end Katznelson.ShortCover
+end
+end
+
+/-! ## Covers.Positive -/
+
+/-! A positive coefficient identity forces one of the four visits. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.ShortCover
+open Spin
+open scoped ComplexConjugate
+
+theorem relation (q : Spin) :
+    f (R*(R*q)) + f q - 2*L.re*f (R*q) = (2 + 2*L.re) * B q := by
+  have e := congrArg Complex.re (congrArg (fun a : ℂ => a * A q) Leq)
+  rw [add_mul,one_mul,sq,mul_assoc,mul_assoc,Complex.add_re,
+    ← Complex.ofReal_ofNat,← Complex.ofReal_mul,Complex.mul_re (↑(2*L.re) : ℂ),Complex.ofReal_re,Complex.ofReal_im,zero_mul,sub_zero] at e
+  simp only [f,A_next,B_next]
+  linarith
+
+theorem not_all_zero (q : Spin) (h₀ : f q = 0) (h₁ : f (R*q) = 0)
+    (h₂ : f (R*(R*q)) = 0) : False := by
+  have hn : 2 + 2*L.re ≠ 0 := by
+    intro h
+    have h₁' : L.re = -1 := by linarith
+    have h₂' := congrArg Complex.re Lnorm
+    simp only [Complex.mul_re,Complex.conj_re,Complex.conj_im,Complex.one_re,h₁'] at h₂'
+    nlinarith [sq_pos_of_ne_zero Lnonreal]
+  have e := relation q
+  rw [h₀,h₁,h₂,zero_add,mul_zero,sub_zero] at e
+  have hb := (mul_eq_zero.mp e.symm).resolve_left hn
+  apply nonzero q _ hb
+  rw [f,hb,add_zero] at h₀
+  rw [f,A_next,B_next,hb,neg_zero,add_zero,Complex.mul_re,h₀,mul_zero,zero_sub,neg_eq_zero] at h₁
+  exact Complex.ext h₀ ((mul_eq_zero.mp h₁).resolve_left Lnonreal)
+
+theorem visit (q : Spin) :
+    0 < max (max (f q) (f (R*q))) (max (f (R*(R*q))) (f (R*(R*(R*q))))) := by
+  have e : f q + (1-2*L.re) * (f (R*q)+f (R*(R*q))) + f (R*(R*(R*q))) = 0 := by
+    have he := relation (R*q)
+    rw [B_next] at he
+    linarith [relation q]
+  by_contra! h
+  obtain ⟨⟨h₀,h₁⟩,h₂,h₃⟩ := by simpa only [max_le_iff] using h
+  have k₁ := mul_nonpos_of_nonneg_of_nonpos coeff.le h₁
+  have k₂ := mul_nonpos_of_nonneg_of_nonpos coeff.le h₂
+  apply not_all_zero q
+  · linarith
+  · exact le_antisymm h₁ (le_of_mul_le_mul_left (by linarith : (1-2*L.re)*0 ≤ _) coeff)
+  · exact le_antisymm h₂ (le_of_mul_le_mul_left (by linarith : (1-2*L.re)*0 ≤ _) coeff)
+
+theorem uniform_visit : ∃ c : ℝ, 0 < c ∧ ∀ q : Spin, ∃ i : Fin 4, c ≤ f (R^i.val*q) := by
+  let g (q : Spin) := max (max (f q) (f (R*q))) (max (f (R*(R*q))) (f (R*(R*(R*q)))))
+  have hc : Continuous g := by
+    have h : Continuous (fun x : Spin => R*x) := continuous_const.mul continuous_id
+    exact (f_cont.max (f_cont.comp h)).max
+      ((f_cont.comp (h.comp h)).max (f_cont.comp (h.comp (h.comp h))))
+  obtain ⟨q,_,hq⟩ := isCompact_univ.exists_isMinOn Set.univ_nonempty hc.continuousOn
+  refine ⟨g q,visit q,fun x => ?_⟩
+  have hx : g q ≤ g x := hq (Set.mem_univ x)
+  unfold g at hx
+  simp only [le_max_iff] at hx
+  rcases hx with (a|a)|(a|a)
+  · exact ⟨0,by simpa only [show (0:Fin 4).val = 0 by rfl,pow_zero,one_mul] using a⟩
+  · exact ⟨1,by simpa only [show (1:Fin 4).val = 1 by rfl,pow_one] using a⟩
+  · exact ⟨2,by simpa only [show (2:Fin 4).val = 2 by rfl,sq,mul_assoc] using a⟩
+  · exact ⟨3,by simpa only [show (3:Fin 4).val = 3 by rfl,pow_succ,pow_zero,one_mul,mul_assoc] using a⟩
+
+end Katznelson.ShortCover
+end
+end
+
+/-! ## Covers.Four -/
+
+/-! Lemma 14.1: the same open set covers and avoids. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.ShortCover
+open Spin Set Revised
+
+def Short {X : Type} [TopologicalSpace X] (T : X ≃ₜ X)
+    (u : X → Spin) (δ : ℝ) : Prop :=
+  ∀ i : Fin 4, ∀ x, dist (u (T^[i.val] x)) (R^i.val * u x) < δ
+
+def Avoid {X : Type} [TopologicalSpace X] (T : X ≃ₜ X)
+    (u : X → Spin) (δ : ℝ) (D : Set ℕ) : Prop :=
+  ∀ t ∈ D, ∀ x, dist (u (T^[t] x)) (R^5 * u x) < δ
+
+structure Margin where
+  c : ℝ
+  δ : ℝ
+  pos : 0 < c
+  dpos : 0 < δ
+  near : ∀ {a b : Spin}, dist a b < δ → |f a - f b| < c / 4
+  reaches : ∀ q : Spin, ∃ i : Fin 4, c ≤ f (R^i.val*q)
+
+theorem margin : Nonempty Margin := by
+  obtain ⟨c,hc,h⟩ := uniform_visit
+  obtain ⟨δ,hδ,h'⟩ := Metric.uniformContinuous_iff.mp
+    (CompactSpace.uniformContinuous_of_continuous f_cont) (c/4) (by positivity)
+  exact ⟨⟨c,δ,hc,hδ,fun hh => by rw [← Real.dist_eq]; exact h' hh,h⟩⟩
+
+theorem lemma14_1 {X : Type} [TopologicalSpace X] [Nonempty X] (M : Margin)
+    {T : X ≃ₜ X} {u : X → Spin} {D : Set ℕ} (hu : Continuous u)
+    (hc : Short T u M.δ) (ha : Avoid T u M.δ D) :
+    FourOpen T D {x | M.c/2 < f (u x)} := by
+  have visit (x : X) : ∃ i : Fin 4, M.c/2 < f (u (T^[i.val] x)) := by
+    obtain ⟨i,hi⟩ := M.reaches (u x)
+    exact ⟨i,by linarith [(abs_lt.mp (M.near (hc i x))).1,M.pos]⟩
+  obtain ⟨i,hi⟩ := visit (Classical.arbitrary X)
+  refine ⟨isOpen_lt continuous_const (f_cont.comp hu),⟨_,hi⟩,?_,?_⟩
+  · refine Set.eq_univ_iff_forall.mpr fun x => ?_
+    obtain ⟨j,hj⟩ := visit x
+    exact mem_iUnion.mpr ⟨j,hj⟩
+  intro t ht
+  apply Set.eq_empty_of_forall_notMem
+  rintro x ⟨hx,hx'⟩
+  change M.c/2 < f (u x) at hx
+  change M.c/2 < f (u (T^[t] x)) at hx'
+  have e := (abs_lt.mp (M.near (ha t ht x))).2
+  rw [f_five] at e
+  linarith [M.pos]
+
+end Katznelson.ShortCover
+end
+end
+
+/-! ## Covers.Start -/
+
+/-! A period-twenty trial with a short orbit at the observed coordinate. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.ZeroCase.Clock
+open Finset Set TopologicalSpace Filter Topology Spin Sphere CompactGrid MeasureTheory
+open Sampler ShortCover
+
+theorem pow_rot (i : ℕ) : rot (i • root 20) = R^i := by
+  induction i with
+  | zero => simp
+  | succ i ih => rw [succ_nsmul,rot_add,ih,pow_succ,R]
+
+theorem twice (p : C(Spin,Spin))
+    (h : ∀ a : Torus, ∀ x : Spin, p (rot a * x) = rot ((9:ℕ) • a) * p x)
+    (z : Spin) (i : ℕ) :
+    p (p (run 20 z i)) = R^i * p (p (run 20 z 0)) := by
+  have e : (9:ℕ) • (9:ℕ) • (i • root 20) = i • root 20 := by
+    rw [← mul_smul,show 9*9 = 1+4*20 by decide,add_smul,one_smul,mul_smul,
+      smul_comm 20 i,root_order (by decide),smul_zero,smul_zero,add_zero]
+  rw [run,run,natCast_zsmul,zero_smul,Spin.rot_zero,one_mul,h,h,e,pow_rot]
+
+def field (p : C(Spin,Spin)) (δ : ℝ) : Set Ω :=
+  {x | 1 < dist (x 1) (x 0)} ∩
+  (⋂ i : Fin 6, {x | dist (p (x (i.val:ℤ))) (R^i.val * p (x 0)) < δ/2})
+
+theorem field_open (p : C(Spin,Spin)) (δ : ℝ) : IsOpen (field p δ) := by
+  apply IsOpen.inter (isOpen_lt continuous_const ((continuous_apply 1).dist (continuous_apply 0)))
+  apply isOpen_iInter_of_finite
+  intro i
+  have hc (a : ℤ) : Continuous (fun x : Ω => p (x a)) := p.continuous.comp (continuous_apply a)
+  exact isOpen_lt ((hc _).dist (continuous_const.mul (hc 0))) continuous_const
+
+theorem model {δ : ℝ} (hd : 0 < δ) :
+    ∃ (p : C(Spin,Spin)) (A : Model), A.U = field p δ := by
+  obtain ⟨p,h⟩ := winding 9
+  have ha (z : Spin) : p ∘ run 20 z ∈ field p δ := by
+    refine ⟨?_,Set.mem_iInter.mpr fun i => ?_⟩
+    · change 1 < dist (p (run 20 z 1)) (p (run 20 z 0))
+      rw [run,run,one_smul,zero_smul,Spin.rot_zero,one_mul,h]
+      exact gap _
+    change dist (p (p (run 20 z i.val))) (R^i.val * p (p (run 20 z 0))) < δ/2
+    rw [twice p h,dist_self]
+    positivity
+  exact ⟨p,⟨20,by decide,p,field p δ,field_open _ _,ha⟩,rfl⟩
+
+end Katznelson.ZeroCase.Clock
+end
+end
+
+/-! ## Covers.Watch -/
+
+/-! The common window covers in four steps and excludes the new times. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.ZeroCase.Clock
+open Finset Set TopologicalSpace Filter Topology Spin Sphere CompactGrid MeasureTheory
+open Sampler ShortCover
+
+open Dynamics Paper Revised Sections
+variable {X : Set Ω} (C : Record X) (p : C(Spin,Spin)) (M : Margin)
+
+def observe (x : X) := p (x.val 0)
+theorem read (x : X) (n : ℕ) :
+    observe p ((C.T.homeo 1)^[n] x) = p (x.val n) := by
+  rw [← Paper.at_nat,recover]
+  change p (x.val (0+(n:ℤ))) = _
+  rw [zero_add]
+
+theorem short (h : X ⊆ field p M.δ) :
+    Short (C.T.homeo 1) (observe p) M.δ := by
+  intro i x
+  rw [read]
+  exact lt_trans (Set.mem_iInter.mp (h x.property).2 (⟨i.val,by omega⟩ : Fin 6))
+    (half_lt_self M.dpos)
+
+end Katznelson.ZeroCase.Clock
+end
+end
+
+/-! ## Covers.Fifth -/
+
+/-! The new window (19.5) is a neighborhood of the fifth power. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.ZeroCase.Clock
+open Finset Set TopologicalSpace Filter Topology Spin Sphere CompactGrid MeasureTheory
+open Sampler ShortCover
+
+open Hull Motion Lifting
+
+variable {X : Set Ω} (C : Record X) (p : C(Spin,Spin)) (M : Margin)
+def times (_C : Record X) (p : C(Spin,Spin)) (M : Margin) :=
+  {n : ℕ | 0 < n ∧ ∀ x ∈ X, dist (p (x n)) (p (x 5)) < M.δ/2}
+
+theorem captures [CompactSpace X] :
+    Captures (times C p M) (go C.T 1) ((go C.T 1)^5) := by
+  let f : C(X,Spin) := ⟨fun x => p (x.val 0),p.continuous.comp
+    ((continuous_apply (0:ℤ)).comp continuous_subtype_val)⟩
+  have hc := ((ContinuousMap.continuous_postcomp f).comp (Motion.emb (Y:=X)).continuous.fst)
+  have hu := ContinuousMap.tendsto_iff_tendstoUniformly.mp (hc.tendsto ((go C.T 1)^5))
+  have he := Metric.tendstoUniformly_iff.mp hu (M.δ/2) (half_pos M.dpos)
+  refine ⟨_,he,fun n hn h => ⟨hn,fun x hx => ?_⟩⟩
+  have ha := h ⟨x,hx⟩
+  simp only [Function.comp_apply,go_pow] at ha
+  rw [dist_comm] at ha
+  change dist (p (x (0+(n:ℤ)))) (p (x (0+((5:ℕ):ℤ)))) < _ at ha
+  simpa only [zero_add,Nat.cast_ofNat] using ha
+
+
+theorem placed : go C.T 1 ^ (5:ℕ) ∈ C.G :=
+  subset_closure ⟨((5:ℕ):ℤ),zpow_natCast _ _⟩
+
+theorem inS {n : ℕ → ℕ} (hn : StrictMono n)
+    (ht : Tendsto (fun i => go C.T 1 ^ n i) atTop (𝓝 ((go C.T 1)^5))) :
+    ∀ᶠ i in atTop, n i ∈ times C p M := by
+  have : CompactSpace X := isCompact_iff_compactSpace.mp C.closed.isCompact
+  obtain ⟨U,hU,h⟩ := captures C p M
+  exact ((hn.tendsto_atTop.eventually (eventually_gt_atTop 0)).and (ht.eventually hU)).mono
+    fun i hi => h (n i) hi.1 hi.2
+
+end Katznelson.ZeroCase.Clock
+end
+end
+
+/-! ## Covers.Obstruct -/
+
+/-! A single strictly ergodic weakly mixing and uniformly rigid zero-entropy witness, with four translates. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.ZeroCase.Clock
+open Finset Set TopologicalSpace Filter Topology Spin Sphere CompactGrid MeasureTheory
+open Sampler ShortCover
+
+open Dynamics Paper Revised Sections
+variable {X : Set Ω} (C : Record X) (p : C(Spin,Spin)) (M : Margin)
+
+theorem avoids (h : X ⊆ field p M.δ) :
+    Avoid (C.T.homeo 1) (observe p) M.δ (times C p M) := by
+  intro t ht x
+  rw [read]
+  apply lt_of_le_of_lt (dist_triangle _ (p (x.val 5)) _)
+  have hx : dist (p (x.val 5)) (R^5 * observe p x) < M.δ/2 := by
+    simpa only [show (5:Fin 6).val = 5 by rfl,Nat.cast_ofNat,Set.mem_ofPred_eq,observe]
+      using Set.mem_iInter.mp (h x.property).2 (5:Fin 6)
+  exact (add_lt_add (ht.2 x.val x.property) hx).trans_eq (add_halves _)
+
+def CoveredObstruction (S : Set ℕ) := ∃ (X : Set Ω) (_ : IsClosed X) (_ : X.Nonempty)
+    (F : X ≃ₜ X) (μ : ProbabilityMeasure X) (U : Set X),
+    Strict F ∧ Rigid F ∧ WeakMix F (μ : Measure X) ∧
+    Ergodic (Prod.map F F) ((μ : Measure X).prod (μ : Measure X)) ∧
+    coverEntropy F Set.univ = 0 ∧ FourOpen F S U
+
+theorem obstruction (h : X ⊆ field p M.δ) : CoveredObstruction (times C p M) := by
+  have : CompactSpace X := isCompact_iff_compactSpace.mp C.closed.isCompact
+  have : Nonempty X := C.nonempty.to_subtype
+  obtain ⟨μ,hμ⟩ := C.T.ergodic_exists
+  have hc : Continuous (observe (X:=X) p) :=
+    p.continuous.comp ((continuous_apply (0:ℤ)).comp continuous_subtype_val)
+  have hU := lemma14_1 M hc (short C p M h) (avoids C p M h)
+  exact ⟨X,C.closed,C.nonempty,C.T.homeo 1,μ,_,strict_of_system _ C.minimal C.unique,
+    C.rigidity,C.weak hμ.1,square C hμ,zero_of_rigid (C.T.cont 1) C.rigidity,hU⟩
+
+
+
+end Katznelson.ZeroCase.Clock
+end
+end
+
+/-! ## Covers.ObservedDelta -/
+
+/-! The maximum displacement on the observed quaternion words. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.ZeroCase.Clock
+open Set Filter Topology Function MeasureTheory TopologicalSpace Spin
+open Sampler ShortCover Window NilBohr NilBohr.Alweiss NilBohr.Arithmetic
+open Lifting.Averaging
+
+variable {X : Set Ω} (C : Record X) (p : C(Spin,Spin)) (M : Margin)
+
+def delta (_C : Record X) (p : C(Spin,Spin)) (v : ℤ) : ℝ :=
+  sSup (Set.range fun z : X × ℤ => dist (p (z.1.val (z.2+v))) (p (z.1.val z.2)))
+
+theorem observable_max (v : ℤ) :
+    (∃ x ∈ X, delta C p v = dist (p (x v)) (p (x 0))) ∧
+    ∀ x ∈ X, ∀ i : ℤ, dist (p (x (i+v))) (p (x i)) ≤ delta C p v := by
+  obtain ⟨x,hx,hm⟩ := C.closed.isCompact.exists_isMaxOn C.nonempty
+    (((p.continuous.comp (continuous_apply v)).dist (p.continuous.comp (continuous_apply 0))).continuousOn)
+  have hu (y : Ω) (hy : y ∈ X) (i : ℤ) : dist (p (y (i+v))) (p (y i)) ≤ dist (p (x v)) (p (x 0)) := by
+    have h : dist (p (y (v+i))) (p (y (0+i))) ≤ dist (p (x v)) (p (x 0)) := hm (C.inv i hy)
+    rwa [zero_add,add_comm v] at h
+  have e : delta C p v = dist (p (x v)) (p (x 0)) := by
+    apply IsGreatest.csSup_eq
+    constructor
+    · exact ⟨(⟨x,hx⟩,0),by simp⟩
+    rintro _ ⟨z,rfl⟩
+    exact hu z.1 z.1.property z.2
+  exact ⟨⟨x,hx,e⟩,fun y hy i => (hu y hy i).trans e.ge⟩
+
+
+
+theorem revised_set :
+    times C p M = {t : ℕ | 0 < t ∧ delta C p (t-5:ℤ) < M.δ/2} := by
+  ext t
+  refine and_congr_right fun _ => ?_
+  constructor
+  · intro h
+    obtain ⟨x,hx,he⟩ := (observable_max C p (t-5)).1
+    rw [he]
+    have hh := h _ (C.inv (-5) hx)
+    change dist (p (x (t + (-5:ℤ)))) (p (x (5+(-5)))) < _ at hh
+    simpa only [sub_eq_add_neg,add_neg_cancel] using hh
+  intro h x hx
+  have ht := (observable_max C p (t-5)).2 x hx 5
+  rw [show (5:ℤ)+(t-5:ℤ) = t by omega] at ht
+  exact ht.trans_lt h
+
+theorem window_limit :
+    Tendsto (fun j => sSup ((fun d : ℕ => delta C p (d-1:ℤ)) '' D C j)) atTop (𝓝 0) := by
+  rw [Metric.tendsto_nhds]
+  intro ε hε
+  obtain ⟨δ,hδ,hh⟩ := Metric.uniformContinuous_iff.mp
+    (CompactSpace.uniformContinuous_of_continuous p.continuous) (ε/2) (half_pos hε)
+  filter_upwards [(err_small.comp (tendsto_add_atTop_nat 1)).eventually (gt_mem_nhds hδ)] with j hj
+  obtain ⟨d,hd⟩ := (bound C j).2
+  obtain ⟨x,_,he⟩ := (observable_max C p (d-1)).1
+  have hz : 0 ≤ delta C p (d-1) := dist_nonneg.trans he.ge
+  rw [Real.dist_eq,sub_zero,abs_of_nonneg
+    (hz.trans (le_csSup ((bound C j).1.image _).bddAbove ⟨d,hd,rfl⟩))]
+  refine lt_of_le_of_lt (csSup_le ((bound C j).2.image _) ?_) (half_lt_self hε)
+  rintro _ ⟨t,ht,rfl⟩
+  obtain ⟨y,hy,he'⟩ := (observable_max C p (t-1)).1
+  change delta C p (t-1) ≤ ε/2
+  rw [he']
+  have hu := (deviation_max C (t-1)).2 y hy 0
+  rw [zero_add] at hu
+  exact (hh ((hu.trans_lt (Window.last C j t ht)).trans hj)).le
+
+end Katznelson.ZeroCase.Clock
+end
+end
+
+/-! ## Covers.DeltaWindow -/
+
+/-! The exact observed windows of Section 21; r = i+1 throughout. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.ZeroCase.Clock
+open Set Filter Topology Function MeasureTheory TopologicalSpace Spin
+open Sampler ShortCover Window NilBohr NilBohr.Alweiss NilBohr.Arithmetic
+open Lifting.Averaging
+
+variable {X : Set Ω} (C : Record X) (p : C(Spin,Spin)) (M : Margin)
+
+
+theorem subadd (v w : ℤ) : delta C p (v+w) ≤ delta C p v + delta C p w := by
+  obtain ⟨x,hx,he⟩ := (observable_max C p (v+w)).1
+  rw [he,add_comm (delta C p v)]
+  apply (dist_triangle _ (p (x v)) _).trans
+  have h := (observable_max C p v).2 x hx 0
+  rw [zero_add] at h
+  exact add_le_add ((observable_max C p w).2 x hx v) h
+
+def V : Times := fun i => {v | (i:ℤ)+1 ≤ v ∧ delta C p v < M.δ * err (i+3)}
+
+theorem fifth_window {v : ℤ} (hv : v ∈ V C p M 0) : (5+v).toNat ∈ times C p M := by
+  rw [revised_set]
+  obtain ⟨hl,hd⟩ := hv
+  refine ⟨by omega,?_⟩
+  rw [show (((5+v).toNat:ℤ)-5) = v by omega]
+  norm_num [err] at hd
+  linarith [M.dpos]
+
+end Katznelson.ZeroCase.Clock
+end
+end
+
+/-! ## Covers.Tracks -/
+
+/-! All positive conclusions use exactly the common window of the fifth power. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.ZeroCase.Clock
+open Finset Set TopologicalSpace Filter Topology Spin Sphere CompactGrid MeasureTheory
+open Sampler ShortCover
+
+open Hull Motion Lifting Drive
+variable {X : Set Ω} (C : Record X) (p : C(Spin,Spin)) (M : Margin)
+
+theorem admissible : ∀ Y, ByComponents SkewTower Y → AdmissibleReturns (times C p M) Y := by
+  have : CompactSpace X := isCompact_iff_compactSpace.mp C.closed.isCompact
+  exact fun _ => component_transfer (fun _ hy =>
+    admissible_of_good (captures C p M) (skew_proposition20_1 C (placed C) hy))
+
+theorem pointwise : LinearPointwise (times C p M) := by
+  intro Y τ hY hy R hd y V hv k m N
+  have hg := placed C
+  obtain ⟨n,hn,hg',hr⟩ := C.proposition20_2 _ hg _ (vectors_distal R m hd) (fun i => y)
+  have ht (i : Fin k) : ∀ᶠ j in atTop, R (m i * n j) y ∈ V :=
+    ((continuous_apply i).tendsto _ |>.comp hr) hv
+  obtain ⟨j,hj,h₁,h₂⟩ := ((inS C p M hn hg').and ((hn.tendsto_atTop.eventually
+    (eventually_ge_atTop N)).and (Filter.eventually_all.mpr ht))).exists
+  exact ⟨n j,hj,h₁,h₂⟩
+
+theorem joint : JointPointwise (times C p M) := by
+  intro ι _ Y _ _ _ T hd y m
+  have hg := placed C
+  obtain ⟨n,hn,ht,hr⟩ := C.proposition20_2 _ hg _ (tracks_distal T m hd) y
+  obtain ⟨N,hN⟩ := eventually_atTop.mp (inS C p M hn ht)
+  refine ⟨fun j => n (j+N),hn.comp (strictMono_id.add_const N),
+    fun j => hN (j+N) (Nat.le_add_left _ _),fun i => ?_⟩
+  exact ((continuous_apply i).tendsto _ |>.comp hr).comp (tendsto_add_atTop_nat N)
+
+
+
+end Katznelson.ZeroCase.Clock
+end
+end
+
+/-! ## Covers.Inside -/
+
+/-! All sufficiently late windows at shift five lie in the new set. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.ZeroCase.Clock
+open Finset Set TopologicalSpace Filter Topology Spin Sphere CompactGrid MeasureTheory
+open Sampler ShortCover
+
+open Lifting Lifting.Averaging
+variable {X : Set Ω} (C : Record X) (p : C(Spin,Spin)) (M : Margin)
+
+theorem late : ∃ k : ℕ, ∀ i ≥ k, ∀ v ∈ returns C i,
+    (5+v).toNat ∈ times C p M ∧ (i:ℤ)+2 ≤ 5+v := by
+  obtain ⟨δ,hδ,h⟩ := Metric.uniformContinuous_iff.mp
+    (CompactSpace.uniformContinuous_of_continuous p.continuous) (M.δ/2) (half_pos M.dpos)
+  obtain ⟨k,hk⟩ := eventually_atTop.mp (err_small.eventually (gt_mem_nhds hδ))
+  refine ⟨k,fun i hi v hv => ?_⟩
+  have hh := hv.1
+  refine ⟨⟨by omega,fun x hx => ?_⟩,by omega⟩
+  rw [Int.toNat_of_nonneg (by omega)]
+  exact h ((hv.2 ⟨x,hx⟩ 5).trans (hk (i+3) (by omega)))
+
+end Katznelson.ZeroCase.Clock
+end
+end
+
+/-! ## Covers.Poly -/
+
+/-! Section 21.5 with the window centered on the fifth power, taking its precision into account. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Lifting.Averaging.Positive
+open Finset
+open Set Filter Topology Function MeasureTheory Expressions Witness
+open TopologicalSpace
+
+open scoped ENNReal RealInnerProductSpace
+open Polynomial Degree Clock Weight Joining Hull Drive
+open ZeroCase.Clock ShortCover
+variable {Z : Process} {A : Set Z.Y} {F : List Poly}
+theorem send_five {X : Set ZeroCase.Ω} (C : ZeroCase.Record X)
+    (p : C(Spin,Spin)) (M : Margin) {P : Process → Prop}
+    (hm : Placement P (returns C)) (hp : P Z) (h : Z.Pos A)
+    (hi : ∃ c : ℝ, 0 < c ∧ Tendsto
+      (fun m => (block m).avg (fun n => Z.μ.real (events Z A F n))) atTop (𝓝 c)) (L : ℕ) :
+    ∃ t ∈ times C p M, L < t ∧ Z.Pos (events Z A F (t:ℤ)) := by
+  let w := product h (0::F)
+  obtain ⟨g,hh,hw⟩ := hm (κ:=Unit) (Y:=fun _ => Z) (fun _ => hp) (fun _ => w)
+  obtain ⟨c,hc,he⟩ := hi
+  have hl : Tendsto (fun m => (block m).avg (fun n => Z.μ.real (events Z A F n)))
+      atTop (𝓝 (Signal.value Z (g ()))) := by
+    refine ((Signal.value Z).continuous.tendsto _ |>.comp (hh ()).tendsto).congr'
+      (Eventually.of_forall fun m => ?_)
+    simp only [comp_apply,Weight.avg,map_sum,map_smul,w,measure]
+  rw [tendsto_nhds_unique he hl] at hc
+  obtain ⟨δ,hδ,hu⟩ := Metric.mem_nhds_iff.mp
+    ((Signal.value Z).continuous.continuousAt.preimage_mem_nhds (Ioi_mem_nhds hc))
+  obtain ⟨k,hk⟩ := late C p M
+  obtain ⟨α,ha,hb⟩ := hw 5 (L+k) δ hδ
+  obtain ⟨i,hp⟩ := selected (F:=F) (α:=α) h (hu (Metric.mem_ball.mpr (hb ())))
+  obtain ⟨v,hv,hv'⟩ := ha i
+  obtain ⟨hS,hT⟩ := hk (L+k) (by omega) v hv
+  refine ⟨_,hS,by omega,?_⟩
+  change 5+v = α.t i at hv'
+  rwa [Int.toNat_of_nonneg (by omega),hv']
+
+theorem near_five {X : Set ZeroCase.Ω} (C : ZeroCase.Record X)
+    (p : C(Spin,Spin)) (M : Margin) {F : List Poly} (hf : Near F) : Works (times C p M) F := by
+  intro Y τ hc hy T ht hd U ho hn L
+  let : MeasurableSpace Y := borel Y
+  let : BorelSpace Y := ⟨rfl⟩
+  have : Nonempty Y := hn.to_subtype.map Subtype.val
+  obtain ⟨μ,he⟩ := T.ergodic_exists
+  have hp : Host (measured he.1) := ⟨Y,τ,hc,hy,‹_›,‹_›,T,μ,he,ht,hd,rfl⟩
+  obtain ⟨J,h⟩ := realize (measured he.1)
+  have hu := positive_open ht he.1 ho hn
+  have hh := hf he ht hd J h U ho hn
+  obtain ⟨t,hS,hL,_,hv⟩ := send_five (F:=F) C p M (proposition21_1 (windows C)) hp hu
+    ⟨_,ENNReal.toReal_pos hh.ne' (measure_ne_top _ _),box_law hu h F⟩ L
+  obtain ⟨x,hx⟩ := nonempty_of_measure_ne_zero hv.ne'
+  exact ⟨t,hS,hL,x,hx⟩
+
+end Katznelson.Lifting.Averaging.Positive
+end
+end
+
+/-! ## Covers.Distal -/
+
+/-! Theorem C. One and the same set satisfies all clauses, with a four-translate witness. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Revised
+open Finset
+open Set Filter Topology Function MeasureTheory Expressions Witness
+open TopologicalSpace
+
+open Drive Hull Lifting Paper
+
+open ZeroCase ZeroCase.Clock ShortCover Lifting.Averaging Lifting.Averaging.Positive
+
+theorem paperC_four :
+    ∃ S : Set ℕ, 0 ∉ S ∧
+      (∀ Y, Mixture JoinedTower Y → AdmissibleReturns S Y) ∧
+      (∀ {X : Type} [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X]
+        (T : System X), T.Minimal → Distal T → OpenReturns S T) ∧
+      LinearPointwise S ∧ JointPointwise S ∧
+      (∀ F, Works S F ↔ JointRoot F) ∧ ZeroCase.Clock.CoveredObstruction S := by
+  obtain ⟨M⟩ := margin
+  obtain ⟨p,A,hA⟩ := ZeroCase.Clock.model M.dpos
+  obtain ⟨X,⟨C⟩,hX⟩ := build A (by rw [hA]; exact fun x hx => hx.1)
+  rw [hA] at hX
+  have hp := ZeroCase.Clock.admissible C p M
+  exact ⟨times C p M,fun h => (lt_irrefl 0) h.1,
+    fun Y h => hp Y (h.components.mono fun _ e => e.skew),fun _ => distal_open hp,
+    pointwise C p M,joint C p M,fun F =>
+      ⟨necessary,fun hf => near_five C p M (near_of_hit (jointly_intersective hf))⟩,
+    ZeroCase.Clock.obstruction C p M hX⟩
+
+end Katznelson.Revised
+end
+end
+
+/-! ## Covers.EntropyNumbers -/
+
+/-! Section 30 in the revised manuscript. The entropy conjecture remains open. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.TailBound
+open Lifting
+
+variable {Z : Process} {A : Set Z.Y}
+
+theorem proposition30_2 (ha : Z.Pos A) (n : ℕ) :
+    ∃ (Y : Process) (D : Set Y.Y), ZeroEntropy Y ∧ Y.Pos D ∧
+      ∀ I : Finset ℤ, 1 ≤ I.card → I.card ≤ n →
+        Y.μ (block Y D I) ≤ Z.μ (block Z A I) :=
+  proposition29_2 ha n
+
+end Katznelson.TailBound
+
+namespace Katznelson.Paper.Configurations
+/-- A statement, not a theorem or an axiom. -/
+def conjecture30_1 : Prop := conjecture29_1
+
+end Katznelson.Paper.Configurations
+end
+end
+
+/-! ## Covers.ExactWindows -/
+
+/-! Both identities (21.1) and (21.2) for the revised, observed windows. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.ZeroCase.Clock
+open Set Filter Topology Function MeasureTheory TopologicalSpace Spin
+open Sampler ShortCover Window NilBohr NilBohr.Alweiss NilBohr.Arithmetic
+open Lifting.Averaging
+
+variable {X : Set Ω} (C : Record X) (p : C(Spin,Spin)) (M : Margin)
+
+
+
+theorem subwindow (i : ℕ) : ∃ j ≥ i, returns C j ⊆ V C p M i := by
+  have he := mul_pos M.dpos (err_pos (i+3))
+  obtain ⟨δ,hδ,hu⟩ := Metric.uniformContinuous_iff.mp
+    (CompactSpace.uniformContinuous_of_continuous p.continuous) (M.δ * err (i+3)) he
+  obtain ⟨j,hj,hd⟩ := ((eventually_ge_atTop i).and
+    ((err_small.comp (tendsto_add_atTop_nat 3)).eventually (gt_mem_nhds hδ))).exists
+  refine ⟨j,hj,fun v hv => ⟨by have := hv.1; omega,?_⟩⟩
+  obtain ⟨x,hx,hw⟩ := (observable_max C p v).1
+  rw [hw]
+  have h := hv.2 ⟨x,hx⟩ 0
+  rw [zero_add] at h
+  exact hu (h.trans hd)
+
+theorem exact_windows : Windows (V C p M) where
+  anti := by
+    intro i j hij v hv
+    exact ⟨by have := hv.1; omega,hv.2.trans_le (mul_le_mul_of_nonneg_left
+      (pow_le_pow_of_le_one (by norm_num) (by norm_num) (by omega)) M.dpos.le)⟩
+  pos i v hv := by have := hv.1; omega
+  plus i v hv w hw := by
+    refine ⟨by have := hv.1; have := hw.1; omega, (subadd C p v w).trans_lt ?_⟩
+    apply (add_lt_add hv.2 hw.2).trans_le
+    rw [show i+1+3=i+3+1 by omega,err,pow_succ,err]
+    exact le_of_eq (by ring)
+  turn t := by
+    obtain ⟨b,hb,h⟩ := (windows C).turn t
+    choose j hj hs using subwindow C p M
+    have ht : Tendsto j atTop atTop := tendsto_atTop_mono hj tendsto_id
+    exact ⟨b ∘ j,fun i => hs i (hb _),h.comp ht⟩
+
+theorem equation21_2 (z : ℂ) (hz : ‖z‖ = 1) :
+    ∃ u : ℕ → ℤ, (∀ i, u i ∈ V C p M i) ∧
+      Tendsto (fun i => z^(1+u i)) atTop (𝓝 1) :=
+  (exact_windows C p M).complex_turn z hz
+
+end Katznelson.ZeroCase.Clock
+end
+end
+
+/-! ## Covers.Gauge -/
+
+/-! Realizing a prescribed central translation at a trial point of the Baire space. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Stack.Clock
+open Set TopologicalSpace Filter Topology Function
+open Hull Hull.Motion CentralShift DualGraph Drive
+open scoped Matrix.Norms.L2Operator Tower.Chain
+
+variable {n : ℕ}
+
+theorem stage (i : Fin n) (d : Token) :
+    ∃ ψ : Motion (X n), Tri ψ 0 ∧ ∀ b : ℕ, ∀ x : X n,
+    (((chart ψ).1 ^ b).home x).2 i = sign d ^ b * x.2 i := by
+  obtain ⟨m,hm,h⟩ := finite_order d
+  let v : ℤ → Fiber n := fun a => single i (sign d ^ a)
+  have hv : Periodic v m := by
+    intro a
+    simp only [v,zpow_add,zpow_natCast,h,mul_one]
+  let u := drum.lift m v
+  have hu : Continuous u := drum.lift_cont _ _
+  refine ⟨gauge hu,gauge_tri hu,fun b x => ?_⟩
+  obtain ⟨x,rfl⟩ := (gauge hu).home.surjective x
+  change ((tilt (gauge hu) (D n) ^ b).home _).2 i = _
+  rw [← tilt_pow,tilt_at,D_pow,drift_apply,gauge_apply,gauge_apply]
+  simp only [Pi.mul_apply]
+  unfold u
+  rw [read_word (by omega : 0 < m) hv]
+  simp only [Periods.lift,v,single_same,zpow_add,zpow_natCast]
+  rw [← mul_assoc,← pow_add,← pow_add,add_comm]
+
+end Katznelson.Stack.Clock
+end
+end
+
+/-! ## Covers.Window -/
+
+/-! Both versions of the covering number in Question 29.2. Only the bounds are assertions. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Set Filter Topology Function MeasureTheory TopologicalSpace
+
+def Permit (P : Set Profile) (C : Binary → Prop) : Prop :=
+  ∃ R : Set ℕ, 0 ∉ R ∧ Necessary R P ∧ ∃ Y : Binary,
+    Y.Avoids R ∧ Nonempty (P ≃ₜ Y.act.Boundary) ∧ C Y
+
+def loose (P : Set Profile) (n : ℕ) := Permit P (fun Y => Y.act.Cover n Y.one)
+
+def consecutive (P : Set Profile) (n : ℕ) :=
+  Permit P (fun Y => ∀ x : Y.states, ∃ i : Fin n, Y.act i.val x ∈ Y.one)
+
+variable {P : Set Profile} {n : ℕ}
+
+theorem arbitrary (h : consecutive P n) : loose P n := by
+  obtain ⟨R,h0,hR,Y,hY,e,h⟩ := h
+  exact ⟨R,h0,hR,Y,hY,e,fun j => (j.val:ℤ),h⟩
+
+theorem cons11 (hn : P.Nonempty) (hc : IsClosed P) : consecutive P 11 := by
+  obtain ⟨R,h0,hR,Y,hY,h,e⟩ := Tempo.complete P hn hc
+  exact ⟨R,h0,hR,Y,hY,e,h⟩
+
+theorem needed_bohr (hp : P.Nontrivial) {R : Set ℕ} (hr : Necessary R P) : Bohr R := by
+  apply Rotations.from_test
+  apply Rotations.tr_one
+  apply hr.test
+  rintro A ⟨f⟩ g
+  obtain ⟨x,hx,y,hy,hne⟩ := hp
+  exact hne (congrArg Subtype.val (g.injective (f.injective
+    (Subsingleton.elim (f (g ⟨x,hx⟩)) (f (g ⟨y,hy⟩))))))
+
+theorem at_least_four (hp : P.Nontrivial) (hc : loose P n) : 4 ≤ n := by
+  obtain ⟨R,_,hr,Y,hy,_,hv⟩ := hc
+  by_contra! hn
+  exact hy.2 ((Paper.three_cover Y.act (needed_bohr hp hr) (show n ≤ 3 by omega)).2 _ hv)
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.MinCover -/
+
+/-! Well-defined minima and the proved range of both covering numbers. No optimality assertion. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Set Filter Topology Function MeasureTheory TopologicalSpace
+
+def coverNumber (P : Set Profile) := sInf {n | loose P n}
+def consecutiveNumber (P : Set Profile) := sInf {n | consecutive P n}
+
+theorem range_cover {P : Set Profile} (hp : P.Nontrivial) (hc : IsClosed P) :
+    loose P (coverNumber P) ∧ consecutive P (consecutiveNumber P) ∧
+    4 ≤ coverNumber P ∧ coverNumber P ≤ consecutiveNumber P ∧ consecutiveNumber P ≤ 11 := by
+  have ht := cons11 hp.nonempty hc
+  have ha : loose P (coverNumber P) := Nat.sInf_mem (s:={n | loose P n}) ⟨11,arbitrary ht⟩
+  have hb : consecutive P (consecutiveNumber P) :=
+    Nat.sInf_mem (s:={n | consecutive P n}) ⟨11,ht⟩
+  exact ⟨ha,hb,at_least_four hp ha,Nat.sInf_le (s:={n | loose P n}) (arbitrary hb),
+    Nat.sInf_le (s:={n | consecutive P n}) ht⟩
+
+/-- Question 29.2 (one possible affirmative answer). Not a theorem. -/
+def UniformFour : Prop :=
+  ∀ P : Set Profile, P.Nonempty → IsClosed P → loose P 4
+
+/-- The consecutive version of the same question. -/
+def UniformFourConsecutive : Prop :=
+  ∀ P : Set Profile, P.Nonempty → IsClosed P → consecutive P 4
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.Wave -/
+
+/-! The top motion and its readout at the reserved slot. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Stack.Clock
+open Set TopologicalSpace Filter Topology Function
+open Hull Hull.Motion CentralShift DualGraph Drive
+open scoped Matrix.Norms.L2Operator Tower.Chain
+
+variable {n : ℕ}
+
+open ShortCover
+variable (i : Fin n) (M : Margin)
+abbrev Wave := DualGraph.Source (root 20) 5 M.δ
+
+def mark (p b : ℕ) : Token := Finsupp.single (p,0) (b:ℤ)
+
+def obs (W : Wave M) (x : X n) := W.w (x.2 i (W.p,0))
+
+theorem obs_cont (W : Wave M) : Continuous (obs i M W) :=
+  W.cont.comp ((continuous_apply (W.p,0)).comp ((continuous_apply i).comp continuous_snd))
+
+theorem marks (p b : ℕ) :
+    sign (mark p b) (p,0) = pivot (p+2)^b := by simp [sign,mark]
+
+theorem power (b : ℕ) : Spin.rot (b • root 20) = R ^ b := by
+  induction b with
+  | zero => simp
+  | succ b ih => rw [succ_nsmul,Spin.rot_add,ih,pow_succ,R]
+
+theorem wave (W : Wave M) (b : ℕ) (hb : b ≤ 5) (x : Twin (W.p+2)) :
+    dist (W.w (pivot (W.p+2)^b * x)) (R^b * W.w x) < M.δ := by
+  simpa only [pow_zero,inv_one,mul_one,zero_smul,sub_zero,power] using
+    W.ok 0 b (by decide) hb x
+
+theorem target (W : Wave M) (x : X n) :
+    dist (obs i M W ((J i (mark W.p 5)).home x)) (R^5 * obs i M W x) < M.δ := by
+  simp only [obs,J,L_apply,key,Pi.mul_apply,single_same,marks]
+  exact wave M W 5 le_rfl _
+
+end Katznelson.Stack.Clock
+end
+end
+
+/-! ## Covers.Trial -/
+
+/-! The short-motion condition is open and is attained at a gauge. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Stack.Clock
+open Set TopologicalSpace Filter Topology Function
+open Hull Hull.Motion CentralShift DualGraph Drive
+open scoped Matrix.Norms.L2Operator Tower.Chain
+
+variable {n : ℕ}
+
+open ShortCover
+
+variable (i : Fin n) (M : Margin) (W : Wave M)
+
+theorem close (b : ℕ) (g : Motion (X n))
+    (h : ∀ x, dist (obs i M W (g.home x)) (R^b * obs i M W x) < M.δ) :
+    ∀ᶠ v in 𝓝 g, ∀ x, dist (obs i M W (v.home x)) (R^b * obs i M W x) < M.δ := by
+  have hc : Continuous (fun p : Motion (X n) × X n =>
+      dist (obs i M W (p.1.home p.2)) (R^b * obs i M W p.2)) :=
+    ((obs_cont i M W).comp (eval_cont continuous_fst continuous_snd)).dist
+      (continuous_const.mul ((obs_cont i M W).comp continuous_snd))
+  exact tube hc h
+
+theorem to_pow (g : Motion (X n)) (b : ℕ) (x : X n) :
+    g.home^[b] x = (g^b).home x := by
+  rw [← Paper.at_nat]
+  exact run_nat g b x
+
+theorem trial_point :
+    ∃ ψ : Motion (X n), Tri ψ 0 ∧ ∀ᶠ c in 𝓝 (chart ψ), Short c.1.home (obs i M W) M.δ := by
+  obtain ⟨ψ,hψ,h⟩ := stage i (mark W.p 1)
+  refine ⟨ψ,hψ, eventually_all.mpr (fun b => ?_)⟩
+  have ht (x : X n) :
+      dist (obs i M W ((((chart ψ).1)^b.val).home x))
+        (R^b.val * obs i M W x) < M.δ := by
+    simp only [obs,h,Pi.mul_apply,Pi.pow_apply,marks,pow_one]
+    exact wave M W b.val (by omega) _
+  have he := ((continuous_fst.pow b.val).tendsto (chart ψ)).eventually
+    (close i M W b.val _ ht)
+  exact he.mono (fun y hy x => by rw [to_pow]; exact hy x)
+
+end Katznelson.Stack.Clock
+end
+end
+
+/-! ## Covers.Select -/
+
+/-! Choosing a loaded limit inside any prescribed open condition. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Stack.Clock
+open Set TopologicalSpace Filter Topology Function
+open Hull Hull.Motion CentralShift DualGraph Drive
+open scoped Matrix.Norms.L2Operator Tower.Chain
+
+variable {n : ℕ}
+
+theorem select {i : Fin n} (hi : i.val+1 = n) (d : Token)
+    {ψ : Motion (X n)} (hψ : Tri ψ 0) {P : State n → Prop}
+    (hP : ∀ᶠ x in 𝓝 (chart ψ), P x) :
+    ∃ c : State n, Loaded c ∧ c.2 (i,d) = J i d ∧ P c := by
+  let A := {c : State n | Loaded c ∧ c.2 (i,d) = J i d}
+  have h : ∀ᶠ c in genericF n, ∀ j : Fin n, j.val+1 = n → c.2 (j,stop) = J j stop :=
+    eventually_countable_forall.mpr fun j =>
+      eventually_countable_forall.mpr fun hj => final_fixed hj stop
+  have ha : A ∈ genericF n := by
+    change ∀ᶠ c in genericF n, c ∈ A
+    filter_upwards [triangular n,all_tests n,law n,demands n,h,final_fixed hi d]
+      with c hc ht hl hh hf he
+    exact ⟨⟨rank hc,strict hc ht,hl,hh,hf⟩,he⟩
+  have hd : Dense (((↑) : Space n → State n) ⁻¹' A) := dense_of_mem_residual ha
+  let y : Space n := ⟨chart ψ,subset_closure ⟨ψ,hψ,rfl⟩⟩
+  have H : ∀ᶠ z in 𝓝 y, P z.val := (continuous_subtype_val.tendsto y).eventually hP
+  obtain ⟨c,hc,ha'⟩ := mem_closure_iff_nhds.mp (hd y) _ H
+  exact ⟨c.val,ha'.1,ha'.2,hc⟩
+
+end Katznelson.Stack.Clock
+end
+end
+
+/-! ## Covers.Rank -/
+
+/-! The times (14.1) in the new version, with a four-translate witness. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Stack.Clock
+open Set TopologicalSpace Filter Topology Function
+open Hull Hull.Motion CentralShift DualGraph Drive
+open scoped Matrix.Norms.L2Operator Tower.Chain
+
+variable {n : ℕ}
+
+open ShortCover Lifting MeasureTheory Revised Paper
+
+def times (i : Fin n) (M : Margin) (W : Wave M) (g : Motion (X n)) :=
+  {t : ℕ | 0 < t ∧ ∀ x, dist (obs i M W ((g^t).home x)) (R^5 * obs i M W x) < M.δ}
+
+theorem construction (i : Fin n) (hi : i.val+1 = n) (M : Margin) (W : Wave M) :
+    ∃ c : State n, Loaded c ∧ Captures (times i M W c.1) c.1 (c.2 (i,mark W.p 5)) ∧
+      ∃ U, FourOpen c.1.home (times i M W c.1) U := by
+  obtain ⟨ψ,hψ,h⟩ := trial_point i M W
+  obtain ⟨c,hc,he,hs⟩ := select hi (mark W.p 5) hψ h
+  refine ⟨c,hc,?_,_,lemma14_1 M (obs_cont i M W) hs ?_⟩
+  · rw [he]
+    exact ⟨_,close i M W 5 _ (target i M W),fun _ ht hh => ⟨ht,hh⟩⟩
+  intro t ht x
+  rw [to_pow]
+  exact ht.2 x
+
+def CoveredRank (n : ℕ) (D : Set ℕ) : Prop :=
+  ∃ (X : Type) (_ : TopologicalSpace X) (_ : CompactSpace X) (_ : MetrizableSpace X)
+    (_ : MeasurableSpace X) (_ : BorelSpace X)
+    (T : X ≃ₜ X) (U : Set X) (μ : ProbabilityMeasure X)
+    (he : (action T).ErgodicLaw μ),
+    Strict T ∧ Distal (action T) ∧ ExactRank (n+1) (action T) ∧
+      FourOpen T D U ∧ Ergodic T (μ:Measure X) ∧
+      CompactHeight (n+1) (measured he.1) ∧ ¬ Mixture (FiniteRank n) (measured he.1)
+
+theorem paperB {n : ℕ} (hn : 0 < n) :
+    ∃ D : Set ℕ, 0 ∉ D ∧
+      (∀ Y, Mixture (FiniteRank n) Y → AdmissibleReturns D Y) ∧
+      (∀ {X : Type} [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X]
+        (T : System X), T.Minimal → RankLE n T → OpenReturns D T) ∧
+      CoveredRank n D := by
+  obtain ⟨M⟩ := margin
+  obtain ⟨W⟩ := DualGraph.source (1/((20:ℕ):ℝ)) 5 M.dpos
+  let i : Fin n := ⟨n-1,by omega⟩
+  have hi : i.val+1 = n := by change n-1+1 = n; omega
+  obtain ⟨c,hc,h,U,hU⟩ := construction i hi M W
+  let R' := times i M W c.1
+  have ht : TopTests n R' := by
+    intro Y τ _ _ S hs
+    let _ := metrizableSpaceMetric Y
+    exact link_returns (hc.rank_link hn hs i hi.ge _) h
+  obtain ⟨ho,hu,hcover,hmiss⟩ := hU
+  have hm : ¬ (Run c.1).Recurrent R' := by
+    intro hh
+    obtain ⟨l,hl,_,hne⟩ := (Paper.returns_iff _ _ _).mp (hh _ ho hu)
+    exact hne.ne_empty (hmiss _ hl)
+  have hp : ∀ Y, ByComponents (SkewRank n) Y → AdmissibleReturns R' Y := by
+    intro Y
+    apply component_transfer
+    rintro Z ⟨m,hm,he⟩
+    exact admissible_of_good h (hc.skew_good he i (by omega) _)
+  have hr : ExactRank (n+1) (Run c.1) :=
+    ⟨hc.rank_bound,fun _ he => hm (ht.recurrent he)⟩
+  obtain ⟨ν,he⟩ := (Run c.1).ergodic_exists
+  have hmin := (Paper.minimal_iff _).mpr hc.strict.1
+  exact ⟨R',fun hh => (lt_irrefl 0) hh.1,
+    fun Y hy => hp Y (hy.components.mono fun _ e => e.skew),fun _ => finite_open hp,
+    X n,inferInstance,inferInstance,inferInstance,inferInstance,inferInstance,
+    c.1.home,U,ν,he,hc.strict,rank_distal hr.1,hr,⟨ho,hu,hcover,hmiss⟩,
+    (Paper.ergodic_iff _ _).mp he,compact_height hr.1 hmin he,fun hx =>
+    hm (open_of_returns hmin (hp _ (hx.components.mono fun _ e => e.skew)))⟩
+
+end Katznelson.Stack.Clock
+end
+end
+
+/-! ## Covers.RankFormula -/
+
+/-! Passing from pointwise strict inequalities to the uniform supremum in (14.1). -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Stack.Clock
+open Set TopologicalSpace Filter Topology Function
+open Hull Hull.Motion CentralShift DualGraph Drive
+open scoped Matrix.Norms.L2Operator Tower.Chain
+
+variable {n : ℕ}
+
+open ShortCover Lifting MeasureTheory Revised Paper
+
+theorem equation14_1 (i : Fin n) (M : Margin) (W : Wave M) (g : Motion (X n)) :
+    times i M W g = {t : ℕ | 0 < t ∧
+      sSup (Set.range fun x => dist (obs i M W (g.home^[t] x))
+        (R^5 * obs i M W x)) < M.δ} := by
+  ext t
+  refine and_congr_right fun _ => ?_
+  simp only [to_pow]
+  let f := fun x => dist (obs i M W ((g^t).home x)) (R^5 * obs i M W x)
+  have hc : Continuous f := ((obs_cont i M W).comp (g^t).home.continuous).dist
+    (continuous_const.mul (obs_cont i M W))
+  obtain ⟨u,_,hu⟩ := isCompact_univ.exists_isMaxOn (Set.univ_nonempty (α:=X n)) hc.continuousOn
+  have he : sSup (Set.range f) = f u := by
+    apply IsGreatest.csSup_eq
+    refine ⟨⟨u,rfl⟩,?_⟩
+    rintro _ ⟨x,rfl⟩
+    exact hu (Set.mem_univ x)
+  change (∀ x, f x < M.δ) ↔ sSup (Set.range f) < M.δ
+  rw [he]
+  exact ⟨fun h => h u,fun h x => lt_of_le_of_lt (hu (Set.mem_univ x)) h⟩
+
+end Katznelson.Stack.Clock
+end
+end
+
+/-! ## Covers.Restrict -/
+
+/-! Forcing with separate budgets and arbitrary dilation, in the original system. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven
+open Function MeasureTheory Filter Topology Set TopologicalSpace
+open scoped ENNReal
+
+variable {D : ℕ → Archive} {L : ℕ → ℕ} {p : Profile}
+    {ε : ℕ → ℕ → ℝ≥0∞}
+    {X : Type} [TopologicalSpace X] [MeasurableSpace X] [BorelSpace X]
+    [MetrizableSpace X] [CompactSpace X] [Nonempty X]
+
+theorem ChartsAt.test {T : System X} (hd : ChartsAt D L ε p)
+    (hf : ∀ u, ∑' i, ε u i ≠ ∞)
+    {E : ℕ → ℕ → Set X} (ho : ∀ j i, IsOpen (E j i)) (ha : Avoids D L p T E) :
+    ∃ μ, T.ErgodicLaw μ ∧ ∀ j, Tendsto (fun i => (μ : Measure X) (E j i)) atTop (𝓝 0) := by
+  obtain ⟨w⟩ := ‹Nonempty X›
+  have get (n : ℕ) : ∃ ρ : ProbabilityMeasure X, ∀ j ≤ n, ∀ i ≤ n,
+      (T.orbitLaw ρ n : Measure X) (E j i) ≤ ε (Nat.unpair j).1 i := by
+    obtain ⟨η,d,h⟩ := hd (n+1) (by omega)
+    exact d.start_by h T w E ha
+  choose ρ hρ using get
+  obtain ⟨limit,hi,φ,hφ,hw⟩ := T.weak_limit ρ
+  apply separate_tests (η := fun j => ε (Nat.unpair j).1) ho (fun _ => hf _) hi
+  intro j i
+  apply (ProbabilityMeasure.le_liminf_measure_open_of_tendsto hw (ho j i)).trans
+  refine liminf_le_of_frequently_le ?_
+  exact Eventually.frequently ((hφ.tendsto_atTop.eventually (eventually_ge_atTop (max j i))).mono
+    (fun n hn => hρ (φ n) j ((le_max_left _ _).trans hn) i ((le_max_right _ _).trans hn)))
+
+theorem proposition22_2 (hd : ChartsAt D L ε p) (hf : ∀ u, ∑' i, ε u i ≠ ∞)
+    (T : System X) (H : ℕ) :
+    ∃ μ, T.ErgodicLaw μ ∧ Good (spread H D) T (gaps H L) p μ := by
+  obtain ⟨b⟩ := rectangles X
+  let E (j : ℕ) := bad (spread H D (Nat.unpair j).1) T p (gaps H L) b (Nat.unpair j).2
+  obtain ⟨μ,he,ht⟩ := (hd.expand H).test hf (T := T) (E := E)
+    (fun j => bad_open _ T p (gaps H L) b _) (fun j => bad_avoids _ T p (gaps H L) b _)
+  refine ⟨μ,he,fun u => supports _ T p (gaps H L) b fun j => ?_⟩
+  simpa only [E,Nat.unpair_pair] using ht (Nat.pair u j)
+
+end Katznelson.Eleven
+end
+end
+
+/-! ## Covers.SameWindow -/
+
+/-! All five estimates of Section 19 for the same observed words and final return set, including the strict fifth-power threshold. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.ZeroCase.Clock
+open Set Filter Topology Function MeasureTheory TopologicalSpace Spin
+open Sampler ShortCover Window NilBohr NilBohr.Alweiss NilBohr.Arithmetic
+open Lifting.Averaging
+
+variable {X : Set Ω} (C : Record X) (p : C(Spin,Spin)) (M : Margin)
+
+open Lifting Revised Paper Dynamics Sections Drive Lifting.Averaging.Positive
+
+def Estimates (E : ℕ → Set ℕ) :=
+    (∀ x ∈ X, ∀ i : Fin 6, dist (p (x (i.val:ℤ))) (ShortCover.R^i.val * p (x 0)) < M.δ/2) ∧
+    (∀ j, (E j).Finite ∧ (E j).Nonempty ∧ ∀ d ∈ E j, 0 < d) ∧
+    Tendsto (fun j => sInf (E j)) atTop atTop ∧
+    Tendsto (fun j => sSup ((fun d : ℕ => delta C p (d-1:ℤ)) '' E j)) atTop (𝓝 0) ∧
+    (∀ j : ℕ, ∀ β : Fin j → UnitAddCircle, ∃ d ∈ E j, ‖d • β‖ < (1/2:ℝ)^j) ∧
+    (∀ W ∈ arithmeticFilter, ∀ᶠ j in atTop, (E j ∩ W).Nonempty) ∧
+    times C p M = {t : ℕ | 0 < t ∧ delta C p (t-5:ℤ) < M.δ/2}
+
+theorem equations (h : X ⊆ field p M.δ) : Estimates C p M (D C) :=
+  ⟨fun _ hx i => Set.mem_iInter.mp (h hx).2 i, (Window.equations C).2.1,
+    Window.first C,window_limit C p,Window.rotation C,fun _ hw => Window.nil C hw,revised_set C p M⟩
+
+theorem same_window :
+    ∃ (X : Set Ω) (C : Record X) (p : C(Spin,Spin)) (M : Margin) (E : ℕ → Set ℕ)
+      (μ : ProbabilityMeasure X) (U : Set X),
+      Estimates C p M E ∧
+      (∀ Y, ByComponents SkewTower Y → AdmissibleReturns (times C p M) Y) ∧
+      (∀ {Z : Type} [TopologicalSpace Z] [CompactSpace Z] [MetrizableSpace Z]
+        (T : System Z), T.Minimal → Distal T → OpenReturns (times C p M) T) ∧
+      LinearPointwise (times C p M) ∧ JointPointwise (times C p M) ∧
+      (∀ F, Works (times C p M) F ↔ JointRoot F) ∧
+      Strict (C.T.homeo 1) ∧ Rigid (C.T 1) ∧ C.T.ErgodicLaw μ ∧
+      WeakMix (C.T 1) (μ : Measure X) ∧
+      Ergodic (Prod.map (C.T 1) (C.T 1)) ((μ : Measure X).prod (μ : Measure X)) ∧
+      coverEntropy (C.T 1) Set.univ = 0 ∧ FourOpen (C.T.homeo 1) (times C p M) U := by
+  obtain ⟨M⟩ := margin
+  obtain ⟨p,A,hA⟩ := model M.dpos
+  obtain ⟨X,⟨C⟩,h⟩ := build A (by rw [hA]; exact fun x hx => hx.1)
+  rw [hA] at h
+  have : CompactSpace X := isCompact_iff_compactSpace.mp C.closed.isCompact
+  have : Nonempty X := C.nonempty.to_subtype
+  obtain ⟨μ,hμ⟩ := C.T.ergodic_exists
+  have hc : Continuous (observe (X:=X) p) :=
+    p.continuous.comp ((continuous_apply (0:ℤ)).comp continuous_subtype_val)
+  have hU := lemma14_1 M hc (short C p M h) (avoids C p M h)
+  have hp := admissible C p M
+  exact ⟨X,C,p,M,D C,μ,_,equations C p M h,hp,fun _ => distal_open hp,
+    pointwise C p M,joint C p M,fun F =>
+      ⟨necessary,fun hf => near_five C p M (near_of_hit (jointly_intersective hf))⟩,
+    strict_of_system _ C.minimal C.unique,C.rigidity,hμ,C.weak hμ.1,
+    square C hμ,zero_of_rigid (C.T.cont 1) C.rigidity,hU⟩
+
+end Katznelson.ZeroCase.Clock
+end
+end
+
+/-! ## Covers.Sharp -/
+
+/-! Optimality for Theorems B and C, allowing arbitrary signed translates. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.ShortCover
+open Set Drive Rotations Lifting TopologicalSpace
+
+theorem point_rank (n : ℕ) : RankLE n pointAction := by
+  induction n with
+  | zero => rw [RankLE]; infer_instance
+  | succ n ih =>
+    rw [RankLE]
+    exact ⟨Unit,inferInstance,inferInstance,inferInstance,pointAction,id,
+      ⟨continuous_id,Function.surjective_id,fun _ _ => rfl,fun _ _ => 0,
+        ⟨continuous_const.continuousOn,fun _ => rfl,fun _ _ h e => (e h).elim,
+          fun _ _ _ => rfl,fun _ _ _ _ _ => by simp,fun _ _ _ _ => rfl⟩⟩,ih⟩
+
+theorem torus_rank {n : ℕ} (hn : 0 < n) {d : ℕ} (a : Fin d → Torus) :
+    RankLE n (byStep (generator a)) := by
+  cases n with
+  | zero => omega
+  | succ n =>
+    rw [RankLE]
+    refine ⟨Unit,inferInstance,inferInstance,inferInstance,pointAction,fun _ => (),
+      ⟨continuous_const,fun _ => ⟨0,rfl⟩,fun _ _ => rfl,dist,
+        ⟨(continuous_fst.dist continuous_snd).continuousOn,fun _ => dist_self _,
+          fun _ _ _ h => dist_pos.mpr h,fun _ _ _ => dist_comm _ _,
+          fun _ _ _ _ _ => dist_triangle _ _ _,?_⟩⟩,point_rank n⟩
+    intro i x y _
+    change dist (i • generator a + x) (i • generator a + y) = _
+    rw [dist_add_left]
+
+variable {R : Set ℕ}
+
+theorem bohr_of_rank {n : ℕ} (hn : 0 < n)
+    (h : ∀ {X : Type} [TopologicalSpace X] [CompactSpace X] [MetrizableSpace X]
+      (T : System X), T.Minimal → RankLE n T → OpenReturns R T) : Bohr R := by
+  apply from_test
+  intro d _ a U ho hu
+  let _ : CompactSpace (carrier a) := compact a
+  obtain ⟨t,ht,hp,x,hx,hq⟩ := h _ (dense_minimal (generates a)) (torus_rank hn a)
+    U ho hu 1 (fun _ => id) (fun _ => Witness.Admissible.var) 0
+  exact ⟨t,ht,hp,x,hx,hq 0⟩
+
+variable {X : Type} [TopologicalSpace X] [Nonempty X] {T : System X} {U : Set X} {q : ℕ}
+
+theorem optimalB {n : ℕ} (hn : 0 < n)
+    (h : ∀ {Y : Type} [TopologicalSpace Y] [CompactSpace Y] [MetrizableSpace Y]
+      (S : System Y), S.Minimal → RankLE n S → OpenReturns R S)
+    (hm : ¬ T.Returns R U) (hc : T.Cover q U) : 4 ≤ q := by
+  by_contra! hq
+  exact hm ((Paper.three_cover T (bohr_of_rank hn h) (show q ≤ 3 by omega)).2 U hc)
+
+theorem optimalC
+    (h : ∀ {Y : Type} [TopologicalSpace Y] [CompactSpace Y] [MetrizableSpace Y]
+      (S : System Y), S.Minimal → Distal S → OpenReturns R S)
+    (hm : ¬ T.Returns R U) (hc : T.Cover q U) : 4 ≤ q :=
+  optimalB (n:=1) Nat.zero_lt_one (fun S he hr => h S he (rank_distal hr)) hm hc
+
+end Katznelson.ShortCover
+end
+end
+
+/-! ## Covers.Singleton -/
+
+/-! Two consecutive translates suffice in the singleton case, by the alternating factor. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Reading
+open MeasureTheory Set Filter Topology TopologicalSpace
+
+theorem odd_two (S : Set Profile) (hne : S.Nonempty) (hs : S.Subsingleton) :
+    Eleven.consecutive S 2 := by
+  obtain ⟨Y,he,⟨π⟩⟩ := binary_factor alt_minimal
+    ⟨isClosed_discrete _,isOpen_discrete _⟩ (singleton_nonempty _) alt_no
+  refine ⟨odds,by simp [odds],?_,Y,he,?_,?_⟩
+  · intro X τ c m a b ne T _ _
+    obtain ⟨μ,hμ⟩ := T.ergodic_exists
+    exact ⟨⟨fun _ => ⟨μ,hμ⟩,fun x y _ => Subtype.ext (hs x.property y.property)⟩⟩
+  case refine_3 =>
+    intro y
+    obtain ⟨w,hw⟩ := he.1
+    obtain ⟨j,rfl⟩ := π.onto w
+    obtain ⟨b,rfl⟩ := π.onto y
+    have reach : ∃ i : Fin 2, alternating i.val b = j := by
+      cases j <;> cases b
+      · exact ⟨0,rfl⟩
+      · exact ⟨1,rfl⟩
+      · exact ⟨1,rfl⟩
+      · exact ⟨0,rfl⟩
+    obtain ⟨i,rfl⟩ := reach
+    exact ⟨i,by rwa [← π.intertwine]⟩
+  obtain ⟨p,hp⟩ := hne
+  obtain ⟨μ,hμ⟩ := alternating.ergodic_exists
+  refine ⟨{
+    toFun := fun _ => ⟨_,π.ergodic hμ⟩
+    invFun := fun _ => ⟨p,hp⟩
+    left_inv := fun q => Subtype.ext (hs hp q.property)
+    right_inv := ?_
+    continuous_toFun := continuous_const
+    continuous_invFun := continuous_const }⟩
+  intro ν
+  obtain ⟨ρ,hρ,hν⟩ := π.lift_invariant (ν:=ν.val) ν.property.1
+  rw [finite_unique _ alt_minimal hμ hρ] at hν
+  exact Subtype.ext hν
+
+end Katznelson.Reading
+end
+end
+
+/-! ## Covers.ThreeApplications -/
+
+/-! Corollary 29.1, with the eleven consecutive translates on each specific witness. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Examples
+open Filter Topology Eleven.Tempo
+
+theorem corollary29_1 :
+    (∀ n : ℕ, 0 < n →
+      ∃ R : Set ℕ, 0 ∉ R ∧
+        TRn n R ∧ ¬ TRn (n+1) R ∧
+        ∃ Y : Binary, IsClopen Y.one ∧ Y.Avoids R ∧ ElevenHits Y ∧ Nonempty (Fin (n+1) ≃ Y.act.Boundary)) ∧
+    (∃ R : Set ℕ, 0 ∉ R ∧
+        TRfin R ∧ ¬ TRcount R ∧
+        ∃ Y : Binary, IsClopen Y.one ∧ Y.Avoids R ∧ ElevenHits Y ∧ ∃ e : ℕ ≃ Y.act.Boundary,
+          Tendsto e atTop (𝓝 (e 0))) ∧
+    (∃ R : Set ℕ, 0 ∉ R ∧
+        TRcount R ∧ ¬ TopRec R ∧
+        HasContinuumWitnesses R ∧
+        ∃ Y : Binary, IsClopen Y.one ∧ Y.Avoids R ∧ ElevenHits Y ∧ Nonempty (Profile ≃ₜ Y.act.Boundary)) := by
+  refine ⟨?_,?_,?_⟩
+  · intro n _
+    obtain ⟨R,h0,hg,hb,Y,hY⟩ := bounded_finite n
+    exact ⟨R,h0,hg,hb,Y,Y.clopen,hY⟩
+  · obtain ⟨R,h0,hg,hb,Y,hY⟩ := bounded_limit
+    exact ⟨R,h0,hg,hb,Y,Y.clopen,hY⟩
+  obtain ⟨R,h0,hg,hb,hc,Y,hY⟩ := bounded_all
+  exact ⟨R,h0,hg,hb,hc,Y,Y.clopen,hY⟩
+
+end Katznelson.Examples
+end
+end
+
+/-! ## Covers.UpperWord -/
+
+/-! Quotient increments from higher places are even, with no assumption on the starting integer. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.FourCopies
+
+namespace Walk
+variable {P : Radices} (w : Walk P)
+
+theorem upper (i k : ℕ) : ∃ b : ℤ, 2 ∣ b ∧
+    w.lower (i+k) = w.lower i + P.place i * b := by
+  induction k generalizing i with
+  | zero => exact ⟨0,dvd_zero _,by simp⟩
+  | succ k ih =>
+    obtain ⟨b,_,h⟩ := ih (i+1)
+    refine ⟨w.a i + P.v i * (w.e i + P.Q i * (P.F i * b)),
+      dvd_add (w.evenLow i) (dvd_mul_of_dvd_right
+        (dvd_add (w.evenHigh i) (dvd_mul_of_dvd_left (P.parity i) _)) _),?_⟩
+    rw [show i+(k+1) = i+1+k by omega,h,lower,Radices.place]
+    ring
+
+theorem cut {i t : ℕ} (hi : i < t) : ∃ b : ℤ, 2 ∣ b ∧
+    w.lower t = w.lower i + P.place i *
+      (w.a i + P.v i * (w.e i + P.Q i * (P.F i * b))) := by
+  obtain ⟨b,hb,h⟩ := w.upper (i+1) (t-(i+1))
+  refine ⟨b,hb,?_⟩
+  rw [show i+1+(t-(i+1)) = t by omega,lower,Radices.place] at h
+  rw [h]
+  ring
+
+end Walk
+
+end Katznelson.FourCopies
+end
+end
+
+/-! ## Covers.WordBound -/
+
+/-! Finite words: a uniform comparison at every rank, for both signs and every integer origin. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.FourCopies
+
+namespace Walk
+variable {P : Radices} (w : Walk P)
+
+/-- The coefficient above each rank is independent of n. The congruence
+for high labels holds modulo Q itself, hence modulo every divisor of Q.
+The matched quotient labels differ by exactly b, not just modulo one mask. -/
+theorem all_ranks (t : ℕ) : ∀ i < t, ∃ b : ℤ, 2 ∣ b ∧
+    w.lower t = w.lower i + P.place i *
+      (w.a i + P.v i * (w.e i + P.Q i * (P.F i * b))) ∧
+    ∀ n : ℤ, let z := n / P.place i
+             let z' := (n + w.lower t) / P.place i
+             dist (phase (P.m i) (lo (P.v i) z'))
+               (phase (P.m i) (lo (P.v i) z) + phase (P.m i) (w.a i)) ≤ 1/(P.m i:ℝ) ∧
+             (∃ j : ℤ, |j| ≤ 1 ∧ P.F i ∣ slot (P.v i) (P.Q i) (P.F i) z' -
+               (slot (P.v i) (P.Q i) (P.F i) z + j)) ∧
+             ∀ u v, Matched (P.ramp i) (P.v i) (P.Q i) z z' (w.e i) b u v := by
+  intro i hi
+  obtain ⟨b,hb,h⟩ := w.cut hi
+  have hv := P.hv i
+  have hp : 0 ≤ P.ε i := le_trans (by positivity) (w.budget i)
+  exact ⟨b,hb,h,fun n => lemma25_1 (n:=n) (P.ramp i) hp (P.pos i) hv
+    (P.hQ i) (P.hF i) (P.hm i) (P.hd i) (w.low i) (w.high i) (w.limited i)
+    (w.evenHigh i) hb (P.parity i) (w.budget i) (congrArg (n + ·) h)⟩
+
+end Walk
+
+end Katznelson.FourCopies
+end
+end
+
+/-! ## Covers.Words -/
+
+/-! A binary formulation at every integer origin, with the same cylinder for both clauses. -/
+@[expose] public section
+noncomputable section
+namespace Katznelson.Eleven.Tempo
+open Set
+
+theorem words (Y : Binary) {R : Set ℕ} (h0 : 0 ∉ R) :
+    Y.Avoids R ∧ ElevenHits Y ↔
+    ∀ x : Y.states, ∀ n : ℤ, (∃ i : Fin 11, x.val (n+i.val) = true) ∧
+      (∀ r ∈ R, x.val n = true → x.val (n+(r:ℤ)) = false) := by
+  constructor
+  · rintro ⟨ha,he⟩ x n
+    obtain ⟨i,hi⟩ := he (Y.act n x)
+    change x.val (0 + (i.val:ℤ) + n) = true at hi
+    refine ⟨⟨i,by rwa [zero_add,add_comm] at hi⟩,?_⟩
+    intro r hr hx
+    cases hh : x.val (n + (r:ℤ)) with
+    | false => rfl
+    | true =>
+      exfalso
+      apply ha.2
+      refine ⟨r,hr,Nat.pos_of_ne_zero (fun e => h0 (e ▸ hr)),Y.act n x,?_,?_⟩
+      · change x.val (0+n) = true
+        rwa [zero_add]
+      change x.val (0+(r:ℤ)+n) = true
+      rwa [zero_add,add_comm]
+  intro h
+  have he : ElevenHits Y := by
+    intro x
+    obtain ⟨i,hi⟩ := (h x 0).1
+    exact ⟨i,hi⟩
+  refine ⟨⟨?_,?_⟩,he⟩
+  · obtain ⟨i,hi⟩ := he (Classical.arbitrary _)
+    exact ⟨_,hi⟩
+  rintro ⟨r,hr,_,x,hx,hy⟩
+  change x.val (0+(r:ℤ)) = true at hy
+  rw [(h x 0).2 r hr hx] at hy
+  contradiction
+
+end Katznelson.Eleven.Tempo
+end
 end
 
 /-! ## Palomar.Solution -/
@@ -161677,14 +174697,14 @@ theorem budget : Budget := fun _ _ _ _ [_] hk hd hm _ ha =>
 and the two consequences for the same construction in Section 13. -/
 theorem articleA : ArticleA := Revised.fullA
 
-/-- Theorem B, one set at each positive rank. -/
-theorem articleB : ArticleB := fun _ h => Revised.paperB h
+/-- Theorem B, one set at each positive rank and four consecutive translates. -/
+theorem articleB : ArticleB := fun _ h => Stack.Clock.paperB h
 
-/-- Theorem C, with the pointwise and measurable conclusions on one S. -/
-theorem articleC : ArticleC := Revised.paperC
+/-- Theorem C, with the pointwise, measurable and four-cover conclusions on one S. -/
+theorem articleC : ArticleC := Revised.paperC_four
 
-/-- Theorem D: injection in one direction, homeomorphism for the example. -/
-theorem articleD : ArticleD := Revised.theoremD
+/-- Theorem D: injection in one direction, homeomorphism and an eleven-cover for the example. -/
+theorem articleD : ArticleD := Revised.paperD_eleven
 
 end Katznelson.Submission
 end
