@@ -95,4 +95,13 @@ The certificate covers all numbered theorems, lemmas, and propositions, plus Cor
 - [Verification record](Interval%20exchanges%20with%20and%20without%20flips%20-%20spectral%20disjointness%20from%20strong%20mixing/VERIFICATION.md)
 - [Palomar modular snapshot](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/2afa1ceb771bcbdffebae5da46c4e45f6b329e34) · `2afa1ceb771bcbdffebae5da46c4e45f6b329e34`
 
+## Multipliers and disjointness from light mixing
+
+**Lean certificates for all 29 numbered results.** The proofs cover support-factor duality, the Gaussian separation of light and mild mixing, finite extensions and the sharp degree bound. The examples include Chacon transformations, interval exchanges and special flows. The coverage guide identifies external hypotheses in the further applications.
+
+- [Lean Pool / Palomar project and coverage guide](Multipliers%20and%20Disjointness%20from%20Light%20Mixing/LeanPool-Palomar/README.md)
+- [Standalone source and reader guide](Multipliers%20and%20Disjointness%20from%20Light%20Mixing/Standalone/)
+- [Verification record](Multipliers%20and%20Disjointness%20from%20Light%20Mixing/VERIFICATION.md)
+- [Palomar modular snapshot](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/b9b26eda3ad4626088f5bdadde49d307bf4bad3a) · `b9b26eda3ad4626088f5bdadde49d307bf4bad3a`
+
 The Lean certificate files are available under [Apache-2.0](LICENSE).
