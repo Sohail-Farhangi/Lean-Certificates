@@ -1,0 +1,173 @@
+version: v0.4
+
+project:
+  name: "Sharp s-nice recurrence without the van der Corput property"
+  description: >-
+    Exact thresholds for nice recurrence, optimal Fourier atoms, nested
+    examples, the density Frankl–Rödl theorem, and Boolean group actions.
+  authors: [Sohail Farhangi]
+  responsible_maintainers: [Sohail Farhangi]
+  license: Apache-2.0
+
+sources:
+  - title: "Sharp s-nice recurrence without the van der Corput property"
+    authors: [Sohail Farhangi]
+    type: paper
+    id: "arXiv:2611.28496v2"
+    location: "Sections 1–5 and Appendices A and B"
+    relationship: formalizes
+
+classification:
+  arxiv: [math.DS, math.CO]
+
+automation:
+  methods:
+    - method: agent
+      models: [OpenAI Codex]
+      framework: OpenAI Codex
+      tool_setup: Lean 4.36.0-rc1, pinned Mathlib, kernel replay and target comparison.
+
+status:
+  scope: >-
+    Theorems, propositions, lemmas and corollary of version 2, including
+    the simultaneous nested strengthening in Section 5 and both appendices.
+    The sharpening in Remark A.5 is excluded. The Section 5 question
+    equivalence is not an answer to either open question. Proof counts
+    exclude the separate challenge file.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: [propext, Classical.choice, Quot.sound]
+
+fidelity:
+  divergences: >-
+    Alternative proof details include a recurrence for the low-degree
+    estimate, a flat Fourier band, compactness of Gaussian couplings and
+    partial removal of an atom. See COVERAGE.md for definitions and scope.
+
+review:
+  status: agent-reviewed
+  notes: Local Lean verification; no external review or registry acceptance is asserted.
+
+alignment:
+  namespace: Sharp.Submission
+  statements:
+    - source: "Theorem 1.2"
+      lean: Sharp.Submission.theorem_1_2
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 1.3"
+      lean: Sharp.Submission.theorem_1_3
+      module: Palomar.Solution
+      status: proved
+    - source: "Section 5, nested strengthening"
+      lean: Sharp.Submission.nested_section_5
+      module: Palomar.Solution
+      status: proved
+    - source: "Corollary 4.2"
+      lean: Sharp.Submission.corollary_4_2
+      module: Palomar.Solution
+      status: proved
+    - source: "Section 1, Forrest"
+      lean: Sharp.Submission.question_forrest
+      module: Palomar.Solution
+      status: proved
+    - source: "Section 1, Mountakis"
+      lean: Sharp.Submission.question_mountakis
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem 2.1"
+      lean: Sharp.Submission.theorem_2_1
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma A.1"
+      lean: Sharp.Submission.lemma_A_1
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma A.2"
+      lean: Sharp.Submission.lemma_A_2
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma A.2, indicators"
+      lean: Sharp.Submission.lemma_A_2_sets
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma A.3"
+      lean: Sharp.Submission.lemma_A_3
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma A.4"
+      lean: Sharp.Submission.lemma_A_4
+      module: Palomar.Solution
+      status: proved
+    - source: "Remark A.6"
+      lean: Sharp.Submission.odd_distances
+      module: Palomar.Solution
+      status: proved
+    - source: "Proposition 2.2, powers"
+      lean: Sharp.Submission.proposition_2_2_power
+      module: Palomar.Solution
+      status: proved
+    - source: "Proposition 2.2, limit"
+      lean: Sharp.Submission.proposition_2_2_liminf
+      module: Palomar.Solution
+      status: proved
+    - source: "Section 2, dilations"
+      lean: Sharp.Submission.arbitrary_scales
+      module: Palomar.Solution
+      status: proved
+    - source: "Remark B.2"
+      lean: Sharp.Submission.remark_B_2
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.1"
+      lean: Sharp.Submission.lemma_3_1
+      module: Palomar.Solution
+      status: proved
+    - source: "Lemma 3.2"
+      lean: Sharp.Submission.lemma_3_2
+      module: Palomar.Solution
+      status: proved
+    - source: "Proposition 4.1"
+      lean: Sharp.Submission.proposition_4_1
+      module: Palomar.Solution
+      status: proved
+    - source: "Remark B.3, group version"
+      lean: Sharp.Submission.proposition_4_1_groups
+      module: Palomar.Solution
+      status: proved
+    - source: "Theorem B.1"
+      lean: Sharp.Submission.theorem_B_1
+      module: Palomar.Solution
+      status: proved
+    - source: "Appendix B, dual model"
+      lean: Sharp.Submission.boolean_characters
+      module: Palomar.Solution
+      status: proved
+    - source: "Remark B.3, atom"
+      lean: Sharp.Submission.remark_B_3_atom
+      module: Palomar.Solution
+      status: proved
+    - source: "Remark B.3, complex mean"
+      lean: Sharp.Submission.remark_B_3_mean
+      module: Palomar.Solution
+      status: proved
+    - source: "Remark B.3, real mean"
+      lean: Sharp.Submission.remark_B_3_real
+      module: Palomar.Solution
+      status: proved
+    - source: "Appendix B, simultaneous strengthening"
+      lean: Sharp.Submission.nested_boolean
+      module: Palomar.Solution
+      status: proved
+    - source: "Section 5, finite sums"
+      lean: Sharp.Submission.generators
+      module: Palomar.Solution
+      status: proved
+    - source: "Section 5, dual class"
+      lean: Sharp.Submission.dual_IP
+      module: Palomar.Solution
+      status: proved
+    - source: "Section 5, Question 5.2"
+      lean: Sharp.Submission.question_5_2_iff_zelada_1_4
+      module: Palomar.Solution
+      status: proved

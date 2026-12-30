@@ -1,0 +1,41 @@
+{
+  "challenge_module": "Palomar.Challenge",
+  "solution_module": "Palomar.Solution",
+  "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "theorem_names": [
+    "Sharp.Submission.theorem_1_2",
+    "Sharp.Submission.theorem_1_3",
+    "Sharp.Submission.nested_section_5",
+    "Sharp.Submission.corollary_4_2",
+    "Sharp.Submission.question_forrest",
+    "Sharp.Submission.question_mountakis",
+    "Sharp.Submission.theorem_2_1",
+    "Sharp.Submission.lemma_A_1",
+    "Sharp.Submission.lemma_A_2",
+    "Sharp.Submission.lemma_A_2_sets",
+    "Sharp.Submission.lemma_A_3",
+    "Sharp.Submission.lemma_A_4",
+    "Sharp.Submission.odd_distances",
+    "Sharp.Submission.proposition_2_2_power",
+    "Sharp.Submission.proposition_2_2_liminf",
+    "Sharp.Submission.arbitrary_scales",
+    "Sharp.Submission.remark_B_2",
+    "Sharp.Submission.lemma_3_1",
+    "Sharp.Submission.lemma_3_2",
+    "Sharp.Submission.proposition_4_1",
+    "Sharp.Submission.proposition_4_1_groups",
+    "Sharp.Submission.theorem_B_1",
+    "Sharp.Submission.boolean_characters",
+    "Sharp.Submission.remark_B_3_atom",
+    "Sharp.Submission.remark_B_3_mean",
+    "Sharp.Submission.remark_B_3_real",
+    "Sharp.Submission.nested_boolean",
+    "Sharp.Submission.generators",
+    "Sharp.Submission.dual_IP",
+    "Sharp.Submission.question_5_2_iff_zelada_1_4"
+  ]
+}
