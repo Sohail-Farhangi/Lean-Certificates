@@ -1,0 +1,19 @@
+Sharp s-nice recurrence without the van der Corput property
+Lean formalization of Sohail Farhangi's arXiv:2611.28496v2.
+Generated with OpenAI Codex at the request of Sohail Farhangi.
+The certificate sources are distributed under the Apache License, Version 2.0.
+
+The finite-dimensional Gaussian reindexing proof (Sharp.select_gaussian,
+in Sharp.FiniteLaw) adapts and generalizes the proof of
+measurePreserving_restrict₂_multivariateGaussian from
+Mathlib/Probability/Distributions/Gaussian/Multivariate.lean at
+https://github.com/leanprover-community/mathlib4/blob/3d14fd9a313ac35ed4b5c653ed5d99157c9e29f6/Mathlib/Probability/Distributions/Gaussian/Multivariate.lean
+from coordinate restrictions to arbitrary maps of finite index types.
+Copyright (c) 2026 Rémy Degenne. All rights reserved.
+Authors: Rémy Degenne, Etienne Marion.
+Released under Apache 2.0 as described in the accompanying LICENSE.
+
+The verification utilities are adapted from the Apache-2.0 verification
+utilities in Sohail Farhangi's Lean-Certificates project, with the
+project imports, target names, and replay lists changed for this article.
+No earlier recurrence certificate is a build dependency.

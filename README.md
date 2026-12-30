@@ -113,4 +113,13 @@ The certificate covers all numbered theorems, lemmas, and propositions, plus Cor
 - [Verification record](A%20rank-one%20probability-preserving%20transformation%20with%20simple%20Lebesgue%20spectrum/VERIFICATION.md)
 - [Palomar modular snapshot](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/4a8c10717a37b7bbed3e90a82db2301e2ea33d22) · `4a8c10717a37b7bbed3e90a82db2301e2ea33d22`
 
+## Sharp s-nice recurrence without the van der Corput property
+
+**Lean certificate for [arXiv:2611.28496v2](https://arxiv.org/abs/2611.28496v2).** The 30 targets include the strictly nested family from Section 5, the optimal Fourier atom, the density Frankl–Rödl estimate and the Boolean group counterpart with the sharp observable bound.
+
+- [Lean Pool / Palomar project and coverage guide](Sharp%20s-nice%20recurrence%20without%20the%20van%20der%20Corput%20property/LeanPool-Palomar/README.md)
+- [Standalone source and reader guide](Sharp%20s-nice%20recurrence%20without%20the%20van%20der%20Corput%20property/Standalone/)
+- [Verification record](Sharp%20s-nice%20recurrence%20without%20the%20van%20der%20Corput%20property/VERIFICATION.md)
+- [Palomar modular snapshot](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/13d6e6f8112c3d32f1f5e74a1576085f8310364e) · `13d6e6f8112c3d32f1f5e74a1576085f8310364e`
+
 The Lean certificate files are available under [Apache-2.0](LICENSE).
