@@ -1,0 +1,112 @@
+module
+
+public import PCoeff.MapleChop
+
+/-! # A change of winner preserves readiness at a stable stage -/
+@[expose] public section
+noncomputable section
+open Set MeasureTheory Filter
+open scoped Topology ENNReal
+namespace PMix.Fixed
+
+namespace Prism
+open PMix.Rauzy Suspend PMix.Fixed.Clock PMix.Fixed.Order Matrix
+open scoped Classical Matrix
+variable {k : ℕ} {p q r : Rows (Fin k)} {i j o w : Fin k}
+  {z x : Fin k → ℝ} {A B : List (Fin k)} {l : List (Arrow (Fin k))}
+
+namespace Hinge
+open Edge Traverse.Region
+variable {s t a b c d : ℝ} {G F : Set ℝ} {U V : List (Fin k)}
+
+namespace Strand
+open Mosaic PMix.Fixed.Prism.Hinge.Thread
+variable {X y v : Fin k → ℝ} {C : List (Fin k)} {u : ℝ}
+
+variable {e : Arrow (Fin k)} {M N : List (Arrow (Fin k))}
+
+open Rank
+variable {Y : Fin k → ℝ} {σ : Side}
+
+variable {m n : Fin k}
+
+variable {R : ℝ}
+
+variable {S : Finset (Fin k)}
+
+open Radial
+variable {α : Type*} {F₀ : Filter α} {b₀ u₀ : α → ℝ}
+
+open Dock Return PMix.Marker
+variable {δ : ℝ} {Y₀ : ℝ → Set (Joint k)}
+
+open Shape
+variable {β : Bool} {Q : ℝ}
+
+namespace Gate
+open Sector Traverse.Twins
+variable {E J : List (Arrow (Fin k))}
+
+open Defect Peak PMix.Window
+variable {π : Equiv.Perm (Fin k)} {T : Shining π} {g : ℝ}
+
+
+open Peak.Channeled.Spot Peak.Channeled
+
+variable {H : Block T.row T.L T.R 1} {f b' : Fin k → ℝ}
+
+open Riding.Sea RankBand Traverse
+variable {τ : ℝ}
+
+variable {δ' R' : ℝ}
+
+open Basin.Moor
+variable {W : List (Fin k)}
+
+
+namespace Bay
+variable {D₁ : List (Fin k)}
+
+open Harbor Flint
+namespace Maple
+open Gate.Deck
+variable {D F K L H₀ A₀ G₀ : ℝ} {h₀ h₁ : Space k} {ρ : Side} {e' : Arrow (Fin k)}
+
+open Willow Wren
+
+theorem preserve (h : Walk p (e::l) q) (hp : p.Valid) (hw : Widths (e::l) x y)
+    (hz : z ∈ cone p) (hs : Wren.fixed e.side (e::l))
+    (ht : Walk q J r) (hn : Next e J)
+    (hb : ∀ m, D < y m → wing (Mirror.side σ) q (undo (e::l) z) m ≤ t)
+    (hc : Holds D t x y (height p z) (height q (undo (e::l) z)))
+    (hr : ready σ D t x (height p z) ((e::l)++J)) :
+    ready σ D t y (height q (undo (e::l) z)) J := by
+  have h₁ := (hr e (l++J) rfl).1
+  have h₂ : x e.loser < x e.winner := by
+    obtain ⟨_,hh,_⟩ := hw
+    exact hh.2.1
+  refine ready_after h hs ht hn (hc.width _ (h₁.trans h₂)) ?_
+  intro hne
+  obtain ⟨W,h₃⟩ := Wren.data h hp hw hz hs
+  rw [h₃.rest _ h₃.alone]
+  have h₄ := Deck.record (z:=undo (e::l) z) h hp (by rwa [cancel h])
+  rw [cancel h] at h₄
+  have he : Mirror.side σ = e.side := by
+    cases σ <;> cases h' : e.side <;> simp [h'] at hne <;> rfl
+  have h₅ := hb _ (hc.width _ h₁)
+  rw [he] at h₅
+  exact (h₄.2 e List.mem_cons_self).trans h₅
+
+end Maple
+
+end Bay
+
+
+end Gate
+
+end Strand
+
+end Hinge
+
+end Prism
+end PMix.Fixed

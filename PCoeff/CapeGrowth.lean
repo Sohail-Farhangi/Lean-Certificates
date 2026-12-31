@@ -1,0 +1,123 @@
+module
+
+public import PCoeff.CapeLower
+
+/-! # Exactly one side receives the repeated increments of a full turn -/
+@[expose] public section
+noncomputable section
+open Set MeasureTheory Filter
+open scoped Topology ENNReal
+namespace PMix.Fixed
+
+namespace Prism
+open PMix.Rauzy Suspend PMix.Fixed.Clock PMix.Fixed.Order Matrix
+open scoped Classical Matrix
+variable {k : ℕ} {p q r : Rows (Fin k)} {i j o w : Fin k}
+  {z x : Fin k → ℝ} {A B : List (Fin k)} {l : List (Arrow (Fin k))}
+
+namespace Hinge
+open Edge Traverse.Region
+variable {s t a b c d : ℝ} {G F : Set ℝ} {U V : List (Fin k)}
+
+namespace Strand
+open Mosaic PMix.Fixed.Prism.Hinge.Thread
+variable {X y v : Fin k → ℝ} {C : List (Fin k)} {u : ℝ}
+
+variable {e : Arrow (Fin k)} {M N : List (Arrow (Fin k))}
+
+open Rank
+variable {Y : Fin k → ℝ} {σ : Side}
+
+variable {m n : Fin k}
+
+variable {R : ℝ}
+
+variable {S : Finset (Fin k)}
+
+open Radial
+variable {α : Type*} {F₀ : Filter α} {b₀ u₀ : α → ℝ}
+
+open Dock Return PMix.Marker
+variable {δ : ℝ} {Y₀ : ℝ → Set (Joint k)}
+
+open Shape
+variable {β : Bool} {Q : ℝ}
+
+namespace Gate
+open Sector Traverse.Twins
+variable {E J : List (Arrow (Fin k))}
+
+open Defect Peak PMix.Window
+variable {π : Equiv.Perm (Fin k)} {T : Shining π} {g : ℝ}
+
+
+open Peak.Channeled.Spot Peak.Channeled
+
+variable {H : Block T.row T.L T.R 1} {f b' : Fin k → ℝ}
+
+open Riding.Sea RankBand Traverse
+variable {τ : ℝ}
+
+variable {δ' R' : ℝ}
+
+open Basin.Moor
+variable {W : List (Fin k)}
+
+
+namespace Bay
+variable {D₁ : List (Fin k)}
+
+open Harbor Flint
+namespace Cape
+variable {E₀ : ℝ}
+
+
+open Absolute.Frame
+variable {n₀ N₀ : ℕ}
+
+open Helm Cliff
+variable {K L : ℝ}
+
+open Boom
+
+open Pier
+variable {D F₀' : ℝ}
+
+
+open Gate.Deck
+theorem still (hp : p.Valid) (hq : p = orient σ (A++[i]) (B++i::W))
+    (hg : growsAt p i W n₀ J) (hi : i ∉ W) (v : Space k) (m : Fin k) :
+    wing (Mirror.side σ) p (undo J v) m = wing (Mirror.side σ) p v m := by
+  have he : Order.atom i = (Pi.single i 1 : Space k) := by
+    ext j
+    simp [Order.atom,Pi.single_apply]
+  rw [hg.inv hi,he]
+  cases σ
+  · have ht : Terminal p.top i := ⟨A,by rw [hq]; rfl⟩
+    simp [wing,Mirror.side,Suspend.up,position_add,position_smul,-neg_smul,
+      terminal_zero ht hp.1 (hp.2.2 m).1]
+  have ht : Terminal p.bottom i := ⟨A,by rw [hq]; rfl⟩
+  simp [wing,Mirror.side,dn,position_add,position_smul,-neg_smul,
+    terminal_zero ht hp.2.1 (hp.2.2 m).2]
+
+theorem growth (hp : p.Valid) (hq : p = orient σ (A++[i]) (B++i::W))
+    (hg : growsAt p i W n₀ J) (hi : i ∉ W) (hn : W.Nodup)
+    (hv : v ∈ cone p) (hm : m ∈ W) :
+    n₀ * height p v i ≤ wing σ p (undo J v) m := by
+  have ht := lap_rise (z:=v) hp hg hn hm
+  rw [Cliff.parts σ _ _ m,Cliff.parts σ _ v m,still hp hq hg hi] at ht
+  linarith only [ht,wing_nn hv σ m]
+
+end Cape
+
+end Bay
+
+
+end Gate
+
+end Strand
+
+end Hinge
+
+end Prism
+end PMix.Fixed

@@ -1,0 +1,26 @@
+The set of partially mixing IETs has full Hausdorff dimension
+Lean certificate for Theorems A, B and C
+Sohail Farhangi (submitting contributor)
+
+The new formalization and documentation were generated with OpenAI
+Codex at the contributor's request. The certificate is distributed under
+Apache-2.0, with the repository's LICENSE.
+
+The earlier Lean-Certificates development
+"Interval exchanges with and without flips: spectral disjointness from
+strong mixing" supplies the six IET and forty-six Mixing modules.
+
+https://github.com/Sohail-Farhangi/Lean-Certificates/tree/2afa1ceb771bcbdffebae5da46c4e45f6b329e34
+
+The modular sources preserve these supporting files. The one-file
+version combines them in dependency order with the present proof,
+adjusting module wrappers, scope and name resolution for elaboration
+in a shared environment. Section headers identify the source modules.
+
+The local kernel-replay utility adapts the Apache-2.0 Alweiss–Farhangi
+version 4 certificate replay, with different project boundaries, checks
+and targets. The statement comparison and build checks likewise adapt
+the Lean-Certificates verification workflow.
+
+Lean and Mathlib are external dependencies, not bundled binaries.
+The manuscript is not part of this distribution.
