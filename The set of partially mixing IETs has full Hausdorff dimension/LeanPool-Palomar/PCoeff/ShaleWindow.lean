@@ -1,0 +1,114 @@
+module
+
+public import PCoeff.ShaleRidge
+
+/-! # A bounded critical cut has a paid window -/
+@[expose] public section
+noncomputable section
+open Set MeasureTheory Filter
+open scoped Topology ENNReal
+namespace PMix.Fixed
+
+
+
+
+
+namespace Prism
+open PMix.Rauzy Suspend PMix.Fixed.Clock PMix.Fixed.Order Matrix
+open scoped Classical Matrix
+variable {k : ℕ} {p q r : Rows (Fin k)} {i j o w : Fin k}
+  {z x : Fin k → ℝ} {A B : List (Fin k)} {l : List (Arrow (Fin k))}
+
+namespace Hinge
+open Edge Traverse.Region
+variable {s t a b c d : ℝ} {G F : Set ℝ} {U V : List (Fin k)}
+
+namespace Strand
+open Mosaic PMix.Fixed.Prism.Hinge.Thread
+variable {X y v : Fin k → ℝ} {C : List (Fin k)} {u : ℝ}
+
+variable {e : Arrow (Fin k)} {M N : List (Arrow (Fin k))}
+
+open Rank
+variable {Y : Fin k → ℝ} {σ : Side}
+
+variable {m n : Fin k}
+
+variable {R : ℝ}
+
+variable {S : Finset (Fin k)}
+
+open Radial
+variable {α : Type*} {F₀ : Filter α} {b₀ u₀ : α → ℝ}
+
+open Dock Return PMix.Marker
+variable {δ : ℝ} {Y₀ : ℝ → Set (Joint k)}
+
+open Shape
+variable {β : Bool} {Q : ℝ}
+
+namespace Gate
+open Sector Traverse.Twins
+variable {E J : List (Arrow (Fin k))}
+
+open Defect Peak PMix.Window
+variable {π : Equiv.Perm (Fin k)} {T : Shining π} {g : ℝ}
+
+
+open Peak.Channeled.Spot Peak.Channeled
+
+variable {H : Block T.row T.L T.R 1} {f b' : Fin k → ℝ}
+
+open Riding.Sea RankBand Traverse
+variable {τ : ℝ}
+
+variable {δ' R' : ℝ}
+
+open Basin.Moor
+variable {W : List (Fin k)}
+
+open Basin.Moor.Loch.Point Riding.Sea.Shoal
+namespace Bay
+variable {D₁ : List (Fin k)}
+
+open Harbor Flint
+namespace Cliff
+variable {E₀ : ℝ}
+
+
+variable {D : Port T.row T.L T.R q}
+
+theorem RidgeAt.window (hp : RidgeAt T x z f q D y e δ b)
+    (he : Entrance T x z) (ht : 0 ≤ height T.row z ⬝ᵥ f)
+    (ht' : (height T.row z ⬝ᵥ f)*d ≤ R) (hδ : 2*δ ≤ R*d)
+    (hE : missed T.row x f ≤ wallRate T*u) (hb : 2*b ≤ R*(wallRate T*u)) :
+    WindowCost q y (undo D.start z) d (height T.row z ⬝ᵥ f) R (wallRate T*u) := by
+  refine ⟨ht,ht',fun m ↦ (hp.delay m).trans hE,fun m ↦ ?_⟩
+  exact (mul_le_mul_of_nonneg_left (sub_le_sub_left hδ _) (he.ahead D.left m).le).trans
+    ((hp.critical.bound _).trans hb)
+
+theorem terminals (hs : Step q e r) :
+    e.winner ≠ e.loser ∧
+    ((Terminal q.top e.winner ∧ Terminal q.bottom e.loser) ∨
+     (Terminal q.top e.loser ∧ Terminal q.bottom e.winner)) := by
+  obtain ⟨σ,i,j⟩ := e
+  obtain ⟨hne,A,B,C,_,_,hq,_⟩ := hs
+  refine ⟨hne,?_⟩
+  subst q
+  cases σ
+  · exact .inl ⟨⟨A,rfl⟩,⟨B ++ i::C,by simp [orient]⟩⟩
+  exact .inr ⟨⟨B ++ i::C,by simp [orient]⟩,⟨A,rfl⟩⟩
+
+end Cliff
+
+end Bay
+
+
+end Gate
+
+end Strand
+
+end Hinge
+
+end Prism
+end PMix.Fixed

@@ -122,4 +122,13 @@ The certificate covers all numbered theorems, lemmas, and propositions, plus Cor
 - [Verification record](Sharp%20s-nice%20recurrence%20without%20the%20van%20der%20Corput%20property/VERIFICATION.md)
 - [Palomar modular snapshot](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/13d6e6f8112c3d32f1f5e74a1576085f8310364e) · `13d6e6f8112c3d32f1f5e74a1576085f8310364e`
 
+## The set of partially mixing IETs has full Hausdorff dimension
+
+**Lean certificate for Theorems A, B and C.** For each k ≥ 4, the union over positive partial mixing coefficients has Hausdorff dimension k−1, also with complementary partial rigidity. For sufficiently small fixed α > 0, both dimensions agree and have the same leading deficit of order α^(k−1) log(1/α). The formalization includes the pressure formula and a finite minimum in induced coordinates.
+
+- [Lean Pool / Palomar project and coverage guide](The%20set%20of%20partially%20mixing%20IETs%20has%20full%20Hausdorff%20dimension/LeanPool-Palomar/README.md)
+- [Standalone source and reader guide](The%20set%20of%20partially%20mixing%20IETs%20has%20full%20Hausdorff%20dimension/Standalone/)
+- [Verification record](The%20set%20of%20partially%20mixing%20IETs%20has%20full%20Hausdorff%20dimension/VERIFICATION.md)
+- [Palomar modular snapshot](https://github.com/Sohail-Farhangi/Lean-Certificates/tree/ecb894fb5097374e9a971dfa3b8237daba22de8c) · `ecb894fb5097374e9a971dfa3b8237daba22de8c`
+
 The Lean certificate files are available under [Apache-2.0](LICENSE).

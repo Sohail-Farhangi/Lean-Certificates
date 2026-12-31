@@ -1,0 +1,7 @@
+.lake/
+*.olean
+*.olean.*
+*.ir
+*.ir.*
+*.ilean
+*.log
